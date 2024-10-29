@@ -97,6 +97,7 @@ export const packFrameKm = async (frameKm: FrameKM) => {
     const exifByFrame = prepareExifPerFrame(privacyDetectionsByFrame, landmarksByFrame);
 
     const start = getLatestGnssTime();
+    console.log('Images to pack:', frameKm.length, frameKm.map((item: FrameKmRecord) => item.image_name || ''));
     const bytesMap = await promiseWithTimeout(
       concatFrames(
         frameKm.map((item: FrameKmRecord) => item.image_name || ''),
@@ -111,6 +112,12 @@ export const packFrameKm = async (frameKm: FrameKM) => {
     let totalBytes = 0;
     if (bytesMap && Object.keys(bytesMap).length) {
       const numFrames = Object.keys(bytesMap).length;
+      console.log('Packed', numFrames, 'frames');
+      if (numFrames < frameKm.length) {
+        const prevFrameKmName = finalBundleName;
+        finalBundleName = frameKmName + '_' + numFrames + '_0';
+        renameSync(FRAMEKM_ROOT_FOLDER + '/' + prevFrameKmName, FRAMEKM_ROOT_FOLDER + '/' + finalBundleName);
+      }
       totalBytes = (Object.values(bytesMap) as number[]).reduce(
         (acc: number, curr: number | undefined) => acc + (Number(curr) || 0),
         0,
