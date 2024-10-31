@@ -128,7 +128,6 @@ class FirmwareManager {
         } catch (error: unknown) {
           console.log('Mender file is not present, continuing...');
         }
-
         try {
           execSync(`test -f ${FIP_PATH} && rm ${FIP_PATH}`, {
             encoding: 'utf-8',
@@ -136,7 +135,6 @@ class FirmwareManager {
         } catch (error: unknown) {
           console.log('Fip file is not present, continuing...');
         }
-
         this.runSpawn(
           `tar -xzf /data/${firmwareFile} -C /data && os-update --install ${MENDER_PATH} && movisoc-fwu -a ${FIP_PATH}`,
         );
