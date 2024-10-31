@@ -78,7 +78,7 @@ router.get('/init', configureOnBoot);
 
 router.get('/info', async (req: Request, res: Response) => {
   setMostRecentPing(Date.now());
-  const dashcamInfo = getDashcamInfo();
+  const dashcamInfo = await getDashcamInfo();
   res.json(dashcamInfo);
   await makeFrameKmFolder();
 });

@@ -7,18 +7,31 @@ const HDCS_ROOT = '/data/';
 const MENDER_PATH = HDCS_ROOT + 'core.mender';
 const FIP_PATH = HDCS_ROOT + 'fip.bin';
 
-export const SUCCESS_MESSAGE = 'Spawn ran successfully';
+enum InstallStatus {
+  Idle = 'Idle',
+  Installing = 'Installing',
+  Failed = 'Failed',
+  Completed = 'Completed',
+}
+
+interface InstallProgress {
+  status: InstallStatus;
+  message: string;
+  error?: string;
+}
 
 class FirmwareManager {
   private static instance: FirmwareManager;
   private message: string;
   private errorSeen: boolean;
+  private currentStatus: InstallStatus;
 
   private constructor() {
-    this.message = 'started';
+    this.message = '';
     this.errorSeen = false;
+    this.currentStatus = InstallStatus.Idle;
   }
-  
+
   public static getInstance(): FirmwareManager {
     if (!FirmwareManager.instance) {
       FirmwareManager.instance = new FirmwareManager();
@@ -26,78 +39,121 @@ class FirmwareManager {
     return FirmwareManager.instance;
   }
 
-  public getProgress() {
-    return { isRunning: this.message !== SUCCESS_MESSAGE, errorSeen: this.errorSeen };
+  public getProgress(): InstallProgress {
+    return {
+      status: this.currentStatus,
+      message: this.message,
+      error: this.errorSeen ? this.message : undefined,
+    };
+  }
+
+  private updateStatus(
+    status: InstallStatus,
+    message: string,
+    isError = false,
+  ) {
+    this.currentStatus = status;
+    this.message = message;
+    this.errorSeen = isError;
   }
 
   private runSpawn(cmd: string) {
+    this.updateStatus(InstallStatus.Installing, 'Installation in progress...');
+
     const child = spawn(cmd, { shell: true });
 
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', data => {
-      this.message = data.toString();
-      this.errorSeen = false;
+      this.updateStatus(InstallStatus.Installing, data.toString());
     });
 
     child.on('error', error => {
-      this.message = 'Error: ' + error.toString();
-      this.errorSeen = true;
+      this.updateStatus(
+        InstallStatus.Failed,
+        `Error: ${error.toString()}`,
+        true,
+      );
       console.error(`Error in Spawn process for cmd ${cmd}: ${error}`);
     });
 
     child.on('close', (code, err) => {
       if (code !== 0) {
-        const errMsg =
-          'Closing spawn with code ' + code?.toString() + ' Error: ' + err?.toString();
-        console.error(`Closing spawn due to error for cmd ${cmd}: ${err?.toString()}`);
-        this.message = errMsg;
-        this.errorSeen = true;
+        const errMsg = `Installation failed with code ${code}${
+          err ? `: ${err}` : ''
+        }`;
+        this.updateStatus(InstallStatus.Failed, errMsg, true);
+        console.error(
+          `Closing spawn due to error for cmd ${cmd}: ${err?.toString()}`,
+        );
       } else {
-        this.message = SUCCESS_MESSAGE;
-        this.errorSeen = false;
+        this.updateStatus(
+          InstallStatus.Completed,
+          'Installation completed successfully',
+        );
       }
     });
   }
 
   public installFirmware(firmwareFile: string) {
     try {
+      this.updateStatus(
+        InstallStatus.Installing,
+        'Preparing for installation...',
+      );
+
       if (CAMERA_TYPE === CameraType.Hdc) {
         try {
-          execSync(`test -f ${HDC_ROOT + firmwareFile}`, {
-            encoding: 'utf-8',
-          });
+          execSync(`test -f ${HDC_ROOT + firmwareFile}`, { encoding: 'utf-8' });
         } catch (error: unknown) {
-          console.log('Rauc file is not present');
+          const errMsg = 'Rauc file is not present';
+          console.log(errMsg);
+          this.updateStatus(InstallStatus.Failed, errMsg, true);
+          return { error: errMsg };
         }
         this.runSpawn(`rauc install ${HDC_ROOT + firmwareFile}`);
         return { output: 'received install command' };
-      } else if (CAMERA_TYPE === CameraType.HdcS || CAMERA_TYPE === CameraType.Bee) {
+      } else if (
+        CAMERA_TYPE === CameraType.HdcS ||
+        CAMERA_TYPE === CameraType.Bee
+      ) {
+        this.updateStatus(
+          InstallStatus.Installing,
+          'Cleaning up existing files...',
+        );
+
         try {
           execSync(`test -f ${MENDER_PATH} && rm ${MENDER_PATH}`, {
             encoding: 'utf-8',
           });
         } catch (error: unknown) {
-          this.message = 'Mender file is not present';
-          this.errorSeen = true;
-          console.log('Mender file is not present');
+          console.log('Mender file is not present, continuing...');
         }
+
         try {
           execSync(`test -f ${FIP_PATH} && rm ${FIP_PATH}`, {
             encoding: 'utf-8',
           });
         } catch (error: unknown) {
-          this.message = 'Fip file is not present';
-          this.errorSeen = true;
-          console.log('Fip file is not present');
+          console.log('Fip file is not present, continuing...');
         }
+
         this.runSpawn(
           `tar -xzf /data/${firmwareFile} -C /data && os-update --install ${MENDER_PATH} && movisoc-fwu -a ${FIP_PATH}`,
         );
         return { output: 'received install command' };
+      } else {
+        const errMsg = 'Invalid camera type';
+        console.log(errMsg);
+        this.updateStatus(InstallStatus.Failed, errMsg, true);
+        return { error: errMsg };
       }
     } catch (error: any) {
-      this.message = 'Error: ' + error.toString();
-      this.errorSeen = true;
+      console.log('Error installing', error);
+      this.updateStatus(
+        InstallStatus.Failed,
+        `Error: ${error.toString()}`,
+        true,
+      );
       return { error };
     }
   }

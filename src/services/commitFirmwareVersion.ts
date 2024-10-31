@@ -9,7 +9,7 @@ export const CommitFirmwareVersion: IService = {
   execute: async () => {
     try {
       // TODO: add Bee
-      if (CAMERA_TYPE === CameraType.HdcS) {
+      if (CAMERA_TYPE === CameraType.HdcS || CAMERA_TYPE === CameraType.Bee) {
         // Check if firmware update is available
         const upgradeAvailable = await checkFirmwareUpgrade();
         if (upgradeAvailable) {
@@ -18,17 +18,17 @@ export const CommitFirmwareVersion: IService = {
           if (healthChecksPassed) {
             // If all health checks passed, commit firmware update
             exec('mender --commit', (err, stdout, stderr) => {
-                if (err) {
-                    Instrumentation.add({
-                        event: 'DashcamCommitFailed',
-                        message: JSON.stringify({ error: err, stdout, stderr })
-                    });
-                } else {
-                    Instrumentation.add({
-                        event: 'DashcamCommitSuccess',
-                        message: JSON.stringify({ stdout })
-                    });
-                }
+              if (err) {
+                Instrumentation.add({
+                  event: 'DashcamCommitFailed',
+                  message: JSON.stringify({ error: err, stdout, stderr }),
+                });
+              } else {
+                Instrumentation.add({
+                  event: 'DashcamCommitSuccess',
+                  message: JSON.stringify({ stdout }),
+                });
+              }
             });
           }
         }

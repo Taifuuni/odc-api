@@ -4,13 +4,14 @@ const router = Router();
 
 const firmwareManager = FirmwareManager.getInstance();
 
-router.get('/install', async (req, res) => {
+router.post('/install', async (req, res) => {
   const firmwareFile = req?.body?.fileName || '';
-  if(!firmwareFile) {
-    res.json({
-        error: "No firmware file provided",
-    })
+  if (!firmwareFile) {
+    return res.json({
+      error: 'No firmware file provided',
+    });
   }
+  console.log('Firmware file provided', firmwareFile);
   const resp = firmwareManager.installFirmware(firmwareFile);
   res.json(resp);
 });

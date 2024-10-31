@@ -46,7 +46,6 @@ export const handleLatestImageMetadata: WebSocketHandler = async (
           }
         : null,
     };
-    console.log('sending metadata', JSON.stringify(message));
     ws.send(JSON.stringify(message));
   } catch (error) {
     console.error('Error retrieving latest image metadata:', error);
