@@ -4,6 +4,7 @@ import { writeFile } from 'fs';
 import { CameraType } from 'types';
 
 export const PORT = 5000;
+export const WS_PORT = 5001;
 
 export const PUBLIC_FOLDER = '/data/recording';
 export const TMP_PUBLIC_FOLDER = '/tmp/recording';
@@ -58,8 +59,8 @@ export const CRON_CONFIG = '/home/root/cron_config';
 export const ML_ROOT_FOLDER = '/data/models';
 export const ML_MODEL_PATH = '/opt/object-detection/model.blob';
 export const ML_MODELS: Record<string, string> = {
-  PVC: '/data/recording/models/pvc.onnx'
-}
+  PVC: '/data/recording/models/pvc.onnx',
+};
 export const CRON_EXECUTED_TASKS_PATH = '/home/root/cron_executed';
 export const IMAGER_BRIDGE_PATH =
   __dirname + '/../../../opt/dashcam/bin/bridge.sh';

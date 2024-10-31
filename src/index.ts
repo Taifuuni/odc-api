@@ -29,7 +29,8 @@ import { closeWebSocketServer, createWebSocketServer } from 'websockets';
 export async function initAppServer(): Promise<Application> {
   const app: Application = express();
   const server = new Server(app);
-  createWebSocketServer(server);
+
+  createWebSocketServer();
 
   app.use((req, res, next) => {
     console.log(`Received request: ${req.method} ${req.url}`);

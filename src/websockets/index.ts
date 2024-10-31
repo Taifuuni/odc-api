@@ -1,11 +1,11 @@
 import WebSocket from 'ws';
-import { Server } from 'http';
 import { handleDashcamInfo } from './handlers/dashcam';
 import { handleMetadataList } from './handlers/metadata';
 import {
   handleLatestImage,
   handleLatestImageMetadata,
 } from './handlers/imageViewer';
+import { WS_PORT } from './../config';
 
 const handleMessage = (ws: WebSocket, message: WebSocket.Data) => {
   if (Buffer.isBuffer(message)) {
@@ -28,6 +28,7 @@ const handleMessage = (ws: WebSocket, message: WebSocket.Data) => {
         break;
       case 'getMetadataList':
         handleMetadataList(ws);
+        break;
       default:
         console.log('Unknown message type:', parsedMessage.type);
     }
@@ -39,7 +40,7 @@ const handleMessage = (ws: WebSocket, message: WebSocket.Data) => {
 const handleConnection = (ws: WebSocket) => {
   console.log('Client connected');
 
-  // Send dahscam info and metadata list to the client as soon as they connect
+  // Send dashcam info and metadata list to the client as soon as they connect
   handleDashcamInfo(ws);
   handleMetadataList(ws);
 
@@ -47,15 +48,23 @@ const handleConnection = (ws: WebSocket) => {
     handleMessage(ws, message);
   });
   ws.on('close', () => console.log('Client disconnected'));
+  ws.on('error', error => console.error('WebSocket error:', error));
 };
 
 let wss: WebSocket.Server | null = null;
 
-export const createWebSocketServer = (server: Server): WebSocket.Server => {
-  wss = new WebSocket.Server({ server });
-  wss.on('connection', handleConnection);
-  console.log('WebSocket created');
-  return wss;
+export const createWebSocketServer = async (): Promise<void> => {
+  return new Promise((resolve, reject) => {
+    try {
+      wss = new WebSocket.Server({ port: WS_PORT });
+      wss.on('connection', handleConnection);
+      console.log(`WebSocket server started on port ${WS_PORT}`);
+      resolve();
+    } catch (error) {
+      console.error('Failed to start WebSocket server:', error);
+      reject(error);
+    }
+  });
 };
 
 export const closeWebSocketServer = (): Promise<void> => {

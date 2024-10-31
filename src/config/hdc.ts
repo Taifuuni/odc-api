@@ -3,6 +3,7 @@ import { Request, Response } from 'express';
 import { CameraType } from 'types';
 
 export const PORT = 5000;
+export const WS_PORT = 5001;
 
 export const PUBLIC_FOLDER = '/mnt/data';
 export const TMP_PUBLIC_FOLDER = '/tmp/recording';
@@ -23,8 +24,7 @@ export const ML_METADATA_ROOT_FOLDER = '/mnt/data/ml_metadata';
 export const UNPROCESSED_METADATA_ROOT_FOLDER = '/mnt/data/unprocessed_metadata';
 export const ML_SCRIPT_PATH = '/opt/dashcam/bin/ml/privacy.py';
 export const DEFAULT_MODEL_PATH = '/opt/dashcam/bin/ml';
-export const GPS_LATEST_SAMPLE =
-  '/mnt/data/gps/latest.log';
+export const GPS_LATEST_SAMPLE = '/mnt/data/gps/latest.log';
 export const IMU_ROOT_FOLDER = '/mnt/data/imu';
 export const ML_ROOT_FOLDER = '/mnt/data/models';
 export const LORA_RESPONSE_FOLDER = '/mnt/data/lorawan';
@@ -36,8 +36,7 @@ export const FRAMEKM_CLEANUP_SCRIPT = '/opt/dashcam/bin/cleanup_framekm.sh';
 export const DATA_INTEGRITY_SCRIPT = '/opt/dashcam/bin/data_integrity_check.sh';
 export const FIRMWARE_UPDATE_MARKER = '/mnt/data/update_in_progress';
 export const ACL_FILES_PATH = '/mnt/data';
-export const WEBSERVER_LOG_PATH =
-  '/mnt/data/camera-node.log';
+export const WEBSERVER_LOG_PATH = '/mnt/data/camera-node.log';
 export const EVENTS_LOG_PATH = '/mnt/data/events.log';
 export const LED_CONFIG_PATH = '/tmp/led.json';
 export const IMU_CALIBRATOR_PATH = '/opt/dashcam/bin/imucalibrator';
@@ -45,22 +44,18 @@ export const CACHED_CAMERA_CONFIG = '/mnt/data/camera.conf';
 export const PRIVACY_ZONES_CONFIG = '/mnt/data/ppz.json';
 export const MOTION_MODEL_CURSOR = '/mnt/data/mm_cursor.log';
 export const MOTION_MODEL_CONFIG = '/mnt/data/dashcam_config.json';
-export const IMAGER_CONFIG_PATH =
-  '/opt/dashcam/bin/config.json';
-export const NEW_IMAGER_CONFIG_PATH =
-  '/opt/dashcam/bin/camera_config.json';
+export const IMAGER_CONFIG_PATH = '/opt/dashcam/bin/config.json';
+export const NEW_IMAGER_CONFIG_PATH = '/opt/dashcam/bin/camera_config.json';
 export const CACHED_RES_CONFIG = '/mnt/data/res.conf';
-export const IMAGER_BRIDGE_PATH =
-  '/opt/dashcam/bin/bridge.sh';
+export const IMAGER_BRIDGE_PATH = '/opt/dashcam/bin/bridge.sh';
 export const UPLOAD_PATH = '/mnt/data/';
-export const NETWORK_BOOT_CONFIG_PATH =
-  '/mnt/data/wifi.cfg';
+export const NETWORK_BOOT_CONFIG_PATH = '/mnt/data/wifi.cfg';
 export const DEVICE_INFO_LOG_FILE = '/tmp/dump.bin';
 export const CRON_CONFIG = '/mnt/data/cron_config';
 export const ML_MODEL_PATH = '/opt/dashcam/bin/n800_1x2_float16.tflite';
 export const ML_MODELS: Record<string, string> = {
-  PVC: '/mnt/data/pvc.onnx'
-}
+  PVC: '/mnt/data/pvc.onnx',
+};
 export const HEALTH_MARKER_PATH = '/mnt/data/healthy.txt';
 export const CRON_EXECUTED_TASKS_PATH = '/mnt/data/cron_executed';
 export const DATA_LOGGER_SERVICE = 'data-logger';
