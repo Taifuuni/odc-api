@@ -18,17 +18,17 @@ export const CommitFirmwareVersion: IService = {
           if (healthChecksPassed) {
             // If all health checks passed, commit firmware update
             exec('mender --commit', (err, stdout, stderr) => {
-                if (err) {
-                    Instrumentation.add({
-                        event: 'DashcamCommitFailed',
-                        message: JSON.stringify({ error: err, stdout, stderr })
-                    });
-                } else {
-                    Instrumentation.add({
-                        event: 'DashcamCommitSuccess',
-                        message: JSON.stringify({ stdout })
-                    });
-                }
+              if (err) {
+                Instrumentation.add({
+                  event: 'DashcamCommitFailed',
+                  message: JSON.stringify({ error: err, stdout, stderr }),
+                });
+              } else {
+                Instrumentation.add({
+                  event: 'DashcamCommitSuccess',
+                  message: JSON.stringify({ stdout }),
+                });
+              }
             });
           }
         }

@@ -10,12 +10,10 @@ import {
 const handleMessage = (ws: WebSocket, message: WebSocket.Data) => {
   if (Buffer.isBuffer(message)) {
     const messageString = message.toString();
-    console.log('Received message as string:', messageString);
 
     let parsedMessage;
     try {
       parsedMessage = JSON.parse(messageString);
-      console.log('Parsed message:', parsedMessage);
     } catch (error) {
       console.error('Failed to parse message:', error);
       return;
