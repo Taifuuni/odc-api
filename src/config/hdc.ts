@@ -47,6 +47,7 @@ export const MOTION_MODEL_CONFIG = '/mnt/data/dashcam_config.json';
 export const IMAGER_CONFIG_PATH = '/opt/dashcam/bin/config.json';
 export const NEW_IMAGER_CONFIG_PATH = '/opt/dashcam/bin/camera_config.json';
 export const CACHED_RES_CONFIG = '/mnt/data/res.conf';
+export const WIFI_INTERFACE = 'wlp1s0';
 export const IMAGER_BRIDGE_PATH = '/opt/dashcam/bin/bridge.sh';
 export const UPLOAD_PATH = '/mnt/data/';
 export const NETWORK_BOOT_CONFIG_PATH = '/mnt/data/wifi.cfg';

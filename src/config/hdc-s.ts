@@ -37,6 +37,7 @@ export const ACL_FILES_PATH = '/data';
 export const CACHED_CAMERA_CONFIG = '/data/camera.config';
 export const HEALTH_MARKER_PATH = '/data/healthy.txt';
 export const USB_WRITE_PATH = '/mnt/usb/recording';
+export const WIFI_INTERFACE = 'wlp1s0';
 export const MOTION_MODEL_CURSOR = '/data/mm_cursor.log';
 export const ML_SCRIPT_PATH = '/opt/odc-api/python/privacy.py';
 export const DEFAULT_MODEL_PATH = '/opt/odc-api/python';

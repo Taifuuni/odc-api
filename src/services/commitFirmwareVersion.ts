@@ -1,5 +1,5 @@
 import { exec } from 'child_process';
-import { CAMERA_TYPE } from 'config';
+import { CAMERA_TYPE, WIFI_INTERFACE } from 'config';
 import { stdout } from 'process';
 import { CameraType, IService } from 'types';
 import { execAsync } from 'util/index';
@@ -55,7 +55,7 @@ async function checkFirmwareUpgrade() {
 async function runHealthChecks() {
   try {
     // Check network interface operstate
-    const operstate = await execAsync('cat /sys/class/net/wlp1s0/operstate');
+    const operstate = await execAsync(`cat /sys/class/net/${WIFI_INTERFACE}/operstate`);
     if (operstate.trim() !== 'up') return false;
 
     const servicesToCheck = [
