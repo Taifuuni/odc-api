@@ -27,6 +27,7 @@ import {
   DetectionsByFrame,
   DetectionsData,
   FrameKMTelemetry,
+  LandmarkAttributesByFrame,
   LandmarksByFrame,
   LandmarksData,
 } from 'types/motionModel';
@@ -50,12 +51,14 @@ type ExifPerFrame = {
   [key: string]: {
     privacyDetections: DetectionsData[];
     landmarkDetections: LandmarksData[];
+    landmarkAttributes: LandmarkAttributesByFrame;
   };
 };
 
 export const prepareExifPerFrame = (
   privacyDetections: DetectionsByFrame = {},
   landmarks: LandmarksByFrame = {},
+  landmarkAttributesByFrame: LandmarkAttributesByFrame = {},
 ): ExifPerFrame => {
   const exif: ExifPerFrame = {};
 
@@ -67,6 +70,11 @@ export const prepareExifPerFrame = (
   for (const frame in landmarks) {
     const frameExif = exif[frame] || {};
     frameExif['landmarkDetections'] = landmarks[frame];
+    exif[frame] = frameExif;
+  }
+  for (const frame in landmarkAttributesByFrame) {
+    const frameExif = exif[frame] || {};
+    frameExif['landmarkAttributes'] = landmarkAttributesByFrame[frame];
     exif[frame] = frameExif;
   }
 

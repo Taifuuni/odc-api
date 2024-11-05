@@ -10,7 +10,7 @@ import {
 import { existsSync, mkdirSync, renameSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { clearAll, deleteFrameKm, getFrameKmName, getFrameKmsCount, getFramesCount, postponeFrameKm } from 'sqlite/framekm';
-import { DetectionsByFrame, FrameKMTelemetry, FramesMetadata, Landmark, LandmarksByFrame, MergedLandmark } from 'types/motionModel';
+import { DetectionsByFrame, FrameKMTelemetry, FramesMetadata, LandmarkAttributesByFrame, LandmarksByFrame, MergedLandmark } from 'types/motionModel';
 import { FrameKM, FrameKmRecord, GnssAuthRecord } from 'types/sqlite';
 import { promiseWithTimeout, getQuality, getCpuUsage, getSystemTemp } from 'util/index';
 import {
@@ -92,9 +92,9 @@ export const packFrameKm = async (frameKm: FrameKM) => {
     const privacyDetectionsByFrame = await getDetectionsByFrame(finalBundleName, frameKm);
     const landmarks: MergedLandmark[] = await fetchLandmarksWithMapFeatureData(frameKm[0].fkm_id || 0);
     console.log('Related landmarks:', landmarks?.length);
-    const landmarksByFrame = await getLandmarksByFrame(landmarks, frameNameSet);
+    const { landmarksByFrame, landmarkAttributesByFrame } = await getLandmarksMetadataByFrame(landmarks, frameNameSet);
 
-    const exifByFrame = prepareExifPerFrame(privacyDetectionsByFrame, landmarksByFrame);
+    const exifByFrame = prepareExifPerFrame(privacyDetectionsByFrame, landmarksByFrame, landmarkAttributesByFrame);
 
     const start = getLatestGnssTime();
     console.log('Images to pack:', frameKm.length, frameKm.map((item: FrameKmRecord) => item.image_name || ''));
@@ -193,8 +193,9 @@ export const packFrameKm = async (frameKm: FrameKM) => {
   }
 };
 
-export const getLandmarksByFrame = async (landmarks: MergedLandmark[], frameNameSet: Set<string>): Promise<LandmarksByFrame> => {
+export const getLandmarksMetadataByFrame = async (landmarks: MergedLandmark[], frameNameSet: Set<string>): Promise<{ landmarksByFrame: LandmarksByFrame, landmarkAttributesByFrame: LandmarkAttributesByFrame }> => {
   const landmarksByFrame: LandmarksByFrame = {};
+  const landmarkAttributesByFrame: LandmarkAttributesByFrame = {};
   
   for (let landmark of landmarks) {
     if (landmark.map_feature_id && frameNameSet.has(landmark.image_name)) {
@@ -216,9 +217,17 @@ export const getLandmarksByFrame = async (landmarks: MergedLandmark[], frameName
         landmark.y2,
         +landmark.confidence.toFixed(4)
       ]);
+      if (landmark.speed_label !== -1) {
+        if (!landmarkAttributesByFrame[landmark.image_name]) {
+          landmarkAttributesByFrame[landmark.image_name] = {};
+        }
+        landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id] = {
+          speed_label: Number(landmark.speed_label),
+        };
+      }
     }
   }
-  return landmarksByFrame;
+  return { landmarksByFrame, landmarkAttributesByFrame };
 }
 
 export const getDetectionsByFrame = async (name: string, framesMetadata: FrameKM): Promise<DetectionsByFrame> => {

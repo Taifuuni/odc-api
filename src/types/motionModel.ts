@@ -159,8 +159,11 @@ export type DetectionsData = [string, number, number, number, number, number];
 // landmarks: [ map_feature_id, lat, lon, alt, azimuth, width, height, class_id, box (4 numbers), confidence] , ... , [ ... ] ]
 export type LandmarksData = [number, number, number, number, number, number, number, number, number, number, number, number, number];
 
+export type LandmarkAttributes = Record<number, Record<string, any>>;
+
 export type DetectionsByFrame = Record<string, DetectionsData[]>;
 export type LandmarksByFrame = Record<string, LandmarksData[]>;
+export type LandmarkAttributesByFrame = Record<string, LandmarkAttributes>;
 
 export type Landmark = {
   map_feature_id: number;
@@ -179,6 +182,7 @@ export type Landmark = {
   y1: number;
   y2: number;
   confidence: number;
+  speed_label: number;
 };
 
 export type MapFeature = {
