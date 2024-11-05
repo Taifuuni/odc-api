@@ -81,9 +81,6 @@ export async function initAppServer(): Promise<Application> {
 
   try {
     setSessionId();
-    if (isTimeSet()) {
-      Instrumentation.setHotLoad(true);
-    }
     Instrumentation.add({
       event: 'DashcamLoaded',
     });

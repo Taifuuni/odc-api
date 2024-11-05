@@ -130,6 +130,7 @@ export const runSchemaAsync = async (sql: string) => {
 
 export const initialise = async (): Promise<void> => {
   console.log('LOG: Initialising tables');
+  await createInstrumentationTable();
   await createFrameKMTable('framekms');
   await createFrameKMTable('packed_framekms');
   await createHealthStateTable();
@@ -281,6 +282,31 @@ export const createHealthStateTable = async (): Promise<void> => {
     await runSchemaAsync(createTableSQL);
   } catch (error) {
     console.error('Error during initialization of the health state table:', error);
+    throw error;
+  }
+};
+
+export const createInstrumentationTable = async (): Promise<void> => {
+  const createTableSQL = `
+    CREATE TABLE IF NOT EXISTS instrumentation (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      timestamp INTEGER NOT NULL,
+      firmware_version TEXT NOT NULL,
+      session TEXT NOT NULL,
+      event TEXT NOT NULL,
+      time_from_boot INTEGER NOT NULL,
+      size INTEGER DEFAULT 0,
+      cpu_load REAL DEFAULT 0,
+      message TEXT DEFAULT '',
+      sent INTEGER DEFAULT 0
+    );`;
+  try {
+    await runAsync(createTableSQL);
+  } catch (error) {
+    console.error(
+      'Error during initialization of the instrumentation table:',
+      error,
+    );
     throw error;
   }
 };

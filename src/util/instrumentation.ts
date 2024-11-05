@@ -7,6 +7,7 @@ import { promises } from 'fs';
 import lockfile from 'proper-lockfile';
 import { GnssRecord } from 'types/sqlite';
 import { getLatestGnssTime } from './lock';
+import { getAsync, runAsync } from 'sqlite';
 
 const VALID_DASHCAM_EVENTS = new Set([
   'DashcamLoaded',
@@ -58,52 +59,99 @@ const VALID_DASHCAM_EVENTS = new Set([
   'DashcamUSBState',
 ]);
 
-async function appendEventLog(event: string) {
-    await ensureFileExists(EVENTS_LOG_PATH);
-    // Random retries helps to not get into the same retry loop
-    // It can mess up the order a bit, but if two events fired at the same time - we don't care for now
-    const release = await lockfile.lock(EVENTS_LOG_PATH, { retries: [
-      Math.random() * 100,
-      Math.random() * 100,
-      Math.random() * 100,
-      Math.random() * 100,
-      Math.random() * 100,
-    ] });
-
-    try {
-        await promises.appendFile(EVENTS_LOG_PATH, '[INFO]' + event + '\r\n');
-    } finally {
-        await release();
-    }
-}
-
 export class InstrumentationClass {
-  private isHotLoad: boolean;
-  constructor() {
-    this.isHotLoad = false;
-  }
-  public add(record: InstrumentationData) {
+  public async add(record: InstrumentationData) {
     if (!VALID_DASHCAM_EVENTS.has(record.event)) {
       console.log('Invalid event name: ' + record.event);
       return;
     }
+
     try {
-      getCpuLoad((cpuLoad: number) => {
-        const event = 
-          `|${getLatestGnssTime() || Date.now()}|${API_VERSION}|${getSessionId()}|${
-            record.event
-          }|${getTimeFromBoot()}|${record.size || 0}|${cpuLoad}|${
-            record.message || ''
-          }|${this.isHotLoad ? 1 : 0}`;
-        console.info(event);
-        appendEventLog(event);
+      getCpuLoad(async (cpuLoad: number) => {
+        const insertSQL = `
+          INSERT INTO instrumentation (
+            timestamp, firmware_version, session, event,
+            time_from_boot, size, cpu_load, message, sent
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+        `;
+
+        const params = [
+          getLatestGnssTime() || Date.now(),
+          API_VERSION,
+          getSessionId(),
+          record.event,
+          getTimeFromBoot(),
+          record.size || 0,
+          cpuLoad,
+          record.message || '',
+        ];
+
+        try {
+          await runAsync(insertSQL, params);
+          console.info(`Event logged: ${record.event}`);
+        } catch (error) {
+          console.error('Failed to insert instrumentation record:', error);
+        }
       });
-    } catch {
-      //
+    } catch (error) {
+      console.error('Failed to get CPU load:', error);
     }
   }
-  public setHotLoad(_isHotLoad: boolean) {
-    this.isHotLoad = _isHotLoad;
+
+  public async getEvents(limit = 30000): Promise<any[]> {
+    try {
+      const selectSQL = `
+        SELECT 
+          id,
+          timestamp,
+          firmware_version,
+          session,
+          event,
+          time_from_boot,
+          size,
+          cpu_load,
+          message
+        FROM instrumentation 
+        WHERE sent = 0 
+        ORDER BY timestamp ASC 
+        LIMIT ?
+      `;
+
+      const rows = (await getAsync(selectSQL, [limit])) as any[];
+      return rows;
+    } catch (error) {
+      console.error('Failed to fetch instrumentation events:', error);
+      return [];
+    }
+  }
+
+  public async markAsSent(eventIds: number[]) {
+    if (!eventIds.length) return;
+
+    try {
+      // Splitting into chunks to avoid too many parameters in one query
+      const chunkSize = 100;
+      const chunks = [];
+      for (let i = 0; i < eventIds.length; i += chunkSize) {
+        chunks.push(eventIds.slice(i, i + chunkSize));
+      }
+
+      for (const chunk of chunks) {
+        const placeholders = chunk.map(() => '?').join(',');
+        const updateSQL = `
+          UPDATE instrumentation 
+          SET sent = 1 
+          WHERE id IN (${placeholders})
+        `;
+
+        await runAsync(updateSQL, chunk);
+      }
+
+      await runAsync('DELETE FROM instrumentation WHERE sent = 1');
+    } catch (error) {
+      console.error('Failed to mark events as sent:', error);
+      throw error;
+    }
   }
 }
 
