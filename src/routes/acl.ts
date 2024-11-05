@@ -1,53 +1,39 @@
-import { ACL_FILES_PATH, ACL_TOOL_PATH } from '../config';
 import { Request, Response, Router } from 'express';
-import { exec, ExecException } from 'child_process';
+import { exec } from 'child_process';
+import { existsSync, readFileSync, writeFileSync } from 'fs';
+import { promisify } from 'util';
+import { ACL_FILES_PATH } from 'config';
 const router = Router();
 
-router.get('/load', async (req: Request, res: Response) => {
+const asyncExec = promisify(exec);
+const ACL_FILE = '/acl.data';
+const FULL_ACL_FILE_PATH = ACL_FILES_PATH + ACL_FILE;
+
+router.post('/load', async (req: Request, res: Response) => {
   try {
-    exec(
-      `${ACL_TOOL_PATH} load ${ACL_FILES_PATH}`,
-      {
-        encoding: 'utf-8',
-      },
-      (_error: ExecException | null, output: string, error: string) => {
-        _error ? res.json({ error }) : res.json({ output });
-      },
-    );
+    if (!existsSync(FULL_ACL_FILE_PATH)) {
+      res.json({ status: false });
+    } else {
+      const fleetName = req.body?.fleetName;
+      const acl = readFileSync(FULL_ACL_FILE_PATH, { encoding: 'utf-8' });
+      const aclJson = JSON.parse(acl);
+      if (aclJson && aclJson?.fleetName && fleetName === aclJson?.fleetName) {
+        res.json({ status: true });
+      } else {
+        res.json({ status: false });
+      }
+    }
   } catch (error: unknown) {
     res.json({ error });
   }
 });
 
-router.get('/clear', async (_req: Request, res: Response) => {
+router.get('/clear', async (req: Request, res: Response) => {
   try {
-    exec(
-      `${ACL_TOOL_PATH} clear ${ACL_FILES_PATH}`,
-      {
-        encoding: 'utf-8',
-      },
-      (_error: ExecException | null, output: string, error: string) => {
-        _error ? res.json({ error }) : res.json({ output });
-      },
+    await asyncExec(
+      `rm -rf ${FULL_ACL_FILE_PATH}`,
     );
-  } catch (error: unknown) {
-    res.json({ error });
-  }
-});
-
-router.post('/clear', async (req: Request, res: Response) => {
-  try {
-    const signature = req.body.signature ? req.body.signature : '';
-
-    exec(
-      `${ACL_TOOL_PATH} clear ${ACL_FILES_PATH} ${signature}`,
-      {
-        encoding: 'utf-8',
-      },
-      (_error: ExecException | null, output: string, error: string) => {
-        _error ? res.json({ error }) : res.json({ output });
-      },
-    );
+    res.json({ output: 'cleared' });
   } catch (error: unknown) {
     res.json({ error });
   }
@@ -55,31 +41,10 @@ router.post('/clear', async (req: Request, res: Response) => {
 
 router.post('/store', (req: Request, res: Response) => {
   try {
-    exec(
-      `${ACL_TOOL_PATH} store ${req.body.hex} ${req.body.signature} ${ACL_FILES_PATH}`,
-      {
-        encoding: 'utf-8',
-      },
-      (_error: ExecException | null, output: string, error: string) => {
-        _error ? res.json({ error }) : res.json({ output });
-      },
-    );
-  } catch (error: unknown) {
-    res.json({ error });
-  }
-});
-
-router.get('/version', (req: Request, res: Response) => {
-  try {
-    exec(
-      `${ACL_TOOL_PATH} version`,
-      {
-        encoding: 'utf-8',
-      },
-      (_error: ExecException | null, output: string, error: string) => {
-        _error ? res.json({ error }) : res.json({ output });
-      },
-    );
+    writeFileSync(`${FULL_ACL_FILE_PATH}`, JSON.stringify(req.body?.acl), {
+      encoding: 'utf-8',
+    });
+    res.json({ output: 'stored' });
   } catch (error: unknown) {
     res.json({ error });
   }
