@@ -40,9 +40,8 @@ const handleMessage = (ws: WebSocket, message: WebSocket.Data) => {
 const handleConnection = (ws: WebSocket) => {
   console.log('Client connected');
 
-  // Send dashcam info and metadata list to the client as soon as they connect
+  // Send dashcam info to the client as soon as they connect
   handleDashcamInfo(ws);
-  handleMetadataList(ws);
 
   ws.on('message', (message: string) => {
     handleMessage(ws, message);
