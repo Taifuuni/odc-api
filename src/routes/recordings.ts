@@ -10,6 +10,7 @@ import {
 import { CameraType, ICameraFile } from '../types';
 import { exec, ExecException } from 'child_process';
 import { Instrumentation } from 'util/instrumentation';
+import { getLatestImageMetadata } from 'util/imageViewer';
 
 export const tmpFrameName = 'cam0pipe.jpg';
 const router = Router();
@@ -70,30 +71,10 @@ router.get('/pic/:name', (req: Request, res: Response) => {
   }
 });
 
-router.get('/last', async (req: Request, res: Response) => {
+router.get('/last', async (req, res) => {
   try {
-    exec(
-      `ls -t ${FRAMES_ROOT_FOLDER}/*.jpg | head -2`,
-      {
-        encoding: 'utf-8',
-      },
-      (error: ExecException | null, stdout: string) => {
-        if (!error) {
-          const names = stdout.split('\n');
-          let filename = names[0];
-          if (filename === tmpFrameName && names.length > 1) {
-            filename = names[2];
-          }
-          filename = filename.split('/').pop() || '';
-          res.json({
-            path: filename,
-            date: getDateFromUnicodeTimestamp(filename).getTime(),
-          });
-        } else {
-          res.json({ error });
-        }
-      },
-    );
+    const metadata = await getLatestImageMetadata();
+    res.json(metadata);
   } catch (error) {
     res.json({ error });
   }

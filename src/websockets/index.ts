@@ -1,10 +1,7 @@
 import WebSocket from 'ws';
 import { handleDashcamInfo } from './handlers/dashcam';
 import { handleMetadataList } from './handlers/metadata';
-import {
-  handleLatestImage,
-  handleLatestImageMetadata,
-} from './handlers/imageViewer';
+import { handleLatestImageMetadata } from './handlers/imageViewer';
 import { WS_PORT } from './../config';
 
 const handleMessage = (ws: WebSocket, message: WebSocket.Data) => {
@@ -22,9 +19,6 @@ const handleMessage = (ws: WebSocket, message: WebSocket.Data) => {
     switch (parsedMessage.type) {
       case 'getLatestImageMetadata':
         handleLatestImageMetadata(ws);
-        break;
-      case 'getLatestImage':
-        handleLatestImage(ws);
         break;
       case 'getMetadataList':
         handleMetadataList(ws);
