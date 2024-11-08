@@ -14,16 +14,20 @@ export const CommitFirmwareVersion: IService = {
         const upgradeAvailable = await checkFirmwareUpgrade();
         if (upgradeAvailable) {
           // Run health checks
+          console.log('Firmware upgrade is available. Proceeding with a health check');
           const healthChecksPassed = await runHealthChecks();
           if (healthChecksPassed) {
             // If all health checks passed, commit firmware update
+            console.log('Committing the firmware');
             exec('mender --commit', (err, stdout, stderr) => {
               if (err) {
+                console.log('Mender Commit failed', err);
                 Instrumentation.add({
                   event: 'DashcamCommitFailed',
                   message: JSON.stringify({ error: err, stdout, stderr }),
                 });
               } else {
+                console.log('Firmware successfully committed.');
                 Instrumentation.add({
                   event: 'DashcamCommitSuccess',
                   message: JSON.stringify({ stdout }),
@@ -31,6 +35,8 @@ export const CommitFirmwareVersion: IService = {
               }
             });
           }
+        } else {
+          console.log('Firmware upgrade is not available. All good');
         }
       }
     } catch (error: unknown) {
@@ -53,10 +59,16 @@ async function checkFirmwareUpgrade() {
 }
 
 async function runHealthChecks() {
+
+  let lastCheckedService = ''
   try {
     // Check network interface operstate
+    lastCheckedService = 'wifi';
     const operstate = await execAsync(`cat /sys/class/net/${WIFI_INTERFACE}/operstate`);
-    if (operstate.trim() !== 'up') return false;
+    if (operstate.trim() !== 'up') {
+      console.log('Watch out: Wifi interface is NOT healthy. Health check failed')
+      return false;
+    }
 
     const servicesToCheck = [
       'hostapd',
@@ -66,11 +78,13 @@ async function runHealthChecks() {
     ];
     for (const service of servicesToCheck) {
       // Check if service is active
+      lastCheckedService = service;
       await execAsync(`systemctl is-active --quiet ${service}`);
     }
 
     return true; // All checks passed
   } catch (error) {
+    console.log(`Health check failed cause ${lastCheckedService} was not active.`)
     return false; // Health check failed
   }
 }
