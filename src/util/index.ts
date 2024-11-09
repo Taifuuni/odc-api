@@ -39,7 +39,7 @@ import {
   USB_WRITE_PATH,
   WEBSERVER_LOG_PATH,
 } from 'config';
-import { exec, spawn } from 'child_process';
+import { exec, execSync, spawn } from 'child_process';
 import { jsonrepair } from 'jsonrepair';
 import { Instrumentation } from './instrumentation';
 import { cpus } from 'os';
@@ -795,12 +795,24 @@ export async function getDashcamInfo() {
   }
   const deviceInfo = getDeviceInfo();
   const deviceId = await getAnonymousID();
+
+  // check ifconfig for wwan0
+  let lteEnabled = false;
+  try {
+    execSync('ifconfig wwan0');
+    lteEnabled = true;
+  } catch (e: unknown) {
+    console.log('Error checking ifconfig', e);
+    lteEnabled = false;
+  }
+  
   return {
     ...versionInfo,
     ...deviceInfo,
     dashcam: CAMERA_TYPE,
     api_version: API_VERSION,
     deviceId,
+    lteEnabled,
     build_date:
       versionInfo && versionInfo.build_date
         ? new Date(versionInfo.build_date).toISOString()

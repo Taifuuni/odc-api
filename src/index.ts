@@ -25,6 +25,7 @@ import { MotionModelController } from 'util/motionModel/motionModelController';
 import { UsbStateCheckService } from 'services/usbStateCheck';
 import Bonjour from 'bonjour';
 import { closeWebSocketServer, createWebSocketServer } from 'websockets';
+import { GetFrameKmsService } from 'services/getFrameKmsService';
 
 export async function initAppServer(): Promise<Application> {
   const app: Application = express();
@@ -103,6 +104,7 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(StartObjectDetection);
     serviceRunner.add(LogDbFileSize);
     serviceRunner.add(CommitFirmwareVersion);
+    serviceRunner.add(GetFrameKmsService);
 
     // Execute motion model
     MotionModelController();

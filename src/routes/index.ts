@@ -1,6 +1,7 @@
 import { Request, Response, Router } from 'express';
 import { mkdir, readFileSync, stat, Stats, writeFile, writeFileSync } from 'fs';
 import { exec, execSync, spawn } from 'child_process';
+import fetch from 'node-fetch';
 
 import {
   API_VERSION,
@@ -47,6 +48,7 @@ import { querySensorData } from 'sqlite/common';
 import { SensorRecord, SensorQueryResponse } from 'types/sqlite';
 import { getAnonymousID } from 'sqlite/deviceInfo';
 import { makeFrameKmFolder } from 'util/framekm';
+import { passCookieToStorage } from 'services/getFrameKmsService';
 
 const router = Router();
 let isAppConnected = false;
@@ -282,6 +284,34 @@ router.get('/sensorquery', async (req: Request, res: Response) => {
     sensordata,
   };
   res.json(payload);
+});
+
+router.get('/auth', async (req: Request, res: Response) => {
+  const cookie = req.headers.cookie;
+  if (!cookie) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return;
+  }
+
+  // authenticate with cookie
+  const fetchRes = await fetch(
+    'https://hivemapper.com:8443/companion/session',
+    {
+      method: 'GET',
+      headers: {
+        'Cookie': cookie,
+      },
+    },
+  );
+  if (fetchRes.status === 200) {
+    console.log('Authenticated with Hivemapper');
+    await passCookieToStorage(cookie);
+    const fetchJson = await fetchRes.json();
+    res.json(fetchJson);
+    return;
+  }
+
+  res.status(401).json({ error: 'Unauthorized' });
 });
 
 export default router;

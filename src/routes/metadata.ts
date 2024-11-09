@@ -7,10 +7,16 @@ import { getMetadataFiles, getNumFramesFromChunkName } from 'util/framekm';
 import { join } from 'path';
 import { promisify } from 'util';
 import { ensureAclPassed } from './middleware/acl';
+import { getConfig } from 'sqlite/config';
 
 const router = Router();
 
 router.get('/', ensureAclPassed, async (req: Request, res: Response) => {
+  if (await getConfig('isLTEUploadEnabled')) {
+    res.json([]);
+    return;
+  }
+
   try {
     const filteredFiles = await getMetadataFiles();
     res.json(filteredFiles);
