@@ -30,7 +30,7 @@ export const DeviceInfoService: IService = {
               const parts = data.toString().split('+');
               if (CAMERA_TYPE === CameraType.Bee || CameraType.HdcS) {
                 const ssid = execSync(CMD.DEVICE_SSID).toString().replace(/\0/g, '');
-                deviceInfo.ssid = ssid;
+                deviceInfo.ssid = 'dashcam-'+ssid;
               }
               if (parts && parts.length && parts.length >= 3) {
                 deviceInfo = {
