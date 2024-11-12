@@ -74,6 +74,7 @@ export const CMD = {
   STOP_CAMERA: 'systemctl stop camera-bridge',
   READ_DEVICE_INFO:
     '/opt/dashcam/bin/eeprom_access.py -r -f /tmp/dump.bin -o 0 -ba 0 -l 30',
+  DEVICE_SSID: 'cat /sys/firmware/devicetree/base/serial-number',
 };
 
 export const configureOnBoot = async (req: Request, res: Response) => {

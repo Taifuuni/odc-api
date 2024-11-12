@@ -1,8 +1,8 @@
 import { existsSync, readFile, rmSync } from 'fs';
 import { execSync } from 'child_process';
-import { DeviceInfo, IService } from '../types';
+import { CameraType, DeviceInfo, IService } from '../types';
 import { sleep } from 'util/index';
-import { DEVICE_INFO_LOG_FILE, CMD } from 'config';
+import { DEVICE_INFO_LOG_FILE, CMD, CAMERA_TYPE } from 'config';
 
 let deviceInfo: DeviceInfo = {
   serial: '',
@@ -28,9 +28,13 @@ export const DeviceInfoService: IService = {
             if (!err && data) {
               //@ts-ignore
               const parts = data.toString().split('+');
+              if (CAMERA_TYPE === CameraType.Bee || CameraType.HdcS) {
+                const ssid = execSync(CMD.DEVICE_SSID).toString().replace(/\0/g, '');
+                deviceInfo.ssid = 'dashcam-'+ssid;
+              }
               if (parts && parts.length && parts.length >= 3) {
                 deviceInfo = {
-                  ssid: parts[0],
+                  ssid: deviceInfo?.ssid ?? parts[0],
                   boardConfig: parts[1],
                   serial: parts[2].split('\n')[0],
                 };
