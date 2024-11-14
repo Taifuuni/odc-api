@@ -1,7 +1,7 @@
 import { exec, execSync } from 'child_process';
 import { Request, Response } from 'express';
 import { writeFile } from 'fs';
-import { CameraType } from 'types';
+import { CameraType } from 'types'
 
 export const PORT = 5000;
 export const WS_PORT = 5001;
@@ -13,6 +13,7 @@ export const FRAMEKM_ROOT_FOLDER = '/data/recording/framekm';
 export const ML_METADATA_ROOT_FOLDER = '/data/recording/ml_metadata';
 export const UNPROCESSED_FRAMEKM_ROOT_FOLDER = '/data/recording/unprocessed_framekm';
 export const DB_PATH = '/data/recording/data-logger.v2.0.0.db';
+export const CONFIG_PATH = '/opt/dashcam/bin/config.json';
 export const RAW_DATA_ROOT_FOLDER = '/data/raw';
 export const STREAM_REQUEST_FOLDER =
   __dirname + '/../../../data/recording/request';

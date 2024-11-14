@@ -1,7 +1,8 @@
 import { Database } from 'sqlite3';
-import { DB_PATH } from 'config';
+import { CONFIG_PATH } from 'config';
 import { ANONYMOUS_ID_FIELD, insertIntoDeviceInfo } from './deviceInfo';
 import { generate } from 'shortid';
+import { readFileSync } from 'fs';
 
 const MAX_RETRIES_CONNECT = 5;
 const RETRY_INTERVAL_CONNECT = 2000;
@@ -31,7 +32,8 @@ export const connectDB = async (initialiseDB: () => Promise<void>): Promise<Data
 
   const connect = (): Promise<Database> => {
     return new Promise((resolve, reject) => {
-      const db = new Database(DB_PATH, async (err) => {
+      const config = JSON.parse(readFileSync(CONFIG_PATH, { encoding: 'utf-8' }));
+      const db = new Database(config.REDIS_DB_PATH, async (err) => {
         if (err) {
           console.error('[SQLITE] DB connect error on attempt', attempts, err.message);
           reject(err);

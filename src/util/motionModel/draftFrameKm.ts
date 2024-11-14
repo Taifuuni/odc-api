@@ -15,7 +15,7 @@ import { Instrumentation } from 'util/instrumentation';
 import { getCachedValue, getDX, setFastSpeedCollectionMode } from 'sqlite/config';
 import { isCollectionUpsideDown } from 'util/index';
 
-const MIN_DISTANCE_BETWEEN_POINTS = 1;
+const MIN_DISTANCE_BETWEEN_POINTS = 2;
 const MAX_ALLOWED_IMG_TIME_DROP = 300;
 export const MIN_SPEED = 1; // meter per seconds
 export const MAX_SPEED = 40; // meter per seconds
@@ -72,7 +72,7 @@ export class DraftFrameKm {
       }
 
       // Let's take minimum of speed from GPS and speed calculated from distance and time
-      gnss.speed = Math.min(gnss.speed, distance / ( deltaTime / 1000));
+      // gnss.speed = Math.min(gnss.speed, distance / ( deltaTime / 1000));
 
       /**
        * Should we add this point, or is it too soon?
