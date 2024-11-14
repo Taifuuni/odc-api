@@ -1,9 +1,5 @@
 import { exec } from 'child_process';
-import { DB_PATH } from 'config';
-
 import { IService } from '../types';
-import { Instrumentation } from 'util/instrumentation';
-import { resetSensorData } from 'sqlite/common';
 import { getConfig } from 'sqlite/config';
 import { globSync } from 'glob';
 import storage  from 'node-persist';
@@ -11,7 +7,8 @@ import storage  from 'node-persist';
 import { FRAMEKM_ROOT_FOLDER, METADATA_ROOT_FOLDER, PUBLIC_FOLDER } from 'config';
 import fs from 'fs';
 import path from 'path';
-import fetch from 'node-fetch';
+import fetch, { FetchError } from 'node-fetch';
+import { promisify } from 'util';
 
 const DEFAULT_PART_SIZE = 8 * 1000 * 1000; // 8MB
 const BASE_URL = 'https://hivemapper.com/api';
@@ -33,6 +30,8 @@ enum LteFkmStatus {
 export async function passCookieToStorage(cookie: string) {
     await cookieStorage.setItem(COOKIE_KEY, cookie);
 }
+
+const promiseExec = promisify(exec);
 
 
 async function postFrameKmRequest(framekm_name: string) {
@@ -73,13 +72,14 @@ async function postFrameKmRequest(framekm_name: string) {
 
     const responseJson = await response.json();
     console.log('commit response', responseJson);
-    if (responseJson.error) {
+    if (responseJson.err) {
         throw new Error(`postFrameKmRequest error: ${responseJson.error}`);
     }
 
     return responseJson;
 }
 
+let fetchErrorCount = 0;
 async function processFrameKms() {
     const framekms = await fkmStorage.keys();
     if (framekms.length === 0) {
@@ -116,6 +116,14 @@ async function processFrameKms() {
             }
         } catch (e) {
             console.log('Frame ', framekm, ' failed with error ', e);
+            if (e instanceof FetchError) {
+                fetchErrorCount++;
+                if (fetchErrorCount >= 10) {
+                    console.log('Too many fetch errors, restarting lte');
+                    await promiseExec('systemctl restart lte');
+                    fetchErrorCount = 0;
+                }
+            }
             // try again next time
         }
     }
