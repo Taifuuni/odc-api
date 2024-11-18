@@ -58,7 +58,7 @@ export const getConfig = async (keys: string | string[], ignoreCache = false) =>
       // Return an object with key-value pairs
       return rows.reduce((acc: any, row: any) => {
         let value = row?.value  ? JSON.parse(row.value) : undefined;
-        if (value === undefined && !ignoreCache) {
+        if ((value === undefined || value === null) && !ignoreCache) {
           value = getCachedValue(row.key);
         } else {
           // cache it
@@ -70,7 +70,7 @@ export const getConfig = async (keys: string | string[], ignoreCache = false) =>
     } else {
       // Return the value for the single key
       let value = rows[0]?.value ? JSON.parse(rows[0].value) : undefined;
-      if (value === undefined && !ignoreCache) {
+      if ((value === undefined || value === null) && !ignoreCache) {
         value = getCachedValue(keys);
       } else {
         // cache it
