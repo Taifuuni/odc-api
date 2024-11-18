@@ -43,6 +43,7 @@ export type SystemConfig = {
   lastTimeIterated: number;
   FrameKmLengthMeters: number;
   isDashcamMLEnabled: boolean;
+  isDebugLogEnabled: boolean;
   isGyroCalibrationEnabled: boolean;
   isAccelerometerCalibrationEnabled: boolean;
   privacyRadius?: number;

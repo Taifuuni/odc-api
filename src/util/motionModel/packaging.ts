@@ -33,7 +33,7 @@ import { getLatestGnssTime } from 'util/lock';
 import { repairCameraBridge } from 'util/index';
 import { CameraType } from 'types';
 import { exec } from 'child_process';
-import { fetchLandmarksWithMapFeatureData } from 'sqlite/landmarks';
+import { fetchLandmarksWithMapFeatureData, fetchMapFeaturesByFrameKmId } from 'sqlite/landmarks';
 import { countUniqueMapFeatures } from 'util/landmarks';
 import { distance } from 'util/geomath';
 import { getLastYaw } from 'sqlite/yaw';
@@ -68,7 +68,7 @@ export const packFrameKm = async (frameKm: FrameKM) => {
       return;
     }
 
-    const { isDashcamMLEnabled, isBrokenImageFixForHdcsEnabled } = await getConfig(['isDashcamMLEnabled', 'isBrokenImageFixForHdcsEnabled']);
+    const { isDashcamMLEnabled, isBrokenImageFixForHdcsEnabled, isDebugLogEnabled } = await getConfig(['isDashcamMLEnabled', 'isBrokenImageFixForHdcsEnabled', 'isDebugLogEnabled']);
     const frameWithError = frameKm.find((f) => f.error);
     const framesWithMissedML = frameKm.find((f) => !f.ml_model_hash);
     const errorFrame = frameWithError || framesWithMissedML;
@@ -92,6 +92,16 @@ export const packFrameKm = async (frameKm: FrameKM) => {
     const privacyDetectionsByFrame = await getDetectionsByFrame(finalBundleName, frameKm);
     const landmarks: MergedLandmark[] = await fetchLandmarksWithMapFeatureData(frameKm[0].fkm_id || 0);
     console.log('Related landmarks:', landmarks?.length);
+    if (landmarks?.length && isDebugLogEnabled) {
+      // add map features to instrumentation, only if debug logs are enabled
+      const mapFeatures = await fetchMapFeaturesByFrameKmId(frameKm[0].fkm_id || 0);
+      for (let mapFeature of mapFeatures) {
+        Instrumentation.add({
+          event: 'DashcamMapFeature',
+          message: JSON.stringify(mapFeature),
+        });
+      }
+    }
     const { landmarksByFrame, landmarkAttributesByFrame } = await getLandmarksMetadataByFrame(landmarks, frameNameSet);
 
     const exifByFrame = prepareExifPerFrame(privacyDetectionsByFrame, landmarksByFrame, landmarkAttributesByFrame);

@@ -19,6 +19,7 @@ const defaultConfig: SystemConfig = {
   isCornerDetectionEnabled: true,
   isLightCheckDisabled: false,
   isDashcamMLEnabled: true,
+  isDebugLogEnabled: true,
   isGyroCalibrationEnabled: false,
   isAccelerometerCalibrationEnabled: false,
   isTripTrimmingEnabled: true,

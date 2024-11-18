@@ -1,4 +1,4 @@
-import { Landmark, MergedLandmark } from 'types/motionModel';
+import { Landmark, MapFeature, MergedLandmark } from 'types/motionModel';
 import { getAsync, getDb } from './index';
 
 
@@ -11,6 +11,22 @@ export const fetchLandmarksWithMapFeatureData = async (frameKmId: number): Promi
         console.error('Error fetching merged landmarks:', error);
         return [];
       }
+}
+
+export const fetchMapFeaturesByFrameKmId = async (frameKmId: number): Promise<MapFeature[]> => {
+    const query = `
+        SELECT DISTINCT map_features.*
+        FROM map_features
+        JOIN landmarks ON landmarks.map_feature_id = map_features.id
+        WHERE landmarks.framekm_id = ?
+    `;
+    try {
+        const rows = await getAsync(query, [frameKmId]);
+        return rows as MapFeature[];
+    } catch (error) {
+        console.error('Error fetching map features:', error);
+        return [];
+    }
 }
 
 export const checkIfLandmarksReady = async (frameKmId: number): Promise<boolean> => {
