@@ -31,9 +31,9 @@ export const isPrivateLocation = async (
   if (!lat || !lon) {
     return false;
   }
-  const { privacyRadius } = await getConfig('privacyRadius');
+  const maxRadius = ppz.reduce((acc, { radius }) => Math.max(acc, radius), 0);
   const { x, y } = latLonToWebMercator(lat, lon);
-  const radius = privacyRadius || DEFAULT_RADIUS;
+  const radius = maxRadius || DEFAULT_RADIUS;
   if (!privateZones) {
     return false;
   }
