@@ -13,15 +13,31 @@ let privateZones: KDBush | undefined;
 const ppz: PPZ[] = [];
 
 const isWithinPPZ = (
-  ppz_x: number,
+  ppz_x: number, 
   ppz_y: number,
-  ppz_r: number,
-  test_x: number,
-  test_y: number,
+  ppz_r: number, 
+  x: number, 
+  y: number
 ) => {
-  const dx = ppz_x - test_x;
-  const dy = ppz_y - test_y;
-  return Math.sqrt(dx ** 2 + dy ** 2) <= ppz_r;
+  const R = 6371; // Earth's radius in kilometers
+  const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+
+  const lat1 = toRadians(ppz_x);
+  const lon1 = toRadians(ppz_y);
+  const lat2 = toRadians(x);
+  const lon2 = toRadians(y);
+
+  const dLat = lat2 - lat1;
+  const dLon = lon2 - lon1;
+
+  // Haversine formula
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+  const distance = R * c; // Distance in kilometers
+  return distance * 1000 <= ppz_r;
 };
 
 export const isPrivateLocation = async (
