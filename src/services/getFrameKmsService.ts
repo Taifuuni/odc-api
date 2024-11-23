@@ -4,7 +4,7 @@ import { getConfig } from 'sqlite/config';
 import { globSync } from 'glob';
 import storage  from 'node-persist';
 
-import { FRAMEKM_ROOT_FOLDER, METADATA_ROOT_FOLDER, PUBLIC_FOLDER } from 'config';
+import { FRAMEKM_ROOT_FOLDER, METADATA_ROOT_FOLDER, PUBLIC_FOLDER, FRAMEKM_VERSION } from 'config';
 import fs from 'fs';
 import path from 'path';
 import fetch, { FetchError } from 'node-fetch';
@@ -35,8 +35,9 @@ const promiseExec = promisify(exec);
 
 
 async function postFrameKmRequest(framekm_name: string) {
-    const url = `${BASE_URL}/framekm/request/1.8`;
     const metadata = JSON.parse(fs.readFileSync(path.join(METADATA_ROOT_FOLDER, framekm_name) + '.json', 'utf-8'));
+    const framekmVersion = metadata.bundle.version || FRAMEKM_VERSION;
+    const url = `${BASE_URL}/framekm/request/${framekmVersion}`;
 
     const data = {
         metadata: {
