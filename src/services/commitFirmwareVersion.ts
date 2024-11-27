@@ -1,6 +1,6 @@
 import { exec } from 'child_process';
 import { CAMERA_TYPE, WIFI_INTERFACE } from 'config';
-import { stdout } from 'process';
+import { setConfig } from 'sqlite/config';
 import { CameraType, IService } from 'types';
 import { execAsync } from 'util/index';
 import { Instrumentation } from 'util/instrumentation';
@@ -28,6 +28,7 @@ export const CommitFirmwareVersion: IService = {
                 });
               } else {
                 console.log('Firmware successfully committed.');
+                setConfig('isInitialised', false);
                 Instrumentation.add({
                   event: 'DashcamCommitSuccess',
                   message: JSON.stringify({ stdout }),

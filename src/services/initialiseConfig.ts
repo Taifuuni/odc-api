@@ -31,5 +31,5 @@ export const InitialiseConfigService: IService = {
       }
     }
   },
-  delay: 5000,
+  interval: 60000,
 };

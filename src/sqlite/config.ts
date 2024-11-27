@@ -1,9 +1,7 @@
-import { CAMERA_TYPE, ML_MODEL_PATH } from 'config';
 import { getAsync, runAsync } from './index';
 import { SystemConfig } from 'types/motionModel';
 import { exec } from 'child_process';
-import { CameraType, IServiceRestart } from 'types';
-import { Instrumentation } from 'util/instrumentation';
+import { IServiceRestart } from 'types';
 
 const defaultConfig: SystemConfig = {
   DX: 8,

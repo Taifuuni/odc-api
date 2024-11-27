@@ -9,7 +9,7 @@ import { CameraType } from 'types';
 const MAX_RETRIES_CONNECT = 5;
 const RETRY_INTERVAL_CONNECT = 2000;
 
-const MAX_RETRIES_QUERY = 3;
+const MAX_RETRIES_QUERY = 4;
 const RETRY_INTERVAL_QUERY = 500;
 
 let dbInstance: Database | null = null;
