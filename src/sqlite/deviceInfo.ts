@@ -1,4 +1,4 @@
-import { generate } from 'shortid';
+import { Database } from 'sqlite3';
 import { getAsync, runAsync } from './index';
 
 export const ANONYMOUS_ID_FIELD = "anonymousId";
@@ -6,6 +6,7 @@ export const ANONYMOUS_ID_FIELD = "anonymousId";
 export const insertIntoDeviceInfo = async (
     key: string,
     value: string,
+    initDb?: Database,
 ): Promise<void> => { 
     return new Promise(async (resolve) => {
         const insertSQL = `
@@ -17,7 +18,7 @@ export const insertIntoDeviceInfo = async (
             await runAsync(insertSQL, [
                 key,
                 value,
-            ]);
+            ], initDb);
         } catch (error) {
             console.error('Error adding row to Device Info table:', error);
         }

@@ -101,6 +101,7 @@ export const packFrameKm = async (frameKm: FrameKM) => {
           message: JSON.stringify(mapFeature),
         });
       }
+      console.log('DashcamMapFeature-s added of length:', mapFeatures.length);
     }
     const { landmarksByFrame, landmarkAttributesByFrame } = await getLandmarksMetadataByFrame(landmarks, frameNameSet);
 

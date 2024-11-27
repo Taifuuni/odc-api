@@ -55,6 +55,7 @@ const VALID_DASHCAM_EVENTS = new Set([
   'DashcamFirmwareUploaded',
   'DashcamFastSpeedCollection',
   'DashcamLog',
+  'DashcamMapFeature',
   'GpsLock',
   'DashcamUSBState',
 ]);

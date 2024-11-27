@@ -1,8 +1,10 @@
 import { Database } from 'sqlite3';
-import { CONFIG_PATH } from 'config';
+import { CAMERA_TYPE, CONFIG_PATH, DB_PATH } from 'config';
 import { ANONYMOUS_ID_FIELD, insertIntoDeviceInfo } from './deviceInfo';
 import { generate } from 'shortid';
-import { readFileSync } from 'fs';
+import { readFileSync, existsSync, mkdirSync } from 'fs';
+import { dirname } from 'path';
+import { CameraType } from 'types';
 
 const MAX_RETRIES_CONNECT = 5;
 const RETRY_INTERVAL_CONNECT = 2000;
@@ -27,20 +29,37 @@ export const getDb = async (): Promise<Database> => {
   return dbInstance;
 };
 
-export const connectDB = async (initialiseDB: () => Promise<void>): Promise<Database> => {
+export const getDbPath = (): string => {
+  let dbPath = '';
+  if (CAMERA_TYPE === CameraType.Bee) {
+    const config = JSON.parse(readFileSync(CONFIG_PATH, { encoding: 'utf-8' }));
+    dbPath = config.REDIS_DB_PATH;
+  } else {
+    dbPath = DB_PATH;
+  }
+
+  const dbDirectory = dirname(dbPath);
+  if (!existsSync(dbDirectory)) {
+    mkdirSync(dbDirectory, { recursive: true });
+  }
+  return dbPath;
+}
+
+export const connectDB = async (initialiseDB: (db: Database) => Promise<void>): Promise<Database> => {
   let attempts = 0;
 
   const connect = (): Promise<Database> => {
     return new Promise((resolve, reject) => {
-      const config = JSON.parse(readFileSync(CONFIG_PATH, { encoding: 'utf-8' }));
-      const db = new Database(config.REDIS_DB_PATH, async (err) => {
+      const dbPath = getDbPath();
+      console.log(`[SQLITE] Connecting to database at ${dbPath}`);
+      const db = new Database(dbPath, async (err) => {
         if (err) {
           console.error('[SQLITE] DB connect error on attempt', attempts, err.message);
           reject(err);
         } else {
           console.log('[LOG] CONNECT DB');
+          await initialiseDB(db);
           dbInstance = db;
-          await initialiseDB();
           resolve(db);
         }
       });
@@ -63,8 +82,8 @@ export const connectDB = async (initialiseDB: () => Promise<void>): Promise<Data
   throw new Error('[SQLITE] Unable to connect to the database after maximum retries');
 };
 
-export const runAsync = async (sql: string, params: any[] = []) => {
-  const db = await getDb();
+export const runAsync = async (sql: string, params: any[] = [], initDb?: Database) => {
+  const db = initDb || await getDb();
 
   for (let attempt = 0; attempt < MAX_RETRIES_QUERY; attempt++) {
     try {
@@ -117,8 +136,8 @@ export const getAsync = async (sql: string, params: any[] = []) => {
 };
 
 
-export const runSchemaAsync = async (sql: string) => {
-  const db = await getDb();
+export const runSchemaAsync = async (sql: string, initDb?: Database) => {
+  const db = initDb || await getDb();
   return new Promise((resolve, reject) => {
     db.run(sql, function (err) {
       if (err) {
@@ -130,23 +149,31 @@ export const runSchemaAsync = async (sql: string) => {
   });
 };
 
-export const initialise = async (): Promise<void> => {
+export const initialise = async (db: Database): Promise<void> => {
   console.log('LOG: Initialising tables');
-  await createInstrumentationTable();
-  await createFrameKMTable('framekms');
-  await createFrameKMTable('packed_framekms');
-  await createHealthStateTable();
-  await createFrameTable();
-  await createConfigurationTable();
-  await createDeviceInfoTable();
-  console.log('LOG: Tables created');
-  const anonymousId = generate();
-  await insertIntoDeviceInfo(ANONYMOUS_ID_FIELD, anonymousId);
-  await performSoftMigrations();
-  console.log('LOG: migrated!');
+
+  try {
+    await runAsync('PRAGMA journal_mode = WAL;', [], db);
+    console.log('LOG: WAL mode enabled successfully');
+
+    await createInstrumentationTable(db);
+    await createFrameKMTable('framekms', db);
+    await createFrameKMTable('packed_framekms', db);
+    await createHealthStateTable(db);
+    await createFrameTable(db);
+    await createConfigurationTable(db);
+    await createDeviceInfoTable(db);
+    console.log('LOG: Tables created');
+    const anonymousId = generate();
+    await insertIntoDeviceInfo(ANONYMOUS_ID_FIELD, anonymousId, db);
+    await performSoftMigrations(db);
+    console.log('LOG: migrated!');
+  } catch (error) {
+    console.error('Failed initialising DB', error);
+  }
 };
 
-export const performSoftMigrations = async (): Promise<void> => {
+export const performSoftMigrations = async (db?: Database): Promise<void> => {
   const migrationCommands = [
     `ALTER TABLE framekms ADD COLUMN orientation INTEGER DEFAULT 1;`,
     `ALTER TABLE packed_framekms ADD COLUMN orientation INTEGER DEFAULT 1;`,
@@ -163,16 +190,23 @@ export const performSoftMigrations = async (): Promise<void> => {
 
   for (const command of migrationCommands) {
     try {
-      await runSchemaAsync(command);
+      await runSchemaAsync(command, db);
       console.log(`Successfully executed migration command: ${command}`);
-    } catch (error) {
-      console.error(`Error during execution of migration command (${command}):`, error);
+    } catch (error: any) {
+      if (
+        error?.code === 'SQLITE_ERROR' &&
+        error?.message?.includes('duplicate column name')
+      ) {
+        console.log(`Migration skipped: Column already exists. Command: ${command}`);
+      } else {
+        console.error(`Error during execution of migration command (${command}):`, error);
+      }
     }
   }
 };
 
 
-export const createFrameKMTable = async (tableName: string): Promise<void> => {
+export const createFrameKMTable = async (tableName: string, db?: Database): Promise<void> => {
   const createTableSQL = `
   CREATE TABLE IF NOT EXISTS ${tableName} (
     fkm_id INTEGER,
@@ -226,69 +260,69 @@ export const createFrameKMTable = async (tableName: string): Promise<void> => {
     error TEXT
   );`;
   try {
-    await runSchemaAsync(createTableSQL);
+    await runSchemaAsync(createTableSQL, db);
   } catch (error) {
     console.error('Error during initialisation of tables:', error);
     throw error;
   }
 };
 
-export const createFrameTable = async (): Promise<void> => {
+export const createFrameTable = async (db?: Database): Promise<void> => {
   const createTableSQL = `
     CREATE TABLE IF NOT EXISTS frames (
     system_time INTEGER PRIMARY KEY NOT NULL,
     image_name TEXT NOT NULL
     );`;
   try {
-    await runSchemaAsync(createTableSQL);
+    await runSchemaAsync(createTableSQL, db);
   } catch (error) {
     console.error('Error during initialization of the frames table:', error);
     throw error;
   }
 };
 
-export const createConfigurationTable = async (): Promise<void> => {
+export const createConfigurationTable = async (db?: Database): Promise<void> => {
   const createTableSQL = `
     CREATE TABLE IF NOT EXISTS config (
       key TEXT PRIMARY KEY NOT NULL,
       value TEXT
     );`;
   try {
-    await runSchemaAsync(createTableSQL);
+    await runSchemaAsync(createTableSQL, db);
   } catch (error) {
     console.error('Error during initialization of the config table:', error);
     throw error;
   }
 };
-export const createDeviceInfoTable = async (): Promise<void> => {
+export const createDeviceInfoTable = async (db?: Database): Promise<void> => {
   const createTableSQL = `
     CREATE TABLE IF NOT EXISTS deviceInfo (
     key TEXT PRIMARY KEY NOT NULL,
     value TEXT NOT NULL
     );`;
   try {
-    await runSchemaAsync(createTableSQL);
+    await runSchemaAsync(createTableSQL, db);
   } catch (error) {
     console.error('Error during initialization of the device info table:', error);
     throw error;
   }
 };
 
-export const createHealthStateTable = async (): Promise<void> => {
+export const createHealthStateTable = async (db?: Database): Promise<void> => {
   const createTableSQL = `
     CREATE TABLE IF NOT EXISTS health_state (
     service_name TEXT PRIMARY KEY NOT NULL,
     status TEXT NOT NULL
     );`;
   try {
-    await runSchemaAsync(createTableSQL);
+    await runSchemaAsync(createTableSQL, db);
   } catch (error) {
     console.error('Error during initialization of the health state table:', error);
     throw error;
   }
 };
 
-export const createInstrumentationTable = async (): Promise<void> => {
+export const createInstrumentationTable = async (db?: Database): Promise<void> => {
   const createTableSQL = `
     CREATE TABLE IF NOT EXISTS instrumentation (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -303,7 +337,7 @@ export const createInstrumentationTable = async (): Promise<void> => {
       sent INTEGER DEFAULT 0
     );`;
   try {
-    await runAsync(createTableSQL);
+    await runAsync(createTableSQL, [], db);
   } catch (error) {
     console.error(
       'Error during initialization of the instrumentation table:',
@@ -311,4 +345,23 @@ export const createInstrumentationTable = async (): Promise<void> => {
     );
     throw error;
   }
+};
+
+export const closeDb = (): Promise<void> => {
+  return new Promise((resolve, reject) => {
+    if (dbInstance) {
+      dbInstance.close((err) => {
+        if (err) {
+          console.error('ERROR: Failed to close the database connection:', err);
+          reject(err);
+        } else {
+          console.log('LOG: Database connection closed successfully');
+          dbInstance = null;
+          resolve();
+        }
+      });
+    } else {
+      resolve();
+    }
+  });
 };

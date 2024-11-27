@@ -7,25 +7,24 @@ import { serviceRunner } from 'services';
 import { HeartBeatService } from 'services/heartBeat';
 import { InitIMUCalibrationService } from 'services/initIMUCalibration';
 import { InitCronService } from 'services/initCron';
-import { UpdateMotionModelConfigService } from 'services/updateMotionModelConfig';
+import { InitialiseConfigService } from 'services/initialiseConfig';
 import { DeviceInfoService } from 'services/deviceInfo';
 import { IntegrityCheckService } from 'services/integrityCheck';
 import { SetSwappinessService } from 'services/setSwappiness';
 import { StartObjectDetection } from 'services/startObjectDetection';
 import { LoadPrivacyService } from 'services/loadPrivacy';
 import { LogDbFileSize } from 'services/logDbFileSize';
-import { TrackDownloadDebt } from 'services/trackDownloadDebt';
 import { CommitFirmwareVersion } from 'services/commitFirmwareVersion';
 import { setSessionId, startSystemTimer } from 'util/index';
 import { initUbxSessionAndSignatures } from 'ubx/session';
 import console_stamp from 'console-stamp';
 import { Instrumentation } from 'util/instrumentation';
-import { isTimeSet } from 'util/lock';
 import { MotionModelController } from 'util/motionModel/motionModelController';
 import { UsbStateCheckService } from 'services/usbStateCheck';
 import Bonjour from 'bonjour';
 import { closeWebSocketServer, createWebSocketServer } from 'websockets';
 import { GetFrameKmsService } from 'services/getFrameKmsService';
+import { closeDb } from 'sqlite';
 
 export async function initAppServer(): Promise<Application> {
   const app: Application = express();
@@ -91,7 +90,7 @@ export async function initAppServer(): Promise<Application> {
   }
 
   try {
-    serviceRunner.add(UpdateMotionModelConfigService);
+    serviceRunner.add(InitialiseConfigService);
     serviceRunner.add(HeartBeatService);
     serviceRunner.add(IntegrityCheckService);
     serviceRunner.add(DeviceInfoService);
@@ -137,6 +136,12 @@ export async function initAppServer(): Promise<Application> {
       console.error('Uncaught Exception:', err);
     } else {
       console.log(`${signal} signal received. Shutting down gracefully...`);
+    }
+
+    try {
+      closeDb();
+    } catch (error) {
+      console.error('Error closing database:', error);
     }
 
     const timeout = setTimeout(() => {

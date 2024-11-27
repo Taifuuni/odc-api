@@ -14,6 +14,7 @@ export const RAW_DATA_ROOT_FOLDER = '/mnt/data/raw';
 export const STREAM_REQUEST_FOLDER = '/mnt/data/request';
 export const DB_PATH = '/mnt/data/data-logger.v1.4.5.db';
 export const GPS_ROOT_FOLDER = '/mnt/data/gps';
+export const CONFIG_PATH = '/opt/dashcam/bin/config.json';
 export const FRAMES_LIST_FOLDER = '/tmp/recording/pic';
 export const GPS_MGA_OFFLINE_FILE = '/mnt/data/mgaoffline.ubx';
 export const GPS_MGA_OFFLINE_HASH = '/mnt/data/mgaoffline.hash';
