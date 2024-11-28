@@ -57,7 +57,7 @@ async function postFrameKmRequest(framekm_name: string) {
         partSize: DEFAULT_PART_SIZE,
     }
 
-    const cookie = await cookieStorage.get(COOKIE_KEY);
+    const cookie = await cookieStorage.getItem(COOKIE_KEY);
     const response = await fetch(url, {
         method: 'POST', 
         headers: {
@@ -179,7 +179,7 @@ async function checkForNewFrameKms() {
 
 async function commitFrameKm(id: string, multiParts: Part[]) {
     const commitUrl = `${BASE_URL}/framekm/commit/${id}`;
-    const cookie = await cookieStorage.get(COOKIE_KEY);
+    const cookie = await cookieStorage.getItem(COOKIE_KEY);
     const commitResponse = await fetch(commitUrl, {
         method: 'PUT',
         headers: {
@@ -232,7 +232,7 @@ export const GetFrameKmsService: IService = {
             init = true;
         }
 
-        if (await cookieStorage.get(COOKIE_KEY) === undefined) {
+        if (await cookieStorage.getItem(COOKIE_KEY) === undefined) {
             console.log('LTE - Cookie not set');
             return;
         }
