@@ -3,6 +3,7 @@ import { handleDashcamInfo } from './handlers/dashcam';
 import { handleMetadataList } from './handlers/metadata';
 import { handleLatestImageMetadata } from './handlers/imageViewer';
 import { WS_PORT } from './../config';
+import { handleLteUploadStatus } from './handlers/lteUploadStatus';
 
 const handleMessage = (ws: WebSocket, message: WebSocket.Data) => {
   if (Buffer.isBuffer(message)) {
@@ -22,6 +23,9 @@ const handleMessage = (ws: WebSocket, message: WebSocket.Data) => {
         break;
       case 'getMetadataList':
         handleMetadataList(ws);
+        break;
+      case 'getLteUploadStatus':
+        handleLteUploadStatus(ws);
         break;
       default:
         console.log('Unknown message type:', parsedMessage.type);

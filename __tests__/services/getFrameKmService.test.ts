@@ -57,6 +57,7 @@ describe('getFrameKmsService', () => {
 
     for (let i = 0; i < 10; i++) {
         await fkms.GetFrameKmsService.execute();
+        console.log('framekms', await fkms.getLTEUploadStatus());
     }
   });
 });

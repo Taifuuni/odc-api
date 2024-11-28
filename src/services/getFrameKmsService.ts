@@ -27,6 +27,32 @@ enum LteFkmStatus {
     ERROR = 'ERROR',
 }
 
+export async function getLTEUploadStatus() {
+    if (!(await getConfig('isLTEUploadEnabled'))) {
+        return [];
+    }
+
+    const results: any[] = [];
+    try {
+        const keys = await fkmStorage.keys();
+        for (const key of keys) {
+            const {status} = JSON.parse(await fkmStorage.getItem(key));
+            const fkmString = key.split('_');
+            const numFrames = parseInt(fkmString[fkmString.length - 2] || '0') || 0;
+            const result = {
+                name: key,
+                status,
+                numFrames,
+            }
+            results.push(result);
+        }
+        return results;
+    } catch(e) {
+        console.log('getLTEUploadStatus error', e);
+    }
+    return results;
+}
+
 export async function passCookieToStorage(cookie: string) {
     await cookieStorage.setItem(COOKIE_KEY, cookie);
 }

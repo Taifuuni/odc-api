@@ -1,5 +1,7 @@
 import { Request, Response, Router } from 'express';
 import { mkdir, readFileSync, stat, Stats, writeFile, writeFileSync } from 'fs';
+import { getConfig } from 'sqlite/config';
+import { getLTEUploadStatus } from 'services/getFrameKmsService';
 import { exec, execSync, spawn } from 'child_process';
 import fetch from 'node-fetch';
 
@@ -312,6 +314,11 @@ router.get('/auth', async (req: Request, res: Response) => {
   }
 
   res.status(401).json({ error: 'Unauthorized' });
+});
+
+router.get('/lte-upload-state', async (req: Request, res: Response) => {
+  const status = await getLTEUploadStatus();
+  res.json({ status });
 });
 
 export default router;
