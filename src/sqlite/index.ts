@@ -161,6 +161,7 @@ export const initialise = async (db: Database): Promise<void> => {
     await createFrameKMTable('packed_framekms', db);
     await createHealthStateTable(db);
     await createFrameTable(db);
+    await createLTEUploadTable(db);
     await createConfigurationTable(db);
     await createDeviceInfoTable(db);
     console.log('LOG: Tables created');
@@ -280,6 +281,20 @@ export const createFrameTable = async (db?: Database): Promise<void> => {
     throw error;
   }
 };
+
+const createLTEUploadTable = async (db?: Database): Promise<void> => {
+  const createTableSQL = `
+    CREATE TABLE IF NOT EXISTS lte_upload (
+    key TEXT PRIMARY KEY NOT NULL,
+    value TEXT NOT NULL
+    );`;
+  try {
+    await runSchemaAsync(createTableSQL, db);
+  } catch (error) {
+    console.error('Error during initialization of the lte upload table:', error);
+    throw error;
+  }
+}
 
 export const createConfigurationTable = async (db?: Database): Promise<void> => {
   const createTableSQL = `

@@ -1,6 +1,5 @@
 import * as fkms from '../../src/services/getFrameKmsService';
 import { mockMetadata } from './mockMetadata';
-
 jest.setTimeout(30000)
 
 function createMockFs() {
@@ -32,9 +31,13 @@ jest.mock('fs', () => ({
         console.log('unlinking', filename);
         delete mockFrameKmFs[filename];
     }),
+    existsSync: jest.fn(() => {
+        return true;
+    }),
+    exists: jest.fn((filename: string, callback: (exists: boolean) => void) => {
+        callback(true);
+    }),
 }));
-
-jest.mock('node-persist')
 
 jest.mock('sqlite/config', () => {
     return {
@@ -49,11 +52,12 @@ jest.mock('glob', () => ({
     })
 }))
 
+// NOTE: requires modifying getDbPath to return ':memory:' in sqlite/index.ts
 describe('getFrameKmsService', () => {
   it('should upload framekms', async () => {
-    
+
     await fkms.GetFrameKmsService.execute();
-    await fkms.passCookieToStorage('connect.sid=<REMOVED>')
+    await fkms.passCookieToStorage('connect.sid=<REMOVED>');
 
     for (let i = 0; i < 10; i++) {
         await fkms.GetFrameKmsService.execute();

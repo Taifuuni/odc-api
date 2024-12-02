@@ -2,13 +2,14 @@ import { exec } from 'child_process';
 import { IService } from '../types';
 import { getConfig } from 'sqlite/config';
 import { globSync } from 'glob';
-import storage  from 'node-persist';
 
-import { FRAMEKM_ROOT_FOLDER, METADATA_ROOT_FOLDER, PUBLIC_FOLDER, FRAMEKM_VERSION } from 'config';
+import { FRAMEKM_ROOT_FOLDER, METADATA_ROOT_FOLDER, FRAMEKM_VERSION } from 'config';
 import fs from 'fs';
 import path from 'path';
 import fetch, { FetchError } from 'node-fetch';
 import { promisify } from 'util';
+import { getAsync, getDb, runAsync } from 'sqlite';
+import { Database } from 'sqlite3';
 
 const DEFAULT_PART_SIZE = 8 * 1000 * 1000; // 8MB
 const BASE_URL = 'https://hivemapper.com/api';
@@ -17,6 +18,55 @@ const COOKIE_KEY = 'connect.sid';
 interface Part {
     ETag: string;
     PartNumber: number;
+}
+
+class SqlStorage {
+    db: Database | undefined = undefined;
+    tableName: string;
+
+    constructor(tableName: string) {
+        this.tableName = tableName;
+    }
+
+    async init() {
+        this.db = await getDb();
+    }
+    
+    async setItem(key: string, value: string) {
+        if (!this.db) {
+            throw new Error('db not initialized');
+        }
+        console.log('setItem', key);
+        await runAsync(`INSERT OR REPLACE INTO ${this.tableName} (key, value) VALUES (?, ?)`, [key, value]);
+    }
+
+    async getItem(key: string) {
+        if (!this.db) {
+            throw new Error('db not initialized');
+        }
+        const result = (await getAsync(`SELECT value FROM ${this.tableName} WHERE key = ?`, [key])) as any[];
+        if (result.length === 0) {
+            return undefined;
+        }
+        console.log('getItem', key);
+        return result[0].value;
+    }
+
+    async del(key: string) {
+        if (!this.db) {
+            throw new Error('db not initialized');
+        }
+        await runAsync(`DELETE FROM ${this.tableName} WHERE key = ?`, [key]);
+    }
+
+    async keys() {
+        if (!this.db) {
+            throw new Error('db not initialized');
+        }
+        
+        const result= (await getAsync(`SELECT key FROM ${this.tableName}`)) as string[];
+        return result.map((row: any) => row.key);
+    }
 }
 
 enum LteFkmStatus {
@@ -98,7 +148,7 @@ async function postFrameKmRequest(framekm_name: string) {
     }
 
     const responseJson = await response.json();
-    console.log('commit response', responseJson);
+    console.log('request response', responseJson);
     if (responseJson.err) {
         throw new Error(`postFrameKmRequest error: ${responseJson.error}`);
     }
@@ -226,11 +276,10 @@ async function commitFrameKm(id: string, multiParts: Part[]) {
     if (respJson.error !== '{}') {
         throw new Error(`commitFrameKm error: ${respJson.error}`);
     }
-    // console.log('commit response', commitResponse);
 }
 
-let fkmStorage: storage.LocalStorage;
-let cookieStorage: storage.LocalStorage;
+let fkmStorage: SqlStorage;
+let cookieStorage: SqlStorage;
 
 let init = false;
 let busy = false;
@@ -245,14 +294,10 @@ export const GetFrameKmsService: IService = {
     try {
         busy = true;
         if (!init) {
-            const ltePersistPath = path.join(PUBLIC_FOLDER, 'lte-persist')
-            fs.mkdirSync(ltePersistPath, {recursive: true});
-            fkmStorage = storage.create({logging: true, dir: ltePersistPath});
+            fkmStorage = new SqlStorage('lte_upload');
             await fkmStorage.init();
             
-            const cookiePersistPath = path.join(PUBLIC_FOLDER, 'lte-cookie-persist')
-            fs.mkdirSync(cookiePersistPath, {recursive: true});
-            cookieStorage = storage.create({logging: true, dir: cookiePersistPath});
+            cookieStorage = new SqlStorage('config');
             await cookieStorage.init();
 
             init = true;
