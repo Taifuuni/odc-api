@@ -2,6 +2,7 @@ import { exec } from 'child_process';
 import { IService } from '../types';
 import { getConfig } from 'sqlite/config';
 import { globSync } from 'glob';
+import {promises as dns} from 'dns';
 
 import { FRAMEKM_ROOT_FOLDER, METADATA_ROOT_FOLDER, FRAMEKM_VERSION } from 'config';
 import fs from 'fs';
@@ -10,6 +11,7 @@ import fetch, { FetchError } from 'node-fetch';
 import { promisify } from 'util';
 import { getAsync, getDb, runAsync } from 'sqlite';
 import { Database } from 'sqlite3';
+import { promiseWithTimeout } from 'util/index';
 
 const DEFAULT_PART_SIZE = 8 * 1000 * 1000; // 8MB
 const BASE_URL = 'https://hivemapper.com/api';
@@ -107,6 +109,17 @@ export async function passCookieToStorage(cookie: string) {
     await cookieStorage.setItem(COOKIE_KEY, cookie);
 }
 
+async function isLTEHealthy() {
+    try {
+        await promiseWithTimeout(dns.resolve('hivemapper.com'), 10000);
+    } catch(e) {
+        console.log('LTE health check failed', e);
+        return false;
+    }
+
+    return true;
+}
+
 const promiseExec = promisify(exec);
 
 
@@ -156,7 +169,6 @@ async function postFrameKmRequest(framekm_name: string) {
     return responseJson;
 }
 
-let fetchErrorCount = 0;
 async function processFrameKms() {
     const framekms = await fkmStorage.keys();
     if (framekms.length === 0) {
@@ -193,15 +205,11 @@ async function processFrameKms() {
             }
         } catch (e) {
             console.log('Frame ', framekm, ' failed with error ', e);
+            // FetchErrors indicate something is wrong with the network, so we should stop processing
+            // and try to recover LTE in the main loop
             if (e instanceof FetchError) {
-                fetchErrorCount++;
-                if (fetchErrorCount >= 10) {
-                    console.log('Too many fetch errors, restarting lte');
-                    await promiseExec('systemctl restart lte');
-                    fetchErrorCount = 0;
-                }
+                throw e;
             }
-            // try again next time
         }
     }
 }
@@ -284,6 +292,7 @@ let cookieStorage: SqlStorage;
 let init = false;
 let busy = false;
 let lastFrameKmsCheck = 0;
+let fetchErrorCount = 0;
 export const GetFrameKmsService: IService = {
   execute: async () => {
     if (busy) {
@@ -301,6 +310,28 @@ export const GetFrameKmsService: IService = {
             await cookieStorage.init();
 
             init = true;
+        }
+
+        if (!(await isLTEHealthy())) {
+            console.log('LTE - Could not ping hivemapper');
+            fetchErrorCount++;
+            if (fetchErrorCount >= 5) {
+                console.log('Too many fetch errors, restarting lte');
+                let timeout = 0;
+                do {
+                    if (timeout <= 0) {
+                        console.log('Restarting lte');
+                        await promiseExec('systemctl restart lte');
+                        timeout = 60;
+                    }
+                    console.log('Waiting for lte to work...');
+                    await new Promise((resolve) => setTimeout(resolve, 1000));
+                    timeout--;
+                } while(!(await isLTEHealthy()));
+                fetchErrorCount = 0;
+            }
+        } else {
+            fetchErrorCount = 0;
         }
 
         if (await cookieStorage.getItem(COOKIE_KEY) === undefined) {
