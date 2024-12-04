@@ -36,6 +36,7 @@ import { FrameKM } from 'types/sqlite';
 import { getLatestGnssTime } from './lock';
 import { ICameraFile } from 'types';
 import { getConfig } from 'sqlite/config';
+import { getIsLTEUploadEnabled } from 'services/getFrameKmsService';
 
 export const MAX_PER_FRAME_BYTES = 2 * 1000 * 1000;
 export const MIN_PER_FRAME_BYTES = 25 * 1000;
@@ -289,7 +290,7 @@ export const getNumFramesFromChunkName = (name: string) => {
 
 export const getMetadataFiles = async (): Promise<ICameraFile[]> => {
   try {
-    if (await getConfig('isLTEUploadEnabled')) {
+    if (getIsLTEUploadEnabled()) {
       return [];
     }
 

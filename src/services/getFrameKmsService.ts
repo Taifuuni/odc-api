@@ -66,7 +66,7 @@ class SqlStorage {
             throw new Error('db not initialized');
         }
         
-        const result= (await getAsync(`SELECT key FROM ${this.tableName}`)) as string[];
+        const result = (await getAsync(`SELECT key FROM ${this.tableName}`)) as any[];
         return result.map((row: any) => row.key);
     }
 }
@@ -79,8 +79,13 @@ enum LteFkmStatus {
     ERROR = 'ERROR',
 }
 
+let isLTEUploadEnabled = false; // set if we ever successfully ping hivemapper
+export function getIsLTEUploadEnabled() {
+    return isLTEUploadEnabled;
+}
+
 export async function getLTEUploadStatus() {
-    if (!(await getConfig('isLTEUploadEnabled'))) {
+    if (!isLTEUploadEnabled) {
         return [];
     }
 
@@ -330,17 +335,14 @@ export const GetFrameKmsService: IService = {
                 } while(!(await isLTEHealthy()));
                 fetchErrorCount = 0;
             }
-        } else {
-            fetchErrorCount = 0;
+            return;
         }
+            
+        fetchErrorCount = 0;
+        isLTEUploadEnabled = true;
 
         if (await cookieStorage.getItem(COOKIE_KEY) === undefined) {
             console.log('LTE - Cookie not set');
-            return;
-        }
-
-        if (!(await getConfig('isLTEUploadEnabled'))) {
-            console.log('LTE - Upload disabled');
             return;
         }
 

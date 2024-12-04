@@ -1,6 +1,7 @@
 import * as fkms from '../../src/services/getFrameKmsService';
 import { mockMetadata } from './mockMetadata';
-jest.setTimeout(30000)
+
+jest.setTimeout(40000);
 
 function createMockFs() {
     const result: Record<string, any> = {};
@@ -38,12 +39,6 @@ jest.mock('fs', () => ({
         callback(true);
     }),
 }));
-
-jest.mock('sqlite/config', () => {
-    return {
-        getConfig: jest.fn().mockReturnValue(true),
-    };
-})
 
 // fake calling globSync('*') in the framekm/ folder
 jest.mock('glob', () => ({

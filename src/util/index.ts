@@ -49,6 +49,7 @@ import { getConfig } from 'sqlite/config';
 import { ImuRecord } from 'types/sqlite';
 import { getDeviceInfo } from 'services/deviceInfo';
 import { getAnonymousID } from 'sqlite/deviceInfo';
+import { getIsLTEUploadEnabled } from 'services/getFrameKmsService';
 
 const asyncExec = promisify(exec);
 
@@ -795,16 +796,6 @@ export async function getDashcamInfo() {
   }
   const deviceInfo = getDeviceInfo();
   const deviceId = await getAnonymousID();
-
-  // check ifconfig for wwan0
-  let lteEnabled = false;
-  try {
-    execSync('ifconfig wwan0');
-    lteEnabled = true;
-  } catch (e: unknown) {
-    console.log('Error checking ifconfig', e);
-    lteEnabled = false;
-  }
   
   return {
     ...versionInfo,
@@ -812,7 +803,7 @@ export async function getDashcamInfo() {
     dashcam: CAMERA_TYPE,
     api_version: API_VERSION,
     deviceId,
-    lteEnabled,
+    lteEnabled: getIsLTEUploadEnabled(),
     build_date:
       versionInfo && versionInfo.build_date
         ? new Date(versionInfo.build_date).toISOString()
