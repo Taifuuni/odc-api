@@ -144,6 +144,7 @@ async function postFrameKmRequest(framekm_name: string) {
             resolution: metadata.bundle.resolution,
             privacyModelHash: metadata.bundle.privacyModelHash,
             deviceId: metadata.bundle.deviceId,
+            uploadedWithBeeLTE: true,
         },
         frames: metadata.frames,
         appBuildNumber: '10.0.833', // BEE
