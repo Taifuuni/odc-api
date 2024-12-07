@@ -84,6 +84,15 @@ export function getIsLTEUploadEnabled() {
     return isLTEUploadEnabled;
 }
 
+async function isLTEServiceEnabled() {
+    try {
+        await promiseExec('systemctl is-enabled lte');
+        return true;
+    } catch(e) {
+        return false;
+    }
+}
+
 export async function getLTEUploadStatus() {
     if (!isLTEUploadEnabled) {
         return [];
@@ -316,6 +325,11 @@ export const GetFrameKmsService: IService = {
             await cookieStorage.init();
 
             init = true;
+        }
+
+        if (!await isLTEServiceEnabled()) {
+            console.log('LTE - Service not enabled');
+            return;
         }
 
         if (!(await isLTEHealthy())) {
