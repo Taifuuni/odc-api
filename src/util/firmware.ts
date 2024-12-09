@@ -18,6 +18,7 @@ interface InstallProgress {
   status: InstallStatus;
   message: string;
   error?: string;
+  percentage?: number;
 }
 
 class FirmwareManager {
@@ -25,11 +26,13 @@ class FirmwareManager {
   private message: string;
   private errorSeen: boolean;
   private currentStatus: InstallStatus;
+  private percentage: number;
 
   private constructor() {
     this.message = '';
     this.errorSeen = false;
     this.currentStatus = InstallStatus.Idle;
+    this.percentage = 0;
   }
 
   public static getInstance(): FirmwareManager {
@@ -44,6 +47,7 @@ class FirmwareManager {
       status: this.currentStatus,
       message: this.message,
       error: this.errorSeen ? this.message : undefined,
+      percentage: this.percentage,
     };
   }
 
@@ -51,20 +55,45 @@ class FirmwareManager {
     status: InstallStatus,
     message: string,
     isError = false,
+    percentage?: number,
   ) {
     this.currentStatus = status;
     this.message = message;
     this.errorSeen = isError;
+    if (percentage !== undefined) {
+      this.percentage = percentage;
+    }
+  }
+
+  private getLatestPercentage(log: string): number {
+    const lines = log.split('\n');
+    const percentageRegex = /(\d{1,3})%/;
+    // Start from the end to find the first line with a percentage
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const match = lines[i].match(percentageRegex);
+      if (match) {
+        return parseInt(match[1], 10);
+      }
+    }
+    return 0;
   }
 
   private runSpawn(cmd: string) {
     this.updateStatus(InstallStatus.Installing, 'Installation in progress...');
 
     const child = spawn(cmd, { shell: true });
+    let output = '';
 
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', data => {
-      this.updateStatus(InstallStatus.Installing, data.toString());
+      output += data.toString();
+      const percentage = this.getLatestPercentage(output);
+      this.updateStatus(
+        InstallStatus.Installing,
+        `Percentage: ${percentage}%`,
+        false,
+        percentage,
+      );
     });
 
     child.on('error', error => {
@@ -120,7 +149,6 @@ class FirmwareManager {
           InstallStatus.Installing,
           'Cleaning up existing files...',
         );
-
         try {
           execSync(`test -f ${MENDER_PATH} && rm ${MENDER_PATH}`, {
             encoding: 'utf-8',

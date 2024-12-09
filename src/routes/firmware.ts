@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { restartCamera } from 'services/heartBeat';
+import { exec } from 'child_process';
 import FirmwareManager from 'util/firmware';
 const router = Router();
 
@@ -18,6 +20,11 @@ router.post('/install', async (req, res) => {
 
 router.get('/progress', async (req, res) => {
   res.json(firmwareManager.getProgress());
+});
+
+router.post('/complete', async (req, res) => {
+  exec('reboot'); // Restart the dashcam to apply the new firmware
+  res.json({});
 });
 
 export default router;

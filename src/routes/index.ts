@@ -244,6 +244,10 @@ router.post('/cmd/sync', async (req, res) => {
   }
 });
 
+router.get('/health', (req, res) => {
+  res.status(200).json({ success: true, version: 2 });
+});
+
 router.get('/sensorquery', async (req: Request, res: Response) => {
   let since = 0;
   let until = 0;
@@ -303,7 +307,7 @@ router.get('/auth', async (req: Request, res: Response) => {
     {
       method: 'GET',
       headers: {
-        'Cookie': cookie,
+        Cookie: cookie,
       },
     },
   );
