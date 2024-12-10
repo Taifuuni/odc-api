@@ -106,6 +106,7 @@ class FirmwareManager {
     });
 
     child.on('close', (code, err) => {
+      console.log(`Installation completed with code ${code} and error ${err}`);
       if (code !== 0) {
         const errMsg = `Installation failed with code ${code}${
           err ? `: ${err}` : ''
@@ -117,7 +118,9 @@ class FirmwareManager {
       } else {
         this.updateStatus(
           InstallStatus.Completed,
-          'Installation completed successfully',
+          `Installation completed successfully with code ${code}${
+            err ? ' and with error:' + err : ''
+          }`,
         );
       }
     });
