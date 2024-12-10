@@ -32,8 +32,10 @@ export const getDb = async (): Promise<Database> => {
 export const getDbPath = (): string => {
   let dbPath = '';
   if (CAMERA_TYPE === CameraType.Bee) {
-    const config = JSON.parse(readFileSync(CONFIG_PATH, { encoding: 'utf-8' }));
-    dbPath = config.REDIS_DB_PATH;
+    // const config = JSON.parse(readFileSync(CONFIG_PATH, { encoding: 'utf-8' }));
+    // dbPath = config.REDIS_DB_PATH;
+    // Temporarily disable reading from Sensor fusion service Database
+    dbPath = DB_PATH
   } else {
     dbPath = DB_PATH;
   }

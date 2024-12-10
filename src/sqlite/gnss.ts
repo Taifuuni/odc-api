@@ -22,7 +22,7 @@ export const fetchGnssLogsByTime  = async (from: number, to?: number): Promise<G
                     r.system_time = new Date(r.system_time + 'Z').getTime();
                     r.actual_system_time = new Date(r.actual_system_time + 'Z').getTime();
                     r.dilution = r.hdop;
-                    r.speed = r.speed_filtered;
+                    // r.speed = r.speed_filtered;
                     return r;
                 }).filter(r => r.time > DEFAULT_TIME));
             }
