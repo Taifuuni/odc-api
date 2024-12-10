@@ -308,6 +308,7 @@ let init = false;
 let busy = false;
 let lastFrameKmsCheck = 0;
 let fetchErrorCount = 0;
+let lteRestartAttempts = 0;
 export const GetFrameKmsService: IService = {
   execute: async () => {
     if (busy) {
@@ -341,6 +342,12 @@ export const GetFrameKmsService: IService = {
                 do {
                     if (timeout <= 0) {
                         console.log('Restarting lte');
+                        lteRestartAttempts++;
+                        if (lteRestartAttempts >= 5) {
+                            console.log('Too many lte restart attempts, disabling LTE uploads');
+                            isLTEUploadEnabled = false;
+                            return;
+                        }
                         await promiseExec('systemctl restart lte');
                         timeout = 60;
                     }
@@ -349,6 +356,7 @@ export const GetFrameKmsService: IService = {
                     timeout--;
                 } while(!(await isLTEHealthy()));
                 fetchErrorCount = 0;
+                lteRestartAttempts = 0;
             }
             return;
         }
