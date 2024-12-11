@@ -1,6 +1,6 @@
 import { Request, Response, Router } from 'express';
 import { mkdir, readFileSync, stat, Stats, writeFile, writeFileSync } from 'fs';
-import { getConfig } from 'sqlite/config';
+import { getConfig, setConfig } from 'sqlite/config';
 import { getLTEUploadStatus } from 'services/getFrameKmsService';
 import { exec, execSync, spawn } from 'child_process';
 import fetch from 'node-fetch';
@@ -320,6 +320,14 @@ router.get('/auth', async (req: Request, res: Response) => {
   }
 
   res.status(401).json({ error: 'Unauthorized' });
+});
+
+router.post('/lte-apn-config', async (req: Request, res: Response) => {
+  const { apn, ip } = req.body;
+  console.log('Setting APN:', apn, 'IP:', ip);
+  await setConfig('lteAPNOverride', apn);
+  await setConfig('lteProtoOverride', ip);
+  res.json({ success: true });
 });
 
 router.get('/lte-upload-state', async (req: Request, res: Response) => {
