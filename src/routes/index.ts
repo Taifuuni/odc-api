@@ -33,6 +33,7 @@ import loggingRouter from './logging';
 import dbRouter from './db';
 import networkRouter from './network';
 import previewRouter from './preview';
+import pluginRouter from './plugin';
 import instrumentationRouter from './instrumentation';
 import dataloggerRouter from './datalogger';
 import firmwareRouter from './firmware';
@@ -79,6 +80,7 @@ router.use('/network', networkRouter);
 router.use('/preview', previewRouter);
 router.use('/datalogger', dataloggerRouter);
 router.use('/firmware', firmwareRouter);
+router.use('/plugin',pluginRouter);
 
 router.get('/init', configureOnBoot);
 

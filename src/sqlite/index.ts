@@ -166,6 +166,7 @@ export const initialise = async (db: Database): Promise<void> => {
     await createLTEUploadTable(db);
     await createConfigurationTable(db);
     await createDeviceInfoTable(db);
+    await createPluginsTable(db);
     console.log('LOG: Tables created');
     const anonymousId = generate();
     await insertIntoDeviceInfo(ANONYMOUS_ID_FIELD, anonymousId, db);
@@ -360,6 +361,20 @@ export const createInstrumentationTable = async (db?: Database): Promise<void> =
       'Error during initialization of the instrumentation table:',
       error,
     );
+    throw error;
+  }
+};
+
+export const createPluginsTable = async (db?: Database): Promise<void> => {
+  const createTableSQL = `
+    CREATE TABLE IF NOT EXISTS plugins (
+      plugin TEXT PRIMARY KEY NOT NULL,
+      state TEXT
+    );`;
+  try {
+    await runSchemaAsync(createTableSQL, db);
+  } catch (error) {
+    console.error('Error during initialization of the plugins table:', error);
     throw error;
   }
 };
