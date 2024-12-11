@@ -4,6 +4,7 @@ import { handleMetadataList } from './handlers/metadata';
 import { handleLatestImageMetadata } from './handlers/imageViewer';
 import { WS_PORT } from './../config';
 import { handleLteUploadStatus } from './handlers/lteUploadStatus';
+import { getIsLTEUploadEnabled } from 'services/getFrameKmsService';
 
 const handleMessage = (ws: WebSocket, message: WebSocket.Data) => {
   if (Buffer.isBuffer(message)) {
@@ -17,7 +18,19 @@ const handleMessage = (ws: WebSocket, message: WebSocket.Data) => {
       return;
     }
 
+    const lteEnabled = getIsLTEUploadEnabled();
+
     switch (parsedMessage.type) {
+      case 'getDashcamInfo':
+        handleDashcamInfo(ws);
+        break;
+      case 'getDashcamData':
+        if (lteEnabled) {
+          handleLteUploadStatus(ws);
+        } else {
+          handleMetadataList(ws);
+        }
+        break;
       case 'getLatestImageMetadata':
         handleLatestImageMetadata(ws);
         break;
@@ -37,9 +50,6 @@ const handleMessage = (ws: WebSocket, message: WebSocket.Data) => {
 
 const handleConnection = (ws: WebSocket) => {
   console.log('Client connected');
-
-  // Send dashcam info to the client as soon as they connect
-  handleDashcamInfo(ws);
 
   ws.on('message', (message: string) => {
     handleMessage(ws, message);
