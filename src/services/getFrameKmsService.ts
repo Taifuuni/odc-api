@@ -218,12 +218,20 @@ async function processFrameKms() {
                 fs.unlinkSync(path.join(METADATA_ROOT_FOLDER, framekm) + '.json');
                 await fkmStorage.del(framekm);
             }
+            numFrameKmErrorsInARow = 0;
         } catch (e) {
             console.log('Frame ', framekm, ' failed with error ', e);
             // FetchErrors indicate something is wrong with the network, so we should stop processing
             // and try to recover LTE in the main loop
             if (e instanceof FetchError) {
                 throw e;
+            }
+
+            numFrameKmErrorsInARow++;
+
+            if (numFrameKmErrorsInARow >= 100) {
+                console.log('Too many framekm errors in a row, stopping processing');
+                forceLTEUploadsDisabled = true;
             }
         }
     }
@@ -308,6 +316,8 @@ let init = false;
 let busy = false;
 let lastFrameKmsCheck = 0;
 let fetchErrorCount = 0;
+let numFrameKmErrorsInARow = 0;
+let forceLTEUploadsDisabled = false;
 let lteRestartAttempts = 0;
 export const GetFrameKmsService: IService = {
   execute: async () => {
@@ -326,6 +336,12 @@ export const GetFrameKmsService: IService = {
             await cookieStorage.init();
 
             init = true;
+        }
+
+        if (forceLTEUploadsDisabled) {
+            console.log('LTE - too many framekm errors, falling back to Wi-Fi');
+            isLTEUploadEnabled = false;
+            return;
         }
 
         if (!await isLTEServiceEnabled()) {
