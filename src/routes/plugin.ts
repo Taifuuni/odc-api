@@ -1,18 +1,20 @@
 import { Request, Response, Router } from "express";
-import { PluginState, setPlugin } from "sqlite/plugins";
+import { PluginState, setPluginState,  } from "sqlite/plugins";
 
 const router = Router();
 
-router.get('/', async (req, res) => {
+router.post('/enablePlugin', async (req: Request, res: Response) => {
+  const plugin  =  req.body.plugin;
+  const result = await setPluginState(plugin, PluginState.ENABLED);
   res.json({
-    status: "success",
+    status: result ? 'success' : 'error',
   });
+
 });
 
-router.post('/setPlugin', async (req: Request, res: Response) => {
+router.post('/disablePlugin', async (req: Request, res: Response) => {
   const plugin  =  req.body.plugin;
-  const state = req.body.state ?? PluginState.DISABLED;
-  const result = await setPlugin(plugin, state);
+  const result = await setPluginState(plugin, PluginState.DISABLED);
   res.json({
     status: result ? 'success' : 'error',
   });

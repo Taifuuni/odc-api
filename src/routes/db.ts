@@ -11,7 +11,7 @@ import { fetchLastNImuRecords } from 'sqlite/imu';
 import { CameraType } from 'types';
 import { fetchLastNMagnetometerRecords } from 'sqlite/magnetometer';
 import { UNPROCESSED_FRAMEKM_ROOT_FOLDER } from 'config';
-import { sleep } from 'util/index';
+import { fetchLastNGnssAuthRecords } from 'sqlite/gnss_auth';
 
 const router = Router();
 
@@ -19,6 +19,16 @@ router.get('/gnss/:n', async (req, res) => {
   const { n } = req.params;
   try {
     const rows = await fetchLastNGnssRecords(Number(n));
+    res.send(rows);
+  } catch (error) {
+    res.status(500).send({ error });
+  }
+});
+
+router.get('/gnss_auth/:n', async (req, res) => {
+  const { n } = req.params;
+  try {
+    const rows = await fetchLastNGnssAuthRecords(Number(n));
     res.send(rows);
   } catch (error) {
     res.status(500).send({ error });

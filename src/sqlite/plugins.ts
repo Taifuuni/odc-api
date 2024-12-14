@@ -1,21 +1,15 @@
 import { startPlugin, stopPlugin } from 'services/pluginService';
 import { getAsync, runAsync } from 'sqlite';
 
-export const ENABLE_PLUGIN = 'systemctl enable ';
-export const START_PLUGIN = 'systemctl start ';
-export const DISABLE_PLUGIN = 'systemctl disable ';
-export const STOP_PLUGIN = 'systemctl stop ';
-
 export enum PluginState {
   ENABLED = 'enabled',
   DISABLED = 'disabled',
 }
-export const setPlugin = async (
+export const setPluginState = async (
   plugin: string,
-  state?: PluginState,
+  state: PluginState,
 ): Promise<boolean> => {
   const insertSQL = `INSERT OR REPLACE INTO plugins (plugin, state) VALUES (?, ?)`;
-
   try {
     const currentPluginStateIfPresent = await getPluginState(plugin);
     if(currentPluginStateIfPresent && currentPluginStateIfPresent === state) {
