@@ -35,12 +35,13 @@ import { getDiskUsage } from 'services/logDiskUsage';
 import { FrameKM } from 'types/sqlite';
 import { getLatestGnssTime } from './lock';
 import { ICameraFile } from 'types';
-import { getConfig } from 'sqlite/config';
+import { distance } from 'util/geomath';
 import { getIsLTEUploadEnabled } from 'services/getFrameKmsService';
 
 export const MAX_PER_FRAME_BYTES = 2 * 1000 * 1000;
 export const MIN_PER_FRAME_BYTES = 25 * 1000;
 const MAX_RESPONSE_SIZE = 10000;
+const MAX_DISTANCE_BETWEEN_FRAMES = 40;
 
 const asyncPipeline = promisify(pipeline);
 const asyncStat = promisify(stat);
@@ -141,7 +142,7 @@ export const concatFrames = async (
 
   // 2. PACK IT ALTOGETHER INTO A SINGLE CHUNK USING NON-BLOCKING I/O FUNCTION
   try {
-    const validFrames = fileStats.filter(
+    let validFrames = fileStats.filter(
       (file: Stats) =>
         file &&
         file.size > MIN_PER_FRAME_BYTES &&
@@ -160,6 +161,24 @@ export const concatFrames = async (
     }
 
     const outputFilePath = FRAMEKM_ROOT_FOLDER + '/' + framekmName;
+
+    const framesWithValidatedDistance = [];
+    let prevFrame = null;
+    for (const file of validFrames) {
+      let frame = frameKm.find(f => f.image_name === file.name);
+      if (frame && prevFrame) {
+        let distanceBetweenFrames = distance(prevFrame, frame);
+        if (distanceBetweenFrames >= MAX_DISTANCE_BETWEEN_FRAMES) {
+          // move the rest of frames to separate framekm
+          // re-map relations with landmarks
+          bytesMap.lastPackedClock = prevFrame.clock || 0;
+          break;
+        }
+      }
+      framesWithValidatedDistance.push(file);
+      prevFrame = frame;
+    }
+    validFrames = framesWithValidatedDistance;
 
     try {
       writeFileSync(outputFilePath, '');

@@ -109,7 +109,7 @@ export const packFrameKm = async (frameKm: FrameKM) => {
 
     const start = getLatestGnssTime();
     console.log('Images to pack:', frameKm.length, frameKm.map((item: FrameKmRecord) => item.image_name || ''));
-    const bytesMap = await promiseWithTimeout(
+    let bytesMap = await promiseWithTimeout(
       concatFrames(
         frameKm.map((item: FrameKmRecord) => item.image_name || ''),
         finalBundleName,
@@ -120,6 +120,22 @@ export const packFrameKm = async (frameKm: FrameKM) => {
       ),
       30000,
     );
+    // in case if FrameKM was partially packed cause of the gap between frames
+    let lastPackedClock = 0;
+    if (bytesMap?.lastPackedClock) {
+      lastPackedClock = bytesMap.lastPackedClock;
+      delete bytesMap.lastPackedClock;
+      Instrumentation.add({
+        event: 'DashcamSplitFrameKm',
+        message: JSON.stringify({
+          name: finalBundleName || frameKmName,
+          numFrames: frameKm.length,
+          numPacked: Object.keys(bytesMap).length,
+          deviceId,
+        }),
+      });
+    }
+
     let totalBytes = 0;
     if (bytesMap && Object.keys(bytesMap).length) {
       const numFrames = Object.keys(bytesMap).length;
@@ -188,7 +204,7 @@ export const packFrameKm = async (frameKm: FrameKM) => {
         });
       }
     }
-    await deleteFrameKm(frameKm[0].fkm_id);
+    await deleteFrameKm(frameKm[0].fkm_id, lastPackedClock);
     
   } catch (error: unknown) {
     Instrumentation.add({
@@ -403,7 +419,6 @@ export const packMetadata = async (
   let numBytes = 0;
   const validatedFrames: FramesMetadata[] = [];
   let privacyModelHash = undefined;
-  let isMarkedAsDistanceFault = false;
 
   for (let i = 0; i < framesMetadata.length; i++) {
     const m: FrameKmRecord = framesMetadata[i];
@@ -436,13 +451,6 @@ export const packMetadata = async (
         gyro_z: m.gyro_z
       };
       validatedFrames.push(frame);
-      if (prevFrame && !isMarkedAsDistanceFault) {
-        let distanceBetweenFrames = distance(prevFrame, m);
-        if (distanceBetweenFrames >= MAX_DISTANCE_BETWEEN_FRAMES) {
-          isMarkedAsDistanceFault = true;
-          console.log(`=========== DISTANCE FAULT: framekm: ${name}, frame #:${i} =============`)
-        }
-      }
       prevFrame = { ...m };
 
       privacyModelHash = m.ml_model_hash || undefined;
@@ -502,26 +510,11 @@ export const packMetadata = async (
         mkdirSync(METADATA_ROOT_FOLDER);
       }
 
-      if (isMarkedAsDistanceFault) {
-        if (!existsSync(QUARANTINE_METADATA_FOLDER)) {
-          try {
-            writeFileSync(
-              METADATA_ROOT_FOLDER + '/' + name + '.json',
-              JSON.stringify(metadataJSON),
-              { encoding: 'utf-8' },
-            );
-            renameSync(FRAMEKM_ROOT_FOLDER + '/' + name, QUARANTINE_METADATA_FOLDER + '/' + name);
-          } catch (e: unknown) {
-            console.log('Error moving metadata files', e);
-          }
-        }
-      } else {
-        writeFileSync(
-          METADATA_ROOT_FOLDER + '/' + name + '.json',
-          JSON.stringify(metadataJSON),
-          { encoding: 'utf-8' },
-        );
-      }
+      writeFileSync(
+        METADATA_ROOT_FOLDER + '/' + name + '.json',
+        JSON.stringify(metadataJSON),
+        { encoding: 'utf-8' },
+      );
       console.log('Metadata written for ' + name);
       return metadataJSON.frames;
     } catch (e: unknown) {

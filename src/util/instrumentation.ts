@@ -1,10 +1,8 @@
-import { API_VERSION, EVENTS_LOG_PATH } from 'config';
+import { API_VERSION } from 'config';
 import { InstrumentationData } from 'types';
 import { DopKpi, GnssDopKpi } from 'types/instrumentation';
 import { Dilution } from 'types/motionModel';
-import { getSessionId, getCpuLoad, getTimeFromBoot, ensureFileExists } from 'util/index';
-import { promises } from 'fs';
-import lockfile from 'proper-lockfile';
+import { getSessionId, getCpuLoad, getTimeFromBoot } from 'util/index';
 import { GnssRecord } from 'types/sqlite';
 import { getLatestGnssTime } from './lock';
 import { getAsync, runAsync } from 'sqlite';
@@ -55,6 +53,7 @@ const VALID_DASHCAM_EVENTS = new Set([
   'DashcamFirmwareUploaded',
   'DashcamFastSpeedCollection',
   'DashcamLog',
+  'DashcamSplitFrameKm',
   'DashcamMapFeature',
   'GpsLock',
   'DashcamUSBState',

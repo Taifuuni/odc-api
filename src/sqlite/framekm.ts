@@ -7,7 +7,6 @@ import { existsSync, promises } from 'fs';
 import { isPrivateLocation } from 'util/privacy';
 import { insertErrorLog } from './error';
 import { getConfig, getCutoffIndex, getDX } from './config';
-import { MAX_PER_FRAME_BYTES, MIN_PER_FRAME_BYTES } from 'util/framekm';
 import { CameraType } from 'types';
 import { fetchLastLandmark } from './landmarks';
 
@@ -226,37 +225,53 @@ export const deleteFrame = async (imageName: string, imagePath: string): Promise
 
 export const deleteFrameKm = async (
   fkmId: number | undefined,
+  lastPackedClock?: number,
 ): Promise<boolean> => {
   if (!fkmId) {
     console.error('No fkmId provided for deletion');
     return false;
   }
 
-  const copySQL = `
+  let copySQL = `
     INSERT INTO packed_framekms
-    SELECT * FROM framekms WHERE fkm_id = ?;
-  `;
+    SELECT * FROM framekms WHERE fkm_id = ?`;
+  let deleteSQL = 'DELETE FROM framekms WHERE fkm_id = ?'
+  let args = [fkmId]
+
+  if (lastPackedClock) {
+    copySQL += ' AND clock <= ?;';
+    deleteSQL += ' AND clock <= ?;';
+    args.push(lastPackedClock);
+  } else {
+    copySQL += ';';
+    deleteSQL += ';';
+  }
 
   try {
-    await runAsync(copySQL, [fkmId]);
+    await runAsync(copySQL, args);
     await maintainPackedFrameKmTable();
   } catch (error) {
     console.error('Error copying rows:', error);
   }
 
   try {
-    await runAsync('DELETE FROM framekms WHERE fkm_id = ?;', [fkmId]);
+    await runAsync(deleteSQL, args);
     console.log('Succesfully deleted: ', fkmId);
   } catch (error) {
     console.error('Error deleting framekm:', error);
   }
 
   try {
-    const framesFolder = join(
-      UNPROCESSED_FRAMEKM_ROOT_FOLDER,
-      String(fkmId),
-    );
-    await promises.rmdir(framesFolder, { recursive: true });
+    // We can delete unprocessed FrameKM folder only if this FrameKM is fully processed
+    if (!lastPackedClock) {
+      const framesFolder = join(
+        UNPROCESSED_FRAMEKM_ROOT_FOLDER,
+        String(fkmId),
+      );
+      await promises.rmdir(framesFolder, { recursive: true });
+    } else {
+      console.log('Ignoring deletion of unprocessed FrameKM folder, there are more frames to pack');
+    }
     return true;
   } catch (e: unknown) {
     console.error('Error deleting framekm folder:', e);
