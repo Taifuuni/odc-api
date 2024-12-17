@@ -5,6 +5,8 @@ import { generate } from 'shortid';
 import { readFileSync, existsSync, mkdirSync } from 'fs';
 import { dirname } from 'path';
 import { CameraType } from 'types';
+import { allPlugins } from 'services/pluginService';
+import { PluginState } from './plugins';
 
 const MAX_RETRIES_CONNECT = 5;
 const RETRY_INTERVAL_CONNECT = 2000;
@@ -45,18 +47,24 @@ export const getDbPath = (): string => {
     mkdirSync(dbDirectory, { recursive: true });
   }
   return dbPath;
-}
+};
 
-export const connectDB = async (initialiseDB: (db: Database) => Promise<void>): Promise<Database> => {
+export const connectDB = async (
+  initialiseDB: (db: Database) => Promise<void>,
+): Promise<Database> => {
   let attempts = 0;
 
   const connect = (): Promise<Database> => {
     return new Promise((resolve, reject) => {
       const dbPath = getDbPath();
       console.log(`[SQLITE] Connecting to database at ${dbPath}`);
-      const db = new Database(dbPath, async (err) => {
+      const db = new Database(dbPath, async err => {
         if (err) {
-          console.error('[SQLITE] DB connect error on attempt', attempts, err.message);
+          console.error(
+            '[SQLITE] DB connect error on attempt',
+            attempts,
+            err.message,
+          );
           reject(err);
         } else {
           console.log('[LOG] CONNECT DB');
@@ -76,16 +84,26 @@ export const connectDB = async (initialiseDB: (db: Database) => Promise<void>): 
       if (attempts >= MAX_RETRIES_CONNECT) {
         throw err;
       }
-      console.log(`[SQLITE] Retrying connection in ${RETRY_INTERVAL_CONNECT / 1000} seconds...`);
+      console.log(
+        `[SQLITE] Retrying connection in ${
+          RETRY_INTERVAL_CONNECT / 1000
+        } seconds...`,
+      );
       await new Promise(resolve => setTimeout(resolve, RETRY_INTERVAL_CONNECT));
     }
   }
 
-  throw new Error('[SQLITE] Unable to connect to the database after maximum retries');
+  throw new Error(
+    '[SQLITE] Unable to connect to the database after maximum retries',
+  );
 };
 
-export const runAsync = async (sql: string, params: any[] = [], initDb?: Database) => {
-  const db = initDb || await getDb();
+export const runAsync = async (
+  sql: string,
+  params: any[] = [],
+  initDb?: Database,
+) => {
+  const db = initDb || (await getDb());
 
   for (let attempt = 0; attempt < MAX_RETRIES_QUERY; attempt++) {
     try {
@@ -96,7 +114,11 @@ export const runAsync = async (sql: string, params: any[] = [], initDb?: Databas
             reject(err);
           } else {
             if (attempt > 0) {
-              console.log(`[SQLITE] Retry ${attempt + 1}: Operation successful after ${attempt} retries`);
+              console.log(
+                `[SQLITE] Retry ${
+                  attempt + 1
+                }: Operation successful after ${attempt} retries`,
+              );
             }
             resolve(this);
           }
@@ -104,7 +126,11 @@ export const runAsync = async (sql: string, params: any[] = [], initDb?: Databas
       });
     } catch (err: any) {
       if (err.code === 'SQLITE_BUSY' && attempt < MAX_RETRIES_QUERY - 1) {
-        console.log(`[SQLITE] Retry ${attempt + 1}: Retrying operation in ${RETRY_INTERVAL_QUERY / 1000} seconds... Query: ${sql}`);
+        console.log(
+          `[SQLITE] Retry ${attempt + 1}: Retrying operation in ${
+            RETRY_INTERVAL_QUERY / 1000
+          } seconds... Query: ${sql}`,
+        );
         await new Promise(resolve => setTimeout(resolve, RETRY_INTERVAL_QUERY));
       } else {
         console.log(err);
@@ -130,7 +156,11 @@ export const getAsync = async (sql: string, params: any[] = []) => {
       });
     } catch (err: any) {
       if (err.code === 'SQLITE_BUSY' && attempt < MAX_RETRIES_QUERY - 1) {
-        console.log(`[SQLITE] Retry ${attempt + 1}: Retrying operation in ${RETRY_INTERVAL_QUERY / 1000} seconds...`);
+        console.log(
+          `[SQLITE] Retry ${attempt + 1}: Retrying operation in ${
+            RETRY_INTERVAL_QUERY / 1000
+          } seconds...`,
+        );
         await new Promise(resolve => setTimeout(resolve, RETRY_INTERVAL_QUERY));
       } else {
         throw err;
@@ -139,9 +169,8 @@ export const getAsync = async (sql: string, params: any[] = []) => {
   }
 };
 
-
 export const runSchemaAsync = async (sql: string, initDb?: Database) => {
-  const db = initDb || await getDb();
+  const db = initDb || (await getDb());
   return new Promise((resolve, reject) => {
     db.run(sql, function (err) {
       if (err) {
@@ -168,6 +197,8 @@ export const initialise = async (db: Database): Promise<void> => {
     await createLTEUploadTable(db);
     await createConfigurationTable(db);
     await createDeviceInfoTable(db);
+    await createPluginsTable(db);
+    await loadPluginsToDb(db, allPlugins);
     console.log('LOG: Tables created');
     const anonymousId = generate();
     await insertIntoDeviceInfo(ANONYMOUS_ID_FIELD, anonymousId, db);
@@ -202,16 +233,23 @@ export const performSoftMigrations = async (db?: Database): Promise<void> => {
         error?.code === 'SQLITE_ERROR' &&
         error?.message?.includes('duplicate column name')
       ) {
-        console.log(`Migration skipped: Column already exists. Command: ${command}`);
+        console.log(
+          `Migration skipped: Column already exists. Command: ${command}`,
+        );
       } else {
-        console.error(`Error during execution of migration command (${command}):`, error);
+        console.error(
+          `Error during execution of migration command (${command}):`,
+          error,
+        );
       }
     }
   }
 };
 
-
-export const createFrameKMTable = async (tableName: string, db?: Database): Promise<void> => {
+export const createFrameKMTable = async (
+  tableName: string,
+  db?: Database,
+): Promise<void> => {
   const createTableSQL = `
   CREATE TABLE IF NOT EXISTS ${tableName} (
     fkm_id INTEGER,
@@ -295,12 +333,17 @@ const createLTEUploadTable = async (db?: Database): Promise<void> => {
   try {
     await runSchemaAsync(createTableSQL, db);
   } catch (error) {
-    console.error('Error during initialization of the lte upload table:', error);
+    console.error(
+      'Error during initialization of the lte upload table:',
+      error,
+    );
     throw error;
   }
-}
+};
 
-export const createConfigurationTable = async (db?: Database): Promise<void> => {
+export const createConfigurationTable = async (
+  db?: Database,
+): Promise<void> => {
   const createTableSQL = `
     CREATE TABLE IF NOT EXISTS config (
       key TEXT PRIMARY KEY NOT NULL,
@@ -322,7 +365,10 @@ export const createDeviceInfoTable = async (db?: Database): Promise<void> => {
   try {
     await runSchemaAsync(createTableSQL, db);
   } catch (error) {
-    console.error('Error during initialization of the device info table:', error);
+    console.error(
+      'Error during initialization of the device info table:',
+      error,
+    );
     throw error;
   }
 };
@@ -336,12 +382,17 @@ export const createHealthStateTable = async (db?: Database): Promise<void> => {
   try {
     await runSchemaAsync(createTableSQL, db);
   } catch (error) {
-    console.error('Error during initialization of the health state table:', error);
+    console.error(
+      'Error during initialization of the health state table:',
+      error,
+    );
     throw error;
   }
 };
 
-export const createInstrumentationTable = async (db?: Database): Promise<void> => {
+export const createInstrumentationTable = async (
+  db?: Database,
+): Promise<void> => {
   const createTableSQL = `
     CREATE TABLE IF NOT EXISTS instrumentation (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -366,10 +417,46 @@ export const createInstrumentationTable = async (db?: Database): Promise<void> =
   }
 };
 
+export const createPluginsTable = async (db?: Database): Promise<void> => {
+  const createTableSQL = `
+    CREATE TABLE IF NOT EXISTS plugins (
+      plugin TEXT PRIMARY KEY NOT NULL,
+      state TEXT
+    );`;
+  try {
+    await runSchemaAsync(createTableSQL, db);
+  } catch (error) {
+    console.error('Error during initialization of the plugins table:', error);
+    throw error;
+  }
+};
+
+export const loadPluginsToDb = async (
+  db: Database,
+  allplugins: string[],
+): Promise<void> => {
+  const insertPluginSQL = `
+  INSERT OR IGNORE INTO plugins (plugin, state)
+  VALUES (?, ?);`;
+  try {
+    for (const plugin of allplugins) {
+      try {
+        await runAsync(insertPluginSQL, [plugin, PluginState.DISABLED], db);
+      } catch (insertError) {
+        console.error(`Error inserting plugin "${plugin}":`, insertError);
+        throw insertError;
+      }
+    }
+  } catch (error) {
+    console.error('Error during insertion of plugins into the table:', error);
+    throw error;
+  }
+};
+
 export const closeDb = (): Promise<void> => {
   return new Promise((resolve, reject) => {
     if (dbInstance) {
-      dbInstance.close((err) => {
+      dbInstance.close(err => {
         if (err) {
           console.error('ERROR: Failed to close the database connection:', err);
           reject(err);

@@ -26,6 +26,7 @@ import Bonjour from 'bonjour';
 import { closeWebSocketServer, createWebSocketServer } from 'websockets';
 import { GetFrameKmsService } from 'services/getFrameKmsService';
 import { closeDb } from 'sqlite';
+import { PluginService } from 'services/pluginService';
 
 export async function initAppServer(): Promise<Application> {
   const app: Application = express();
@@ -105,6 +106,7 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(LogDbFileSize);
     serviceRunner.add(CommitFirmwareVersion);
     serviceRunner.add(GetFrameKmsService);
+    serviceRunner.add(PluginService);
 
     // Execute motion model
     MotionModelController();
