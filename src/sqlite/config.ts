@@ -221,10 +221,11 @@ export const setFastSpeedCollectionMode = (value: boolean) => {
 }
 
 export const getCutoffIndex = (currentDx: number) => {
-  let dx = getCachedValue('DX');
-  if (currentDx > dx) {
-    return 1.5;
-  }
+  // let dx = getCachedValue('DX');
+  // if (currentDx > dx) {
+  //   return 1.5;
+  // }
+  // Temporarily change to 2 for frame drop investigation
   return 2;
 }
 
