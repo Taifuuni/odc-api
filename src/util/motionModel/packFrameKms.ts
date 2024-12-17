@@ -78,7 +78,7 @@ export async function FrameKmPackagingController() {
     console.log('Critical FrameKM packaging error, investigate: ', e);
     Instrumentation.add({
       event: 'DashcamPackagingError',
-      message: e?.toString(),
+      message: (e as Error)?.toString() || 'Unknown error',
     });
   }
 
