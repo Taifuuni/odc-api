@@ -20,6 +20,7 @@ import { initUbxSessionAndSignatures } from 'ubx/session';
 import console_stamp from 'console-stamp';
 import { Instrumentation } from 'util/instrumentation';
 import { MotionModelController } from 'util/motionModel/motionModelController';
+import { FrameKmPackagingController } from 'util/motionModel/packFrameKms';
 import { UsbStateCheckService } from 'services/usbStateCheck';
 import Bonjour from 'bonjour';
 import { closeWebSocketServer, createWebSocketServer } from 'websockets';
@@ -107,6 +108,8 @@ export async function initAppServer(): Promise<Application> {
 
     // Execute motion model
     MotionModelController();
+    // Execute non-blocking framekm packaging
+    FrameKmPackagingController();
 
     serviceRunner.run();
   } catch (e: unknown) {

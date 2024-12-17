@@ -1,22 +1,15 @@
 import { querySensorData } from 'sqlite/common';
 import { DriveSession } from './driveSession';
-import { packFrameKm } from './packaging';
 import { Instrumentation } from 'util/instrumentation';
-import { getConfig } from 'sqlite/config';
 import { MOTION_MODEL_QUERY_WINDOW_SIZE } from 'config';
 
 let session = new DriveSession();
 
 export async function MotionModelController() {
+  let queryWindowSize = MOTION_MODEL_QUERY_WINDOW_SIZE;
   try {
-    // Pack any FrameKMs if ready
-    let frameKMToProcess = await session.getNextFrameKMToProcess();
-    while (frameKMToProcess?.length) {
-      await packFrameKm(frameKMToProcess);
-      frameKMToProcess = await session.getNextFrameKMToProcess(true);
-    }
-
     // Do not query sensor data if dashcam session is not ready
+    const iterationStarted = Date.now();
     if (!session.ready()) {
       console.log("Waiting for session to be ready");
       setTimeout(MotionModelController, MOTION_MODEL_QUERY_WINDOW_SIZE);
@@ -35,10 +28,16 @@ export async function MotionModelController() {
     const { gnss, imu, images } = await querySensorData(
       await session.getLastTime(), undefined, true
     );
-
+    
     await session.ingestData(gnss, imu, images);
     await session.getSamplesAndSyncWithDb();
     await session.doHealthCheck();
+    const iterationDuration = Date.now() - iterationStarted;
+    if (iterationDuration > MOTION_MODEL_QUERY_WINDOW_SIZE + 1000) {
+      // Iteration was long enough by itself, so no need to add delay before running it again
+      // Otherwise we can create a delay that is too long and lose an important part of image buffer
+      queryWindowSize = 100;
+    }
   } catch (e: unknown) {
     console.log('Critical motion model controller error, investigate: ', e);
     Instrumentation.add({
@@ -48,5 +47,5 @@ export async function MotionModelController() {
     session = new DriveSession();
   }
 
-  setTimeout(MotionModelController, MOTION_MODEL_QUERY_WINDOW_SIZE);
+  setTimeout(MotionModelController, queryWindowSize);
 }

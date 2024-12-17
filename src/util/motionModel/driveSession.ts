@@ -1,27 +1,20 @@
-import { CameraType, IImage, SensorData } from 'types';
+import { IImage, SensorData } from 'types';
 import { DraftFrameKm } from './draftFrameKm';
 import { isGnss, isImage, isImu } from 'util/sensor';
 import { isGoodQualityGnssRecord } from 'util/gnss';
-import { FrameKM, GnssRecord, ImuRecord } from 'types/sqlite';
+import { GnssRecord, ImuRecord } from 'types/sqlite';
 import { timeIsMostLikelyLight } from 'util/daylight';
 import {
   addFramesToFrameKm,
   deleteFrame,
   deleteFrameKm,
   getExistingFramesMetadata,
-  getFirstFrameKmId,
-  getFirstPostponedFrameKm,
   getFirstRecord,
-  getFrameKm,
-  getFrameKmName,
   getFrameKmsCount,
-  getLastFrameKmId,
+  getFramesCount,
   getLastTimestamp,
   getPostponedEndTrim,
   ignoreTrimStart,
-  isFrameKmComplete,
-  moveFrameKmBackToQueue,
-  postponeEndTrim,
   restoreEndTrim,
 } from 'sqlite/framekm';
 import { getLatestGnssTime, isTimeSet } from 'util/lock';
@@ -30,15 +23,11 @@ import { isPrivateZonesInitialised } from 'services/loadPrivacy';
 import { isImuValid } from 'util/imu';
 import { GnssFilter } from 'types/motionModel';
 import { exec, spawnSync } from 'child_process';
-import { CAMERA_TYPE, DATA_LOGGER_SERVICE } from 'config';
-import { promises } from 'fs';
+import { DATA_LOGGER_SERVICE } from 'config';
 import { Instrumentation } from 'util/instrumentation';
 import { getConfig, getDX, setConfig } from 'sqlite/config';
 import { getServiceStatus, setServiceStatus } from 'sqlite/health_state';
 import { repairCameraBridge } from 'util/index';
-import { checkIfLandmarksReady } from 'sqlite/landmarks';
-
-let sessionTrimmed = false;
 
 export class DriveSession {
   startedAt = new Date();
@@ -192,50 +181,6 @@ export class DriveSession {
     }
     const date = await getLastTimestamp();
     return Math.max(date, now - 60 * 1000);
-  }
-
-  async getNextFrameKMToProcess(ignorePostponed = false): Promise<FrameKM | null> {
-    const isDashcamMLEnabled = await getConfig('isDashcamMLEnabled');
-    if (await isFrameKmComplete(isDashcamMLEnabled)) {
-      const fkmId = await getFirstFrameKmId(isDashcamMLEnabled);
-      if (CAMERA_TYPE === CameraType.Bee && fkmId) {
-        if (!await checkIfLandmarksReady(fkmId)) {
-          console.log('================== Landmarks not ready yet ==================');
-          return null;
-        }
-      }
-      return await getFrameKm(fkmId);
-    } else {
-      const isTripTrimmingEnabled = await getConfig('isTripTrimmingEnabled');
-
-      if (!sessionTrimmed && isTripTrimmingEnabled) {
-        // END TRIP TRIMMING
-        console.log('Postponing last framekm for trip trimming (need to wait for time)');
-        sessionTrimmed = true;
-        const fkm_id = await getLastFrameKmId();
-        console.log('FrameKM to trim', fkm_id);
-        if (fkm_id) {
-          await postponeEndTrim(fkm_id);
-        }
-        return null;
-      }
-
-      if (isDashcamMLEnabled && !ignorePostponed) {
-        const firstPostponed = await getFirstPostponedFrameKm();
-        if (firstPostponed) {
-          await moveFrameKmBackToQueue(firstPostponed);
-          const name = await getFrameKmName(firstPostponed);
-          console.log('Moving back to the queue: ', name);
-          Instrumentation.add({
-            event: 'DashcamScheduledFrameKmToReprocess',
-            message: JSON.stringify({
-              name
-            }),
-          });
-        }
-      }
-      return null;
-    }
   }
 
   possibleImagerProblemCounter = 0;

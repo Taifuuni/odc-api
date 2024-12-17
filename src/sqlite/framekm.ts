@@ -432,6 +432,7 @@ export const addFramesToFrameKm = async (
                 'Distance between frames is more than allowed: ' +
                   distanceBetweenFrames,
               );
+              console.log('Distance between frames is more than allowed: ' + distanceBetweenFrames);
               fkm_id++;
             }
             if (fkm_id === lastFkmId) {
@@ -457,11 +458,18 @@ export const addFramesToFrameKm = async (
             await promises.mkdir(destination, { recursive: true });
           }
           if (CAMERA_TYPE !== CameraType.Bee) {
-            // Bee doesn't save frames to disk, they're in-memory
             await promises.copyFile(
               framePath,
               join(destination, row.image_name),
             );
+          } else {
+            // Bee doesn't save frames to disk, they're in-memory,
+            // But there're touched markers for every frame
+            let existsFrame = existsSync('/tmp/rgb/' + row.image_name);
+            if (!existsFrame) {
+              // Log for now, but we should handle this case
+              console.log('Frame DOES NOT EXIST ALREADY: ', row.image_name);
+            }
           }
           console.log(
             'About to add frame: ',

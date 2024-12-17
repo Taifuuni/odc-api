@@ -4,7 +4,6 @@ import {
   FRAMEKM_ROOT_FOLDER,
   FRAMEKM_VERSION,
   METADATA_ROOT_FOLDER,
-  QUARANTINE_METADATA_FOLDER,
   UNPROCESSED_FRAMEKM_ROOT_FOLDER,
 } from 'config';
 import { existsSync, mkdirSync, renameSync, writeFileSync } from 'fs';
@@ -35,11 +34,9 @@ import { CameraType } from 'types';
 import { exec } from 'child_process';
 import { fetchLandmarksWithMapFeatureData, fetchMapFeaturesByFrameKmId } from 'sqlite/landmarks';
 import { countUniqueMapFeatures } from 'util/landmarks';
-import { distance } from 'util/geomath';
 import { getLastYaw } from 'sqlite/yaw';
 
 const AVG_MIN_FRAME_SIZE = 45 * 1024;
-const MAX_DISTANCE_BETWEEN_FRAMES = 40;
 
 export const packFrameKm = async (frameKm: FrameKM) => {
   console.log('Ready to pack ' + frameKm.length + ' frames');

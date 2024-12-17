@@ -217,6 +217,7 @@ export class DraftFrameKm {
     let gpsCounter = 0;
 
     const DX = getDX();
+    let distanceWithPrev = false;
 
     if (prevKeyFrames.length) {
       // Get 3 previous points for CatmulRom curve
@@ -231,6 +232,7 @@ export class DraftFrameKm {
       }
       prevSelected = { ...prevKeyFrames.pop() } as GnssRecord;
       nextGNSS = {  ...prevSelected } as GnssRecord;
+      distanceWithPrev = true;
     }
 
     for (const sensorData of this.data) {
@@ -303,6 +305,11 @@ export class DraftFrameKm {
           const allowed_gap = CAMERA_TYPE === CameraType.Hdc ? 1 : 0.5;
           const isUpsideDown = imu.length > 10 ? isCollectionUpsideDown(imu.slice(-100)) : this.lastUpsideDownCheck;
           this.lastUpsideDownCheck = isUpsideDown;
+
+          if (distanceWithPrev && !!prevSelected) {
+            console.log('Distance with prev cut:', distance(prevSelected, frameCoordinates));
+            distanceWithPrev = false;
+          }
 
           if (
             !prevSelected ||

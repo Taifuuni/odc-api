@@ -35,7 +35,7 @@ export const getDbPath = (): string => {
     // const config = JSON.parse(readFileSync(CONFIG_PATH, { encoding: 'utf-8' }));
     // dbPath = config.REDIS_DB_PATH;
     // Temporarily disable reading from Sensor fusion service Database
-    dbPath = DB_PATH
+    dbPath = DB_PATH;
   } else {
     dbPath = DB_PATH;
   }
@@ -92,6 +92,7 @@ export const runAsync = async (sql: string, params: any[] = [], initDb?: Databas
       return await new Promise((resolve, reject) => {
         db.run(sql, params, function (err) {
           if (err) {
+            console.log(err);
             reject(err);
           } else {
             if (attempt > 0) {
@@ -106,6 +107,7 @@ export const runAsync = async (sql: string, params: any[] = [], initDb?: Databas
         console.log(`[SQLITE] Retry ${attempt + 1}: Retrying operation in ${RETRY_INTERVAL_QUERY / 1000} seconds... Query: ${sql}`);
         await new Promise(resolve => setTimeout(resolve, RETRY_INTERVAL_QUERY));
       } else {
+        console.log(err);
         throw err;
       }
     }
