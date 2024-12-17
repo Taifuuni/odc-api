@@ -189,9 +189,9 @@ export const concatFrames = async (
         await asyncPipeline(readStream, writeStream);
         bytesMap[file.name] = file.size;
         totalBytes += file.size;
-        await sleep(10);
+        await sleep(20); // sleep to avoid blocking the event loop and ODC hanging
       }
-      await sleep(500);
+      await sleep(200);
 
       // VERY IMPORTANT STEP
       // Check file size to validate the full process
