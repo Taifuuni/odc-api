@@ -1,4 +1,4 @@
-import { getDb } from './index';
+import { getSensorDb } from './index';
 import { ImuRecord } from 'types/sqlite';
 import { convertTimestampToDbFormat } from 'util/index';
 
@@ -6,7 +6,7 @@ export const fetchImuLogsByTime  = async (from: number, to: number, session: str
     const query = `SELECT * FROM imu WHERE time > ? AND time < ? AND session = ?`;
     const args = [convertTimestampToDbFormat(from), convertTimestampToDbFormat(to), session];
 
-    const db = await getDb();
+    const db = await getSensorDb();
     return new Promise((resolve) => {
         db.all(query, args, (err: unknown, rows: ImuRecord[]) => {
             if (err) {
@@ -24,7 +24,7 @@ export const fetchImuLogsByTime  = async (from: number, to: number, session: str
 
 export const fetchImuLogsById = async (id: number): Promise<ImuRecord[]> => {
     const query = `SELECT * FROM imu WHERE id > ?`;
-    const db = await getDb();
+    const db = await getSensorDb();
     return new Promise((resolve, reject) => {
         db.all(query, [id], (err: unknown, rows: ImuRecord[]) => {
             if (err) {
@@ -38,7 +38,7 @@ export const fetchImuLogsById = async (id: number): Promise<ImuRecord[]> => {
 
 export const fetchLastNImuRecords = async (n: number): Promise<ImuRecord[]> => {
     const query = `SELECT * FROM imu ORDER BY id DESC LIMIT ?`;
-    const db = await getDb();
+    const db = await getSensorDb();
     return new Promise((resolve, reject) => {
         db.all(query, [n], (err: unknown, rows: ImuRecord[]) => {
             if (err) {

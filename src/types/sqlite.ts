@@ -22,7 +22,7 @@ export interface GnssRecord {
     longitude: number;
     altitude: number;
     speed: number;
-    speed_filtered?: number;
+    speed_filtered: number;
     heading: number;
     dilution: number;
     satellites_seen: number;

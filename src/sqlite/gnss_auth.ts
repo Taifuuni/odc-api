@@ -1,4 +1,4 @@
-import { getDb } from './index';
+import { getSensorDb } from './index';
 import { GnssAuthRecord } from 'types/sqlite';
 import { convertTimestampToDbFormat } from 'util/index';
 
@@ -20,7 +20,7 @@ export const fetchGnssAuthLogsByTime = async (
     args.push(String(limit));
   }
 
-  const db = await getDb();
+  const db = await getSensorDb();
   return new Promise(resolve => {
     db.all(query, args, (err: unknown, rows: GnssAuthRecord[]) => {
       if (err) {
@@ -45,7 +45,7 @@ export const fetchLastNGnssAuthRecords = async (
   n: number,
 ): Promise<GnssAuthRecord[]> => {
   const query = `SELECT * FROM gnss_auth ORDER BY id DESC LIMIT ?`;
-  const db = await getDb();
+  const db = await getSensorDb();
   return new Promise((resolve, reject) => {
     db.all(query, [n], (err: unknown, rows: GnssAuthRecord[]) => {
       if (err) {

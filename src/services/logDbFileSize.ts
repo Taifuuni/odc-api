@@ -3,7 +3,7 @@ import { IService } from '../types';
 import { Instrumentation } from 'util/instrumentation';
 import { resetSensorData } from 'sqlite/common';
 import { getConfig } from 'sqlite/config';
-import { getDbPath } from 'sqlite';
+import { getDbPath, DB_KEY } from 'sqlite';
 
 export const DB_HIGHWATERMARK = 300 * 1024 * 1024; // 300MB
 
@@ -13,7 +13,7 @@ export const LogDbFileSize: IService = {
     
     try {
 
-      const dbPath = getDbPath();
+      const dbPath = getDbPath(DB_KEY.ODC_API);
       if (dbPath) {
         exec(`du -b ${dbPath}`, (error, stdout) => {
           if (error) {

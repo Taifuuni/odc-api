@@ -17,10 +17,15 @@ const RETRY_INTERVAL_QUERY = 500;
 let dbInstance: Database | null = null;
 let connectionPromise: Promise<Database> | null = null;
 
+export const DB_KEY = {
+  ODC_API: 'ODC_API_DB_PATH',
+  SENSORS: 'DATA_LOGGER_DB_PATH', // TODO: Point to sensor fusion DB path when ready
+}
+
 export const getDb = async (): Promise<Database> => {
   if (!dbInstance) {
     if (!connectionPromise) {
-      connectionPromise = connectDB(initialise);
+      connectionPromise = connectDB(getDbPath(DB_KEY.ODC_API), initialise);
     }
     try {
       dbInstance = await connectionPromise;
@@ -31,13 +36,32 @@ export const getDb = async (): Promise<Database> => {
   return dbInstance;
 };
 
-export const getDbPath = (): string => {
+let sensorDbInstance: Database | null = null;
+let sensorDbConnectionPromise: Promise<Database> | null = null;
+
+export const getSensorDb = async (): Promise<Database> => {
+  if (!sensorDbInstance) {
+    if (!sensorDbConnectionPromise) {
+      
+      sensorDbConnectionPromise = connectDB(getDbPath(DB_KEY.SENSORS));
+    }
+    try {
+      sensorDbInstance = await sensorDbConnectionPromise;
+    } finally {
+      sensorDbConnectionPromise = null;
+    }
+  }
+  return sensorDbInstance;
+};
+
+export const getDbPath = (serviceDbKey: string): string => {
   let dbPath = '';
   if (CAMERA_TYPE === CameraType.Bee) {
-    // const config = JSON.parse(readFileSync(CONFIG_PATH, { encoding: 'utf-8' }));
-    // dbPath = config.REDIS_DB_PATH;
-    // Temporarily disable reading from Sensor fusion service Database
-    dbPath = DB_PATH;
+    const config = JSON.parse(readFileSync(CONFIG_PATH, { encoding: 'utf-8' }));
+    dbPath = config[serviceDbKey];
+    if (!dbPath) {
+      dbPath = DB_PATH;
+    }
   } else {
     dbPath = DB_PATH;
   }
@@ -49,14 +73,11 @@ export const getDbPath = (): string => {
   return dbPath;
 };
 
-export const connectDB = async (
-  initialiseDB: (db: Database) => Promise<void>,
-): Promise<Database> => {
+export const connectDB = async (dbPath: string, initialiseDB?: (db: Database) => Promise<void>): Promise<Database> => {
   let attempts = 0;
 
   const connect = (): Promise<Database> => {
     return new Promise((resolve, reject) => {
-      const dbPath = getDbPath();
       console.log(`[SQLITE] Connecting to database at ${dbPath}`);
       const db = new Database(dbPath, async err => {
         if (err) {
@@ -68,8 +89,9 @@ export const connectDB = async (
           reject(err);
         } else {
           console.log('[LOG] CONNECT DB');
-          await initialiseDB(db);
-          dbInstance = db;
+          if (initialiseDB) {
+            await initialiseDB(db);
+          }
           resolve(db);
         }
       });

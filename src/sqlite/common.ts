@@ -4,7 +4,7 @@ import { fetchGnssLogsByTime } from './gnss';
 import { fetchImuLogsByTime } from './imu';
 import { getFramesFromFS } from 'util/frames';
 import { insertFrames } from './frames';
-import { runAsync } from 'sqlite';
+import { getSensorDb, runAsync } from 'sqlite';
 import { Instrumentation, getGnssDopKpi } from 'util/instrumentation';
 import { GnssDopKpi } from 'types/instrumentation';
 import { sleep } from 'util/index';
@@ -144,15 +144,17 @@ export const querySensorData = async (
 export const resetDB = async () => {
   try {
     console.log('RESETTING DB');
+    const sensorDb = await getSensorDb();
     await runAsync('DELETE FROM framekms;');
     await runAsync('DELETE FROM packed_framekms;');
-    await runAsync('DELETE FROM gnss;');
-    await runAsync('DELETE FROM imu;');
+    await runAsync('DELETE FROM gnss;', [], sensorDb);
+    await runAsync('DELETE FROM imu;', [], sensorDb);
     await runAsync('DELETE FROM frames;');
     await runAsync('DELETE FROM error_logs;');
-    await runAsync('DELETE FROM gnss_auth;');
+    await runAsync('DELETE FROM gnss_auth;', [], sensorDb);
     // perform VACUUM to free up the space
     await runAsync('VACUUM;');
+    await runAsync('VACUUM;', [], sensorDb);
   } catch (error) {
     console.error('Error clearing tables:', error);
   }
