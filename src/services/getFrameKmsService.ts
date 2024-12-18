@@ -1,21 +1,35 @@
-import { exec } from 'child_process';
-import { IService } from '../types';
-import { getConfig } from 'sqlite/config';
+import { FRAMEKM_ROOT_FOLDER, FRAMEKM_VERSION, METADATA_ROOT_FOLDER } from 'config';
+import {promises as fs} from 'fs';
 import { globSync } from 'glob';
-import {promises as dns} from 'dns';
-
-import { FRAMEKM_ROOT_FOLDER, METADATA_ROOT_FOLDER, FRAMEKM_VERSION } from 'config';
-import fs from 'fs';
-import path from 'path';
 import fetch, { FetchError } from 'node-fetch';
-import { promisify } from 'util';
+import path from 'path';
 import { getAsync, getDb, runAsync } from 'sqlite';
 import { Database } from 'sqlite3';
-import { promiseWithTimeout } from 'util/index';
+import { IService } from '../types';
+
+import { isLTEHealthy, isLTEServiceEnabled, promiseExec } from 'util/lte';
 
 const DEFAULT_PART_SIZE = 8 * 1000 * 1000; // 8MB
 const BASE_URL = 'https://hivemapper.com/api';
 const COOKIE_KEY = 'connect.sid';
+
+class FrameKmRequestError extends Error {
+    errorString: string;
+    constructor(message: string, errorString?: string) {
+        super(message);
+        this.errorString = errorString || '';
+    }
+}
+
+class FrameKmUploadError extends Error {
+    errorString: string;
+    status: number;
+    constructor(message: string, status: number, errorString?: string) {
+        super(message);
+        this.status = status;
+        this.errorString = errorString || '';
+    }
+}
 
 interface Part {
     ETag: string;
@@ -71,7 +85,7 @@ class SqlStorage {
     }
 }
 
-enum LteFkmStatus {
+export enum LteFkmStatus {
     INIT = 'INIT',
     REQUEST_SUCCESS = 'REQUEST_SUCCESS',
     UPLOAD_SUCCESS = 'UPLOAD_SUCCESS',
@@ -82,15 +96,6 @@ enum LteFkmStatus {
 let isLTEUploadEnabled = false; // set if we ever successfully ping hivemapper
 export function getIsLTEUploadEnabled() {
     return isLTEUploadEnabled;
-}
-
-async function isLTEServiceEnabled() {
-    try {
-        await promiseExec('systemctl is-enabled lte');
-        return true;
-    } catch(e) {
-        return false;
-    }
 }
 
 export async function getLTEUploadStatus() {
@@ -123,22 +128,45 @@ export async function passCookieToStorage(cookie: string) {
     await cookieStorage.setItem(COOKIE_KEY, cookie);
 }
 
-async function isLTEHealthy() {
-    try {
-        await promiseWithTimeout(dns.resolve('hivemapper.com'), 10000);
-    } catch(e) {
-        console.log('LTE health check failed', e);
-        return false;
-    }
+// List of rejection errors. If the request fails with one of these errors, the framekm will be deleted. 
+const FRAMEKM_UPLOAD_REJECTIONS_TTL = 60 * 60 * 1000; // 1 hour
+let frameKmUploadRejections: string[] = [];
+let frameKmUploadRejectionsLastFetch = Date.now();
 
-    return true;
+async function getFrameKmUploadRejections() {
+    if (frameKmUploadRejections.length === 0 || Date.now() - frameKmUploadRejectionsLastFetch > FRAMEKM_UPLOAD_REJECTIONS_TTL) {
+        console.log('LTE - Framekm upload rejections empty or expired, attempting fetch');
+        const cookie = await cookieStorage.getItem(COOKIE_KEY);
+        const response = await fetch(`${BASE_URL}/api/companion/globalconfig`, {
+            method: 'GET',
+            headers: {
+                'Cookie': cookie,
+            }
+        });
+        if (!response.ok) {
+            throw new Error(`getFrameKmUploadRejections status: ${response.status}, statusText: ${response.statusText}`);
+        }
+        const responseJson = await response.json();
+        frameKmUploadRejections = responseJson.frameKmUploadRejections || [];
+        frameKmUploadRejectionsLastFetch = Date.now();
+    }
+    console.log('LTE - Framekm upload rejections', frameKmUploadRejections);
+    return frameKmUploadRejections;
 }
 
-const promiseExec = promisify(exec);
 
+async function unlinkIfExists(filepath: string) {
+    try {
+        await fs.unlink(filepath);
+    } catch (e: any) {
+        if (e.code !== 'ENOENT') {
+            throw e;
+        }
+    }
+}
 
 async function postFrameKmRequest(framekm_name: string) {
-    const metadata = JSON.parse(fs.readFileSync(path.join(METADATA_ROOT_FOLDER, framekm_name) + '.json', 'utf-8'));
+    const metadata = JSON.parse(await fs.readFile(path.join(METADATA_ROOT_FOLDER, framekm_name) + '.json', 'utf-8'));
     const framekmVersion = metadata.bundle.version || FRAMEKM_VERSION;
     const url = `${BASE_URL}/framekm/request/${framekmVersion}`;
 
@@ -172,19 +200,19 @@ async function postFrameKmRequest(framekm_name: string) {
     });
     
     if (!response.ok) {
-        throw new Error(`postFrameKmRequest status: ${response.status}, statusText: ${response.statusText}`);
+        throw new FrameKmRequestError(`postFrameKmRequest status: ${response.status}, statusText: ${response.statusText}`);
     }
 
     const responseJson = await response.json();
     console.log('request response', responseJson);
     if (responseJson.err) {
-        throw new Error(`postFrameKmRequest error: ${responseJson.error}`);
+        throw new FrameKmRequestError(`postFrameKmRequest error: ${responseJson.err}`, responseJson.err);
     }
 
     return responseJson;
 }
 
-async function processFrameKms() {
+async function processFrameKms(requestRejectionMessages: string[]) {
     const framekms = await fkmStorage.keys();
     if (framekms.length === 0) {
         console.log('No framekms to process');
@@ -214,17 +242,38 @@ async function processFrameKms() {
                 await fkmStorage.setItem(framekm, JSON.stringify(nextState));
             } else if (status === LteFkmStatus.COMMIT_SUCCESS) {
                 console.log(`Done ${framekm}`);
-                fs.unlinkSync(path.join(FRAMEKM_ROOT_FOLDER, framekm));
-                fs.unlinkSync(path.join(METADATA_ROOT_FOLDER, framekm) + '.json');
+                await unlinkIfExists(path.join(FRAMEKM_ROOT_FOLDER, framekm));
+                await unlinkIfExists(path.join(METADATA_ROOT_FOLDER, framekm) + '.json');
                 await fkmStorage.del(framekm);
             }
             numFrameKmErrorsInARow = 0;
         } catch (e) {
-            console.log('Frame ', framekm, ' failed with error ', e);
+            console.log('Frame ', framekm, 'failed');
             // FetchErrors indicate something is wrong with the network, so we should stop processing
             // and try to recover LTE in the main loop
             if (e instanceof FetchError) {
+                console.log('FetchError', e.message);
                 throw e;
+            } else if (e instanceof FrameKmRequestError) {
+                console.log('FrameKmRequestError', e);
+                console.log(e.errorString);
+                const modifiedErrorString = e.errorString.replace('Error: ', '');
+                if (requestRejectionMessages.includes(modifiedErrorString)) {
+                    console.log('Rejecting framekm', framekm, 'for reason', e.errorString);
+                    await unlinkIfExists(path.join(FRAMEKM_ROOT_FOLDER, framekm));
+                    await unlinkIfExists(path.join(METADATA_ROOT_FOLDER, framekm) + '.json');
+                    await fkmStorage.del(framekm);
+                }
+            } else if (e instanceof FrameKmUploadError) {
+                console.log('FrameKmUploadError', e);
+                // We're assuming all 400 errors are due to expired tokens, but that's not necessarily true
+                // We should add an error message check in the future to be safe.
+                if (e.status === 400) {
+                    console.log('Token possibly expired, resetting framekm entry to initial state', framekm);
+                    fkmStorage.del(framekm);
+                }
+            } else {
+                console.log('Unexpected Error', e);
             }
 
             numFrameKmErrorsInARow++;
@@ -247,12 +296,12 @@ async function uploadPartToS3(url: string, part: Buffer): Promise<string> {
     });
 
     if (!response.ok) {
-        throw new Error(`uploadPartToS3 status: ${response.status}, statusText: ${response.statusText}`);
+        throw new FrameKmUploadError(`uploadPartToS3 status: ${response.status}, statusText: ${response.statusText}`, response.status);
     }
 
     const ETag: string | undefined = response.headers.get('etag')?.replace(/^"(.+(?="$))"$/, '$1');
     if (!ETag) {
-        throw new Error('ETag is null');
+        throw new FrameKmUploadError('ETag is null', response.status);
     }
     console.log('response etag', ETag);
     console.log('upload part response', response);
@@ -261,7 +310,7 @@ async function uploadPartToS3(url: string, part: Buffer): Promise<string> {
 }
 
 async function uploadFrameKmToS3(signedContentUrls: string[], id: string, filepath: string, name: string, partSize: number): Promise<Part[]> {
-    const contents = fs.readFileSync(filepath);
+    const contents = await fs.readFile(filepath);
 
     const multiparts: Part[] = [];
     for (let i = 0; i < signedContentUrls.length; i++) {
@@ -304,12 +353,12 @@ async function commitFrameKm(id: string, multiParts: Part[]) {
 
     const respJson = await commitResponse.json();
     console.log('commit response', respJson);
-    if (respJson.error !== '{}') {
+    if (respJson.error && respJson.error !== '{}') {
         throw new Error(`commitFrameKm error: ${respJson.error}`);
     }
 }
 
-let fkmStorage: SqlStorage;
+export let fkmStorage: SqlStorage;
 let cookieStorage: SqlStorage;
 
 let init = false;
@@ -385,12 +434,18 @@ export const GetFrameKmsService: IService = {
             return;
         }
 
+        const requestRejectionMessages = await getFrameKmUploadRejections();
+        if (requestRejectionMessages.length === 0) {
+            console.log('LTE - Request rejection messages not found.');
+            return;
+        }
+
         if (lastFrameKmsCheck >= 0) {
             lastFrameKmsCheck = 0;
             await checkForNewFrameKms();
         }
 
-        await processFrameKms();
+        await processFrameKms(requestRejectionMessages);
     } finally {
         busy = false;
     }
