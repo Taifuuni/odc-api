@@ -8,6 +8,7 @@ import { Database } from 'sqlite3';
 import { IService } from '../types';
 
 import { isLTEHealthy, isLTEServiceEnabled, promiseExec } from 'util/lte';
+import { Instrumentation } from 'util/instrumentation';
 
 const DEFAULT_PART_SIZE = 8 * 1000 * 1000; // 8MB
 const BASE_URL = 'https://hivemapper.com/api';
@@ -228,18 +229,43 @@ async function processFrameKms(requestRejectionMessages: string[]) {
                 const res = await postFrameKmRequest(framekm);
                 const nextState = {status: LteFkmStatus.REQUEST_SUCCESS, signedContentUrls: res.signedContentUrls, id: res.id};
                 await fkmStorage.setItem(framekm, JSON.stringify(nextState));
+                Instrumentation.add({
+                    event: 'DashcamLTEUploadEvent',
+                    message: JSON.stringify({
+                        framekm,
+                        status: LteFkmStatus.REQUEST_SUCCESS,
+                        signedContentUrls: res.signedContentUrls.length,
+                        id: res.id,
+                    })
+                });
             } else if (status === LteFkmStatus.REQUEST_SUCCESS) {
                 console.log(`Uploading ${framekm}`);
                 const {signedContentUrls, id} = JSON.parse(await fkmStorage.getItem(framekm));
                 const multiparts = await uploadFrameKmToS3(signedContentUrls, id, path.join(FRAMEKM_ROOT_FOLDER, framekm), framekm, DEFAULT_PART_SIZE);
                 const nextState = {status: LteFkmStatus.UPLOAD_SUCCESS, id, multiparts};
                 await fkmStorage.setItem(framekm, JSON.stringify(nextState));
+                Instrumentation.add({
+                    event: 'DashcamLTEUploadEvent',
+                    message: JSON.stringify({
+                        framekm,
+                        status: LteFkmStatus.UPLOAD_SUCCESS,
+                        id,
+                        multiparts: multiparts.length,
+                    })
+                });
             } else if (status === LteFkmStatus.UPLOAD_SUCCESS) {
                 console.log(`Committing ${framekm}`);
                 const {id, multiparts} = JSON.parse(await fkmStorage.getItem(framekm));
                 await commitFrameKm(id, multiparts);
                 const nextState = {status: LteFkmStatus.COMMIT_SUCCESS};
                 await fkmStorage.setItem(framekm, JSON.stringify(nextState));
+                Instrumentation.add({
+                    event: 'DashcamLTEUploadEvent',
+                    message: JSON.stringify({
+                        framekm,
+                        status: LteFkmStatus.COMMIT_SUCCESS,
+                    })
+                });
             } else if (status === LteFkmStatus.COMMIT_SUCCESS) {
                 console.log(`Done ${framekm}`);
                 await unlinkIfExists(path.join(FRAMEKM_ROOT_FOLDER, framekm));
@@ -263,6 +289,15 @@ async function processFrameKms(requestRejectionMessages: string[]) {
                     await unlinkIfExists(path.join(FRAMEKM_ROOT_FOLDER, framekm));
                     await unlinkIfExists(path.join(METADATA_ROOT_FOLDER, framekm) + '.json');
                     await fkmStorage.del(framekm);
+
+                    Instrumentation.add({
+                        event: 'DashcamLTEUploadEvent',
+                        message: JSON.stringify({
+                            framekm,
+                            status: LteFkmStatus.ERROR,
+                            error: e.errorString,
+                        })
+                    });
                 }
             } else if (e instanceof FrameKmUploadError) {
                 console.log('FrameKmUploadError', e);
@@ -271,6 +306,15 @@ async function processFrameKms(requestRejectionMessages: string[]) {
                 if (e.status === 400) {
                     console.log('Token possibly expired, resetting framekm entry to initial state', framekm);
                     fkmStorage.del(framekm);
+
+                    Instrumentation.add({
+                        event: 'DashcamLTEUploadEvent',
+                        message: JSON.stringify({
+                            framekm,
+                            status: LteFkmStatus.ERROR,
+                            error: e.message,
+                        })
+                    });
                 }
             } else {
                 console.log('Unexpected Error', e);
@@ -329,6 +373,24 @@ async function checkForNewFrameKms() {
             console.log(JSON.stringify(nextState));
             await fkmStorage.setItem(framekm, JSON.stringify(nextState));
             console.log(`New framekm ${framekm}`);
+
+            let size = 0;
+            try {
+              const stats = await fs.stat(
+                path.join(FRAMEKM_ROOT_FOLDER, framekm),
+              );
+              size = stats.size;
+            } catch (e) {
+              console.log('Error getting stats for', framekm, e);
+            }
+            Instrumentation.add({
+              event: 'DashcamLTEUploadEvent',
+              size,
+              message: JSON.stringify({
+                framekm,
+                status: LteFkmStatus.INIT,
+              }),
+            });
         }
     }
 }
