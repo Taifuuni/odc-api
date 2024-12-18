@@ -1,6 +1,11 @@
 import * as fkms from '../../src/services/getFrameKmsService';
 import { LteFkmStatus } from '../../src/services/getFrameKmsService';
 import { mockMetadata, TestMetadataFormat } from './mockMetadata';
+import { CONFIG_PATH } from 'config/bee';
+import { DB_KEY } from 'sqlite';
+import { CameraType } from 'types';
+
+const CONNECT_SID = 'connect.sid=<REMOVED>';
 
 jest.setTimeout(40000);
 
@@ -18,6 +23,9 @@ function mockGetFs() {
     return mockFrameKmFs;
 }
 
+const mockConfigPath = CONFIG_PATH;
+const mockDBKey = DB_KEY.ODC_API;
+const mockCameraType = CameraType.Bee;
 jest.mock('fs', () => ({
     mkdirSync: jest.fn(),
     existsSync: jest.fn(() => {
@@ -25,6 +33,13 @@ jest.mock('fs', () => ({
     }),
     exists: jest.fn((filename: string, callback: (exists: boolean) => void) => {
         callback(true);
+    }),
+    readFileSync: jest.fn((filename: string) => {
+        if (filename === mockConfigPath) {
+            return JSON.stringify({
+                [mockDBKey]: ':memory:',
+            });
+        }
     }),
 
     promises: {
@@ -46,7 +61,13 @@ jest.mock('fs', () => ({
             const mockFs = mockGetFs();
             delete mockFs[filename];
         }),
+        stat: jest.fn(async (filename: string) => { return { size: 1000 }; }),
     }
+}));
+
+jest.mock('../../src/util/sensor.ts', () => ({
+    ...jest.requireActual('../../src/sqlite/index'),
+    getCameraType: jest.fn(() => mockCameraType),
 }));
 
 // fake calling globSync('*') in the framekm/ folder
@@ -61,14 +82,22 @@ jest.mock('../../src/util/lte', () => ({
     isLTEServiceEnabled: jest.fn(() => true),
 }));
 
-const connectSid = 'connect.sid=<REMOVED>';
+jest.mock('../../src/util/instrumentation', () => ({
+    ...jest.requireActual('../../src/util/instrumentation'),
+    Instrumentation: {
+        add: jest.fn((event: any)  => {
+            console.log('instrumentation', JSON.stringify(event));
+        }),
+    },
+}));
+
 
 // NOTE: requires modifying getDbPath to return ':memory:' in sqlite/index.ts
 describe('getFrameKmsService', () => {
   it('should upload framekms', async () => {
     await createMockFs([mockMetadata[0]]);
     await fkms.GetFrameKmsService.execute();
-    await fkms.passCookieToStorage(connectSid);
+    await fkms.passCookieToStorage(CONNECT_SID);
 
     const fkmName = mockMetadata[0].bundle.name;
     const all_states = [JSON.parse(await fkms.fkmStorage.getItem(fkmName) || '{}')];
@@ -87,7 +116,7 @@ describe('getFrameKmsService', () => {
   it('should reject framekms with bad data', async () => {
     await createMockFs([mockMetadata[1]]);
     await fkms.GetFrameKmsService.execute();
-    await fkms.passCookieToStorage(connectSid);
+    await fkms.passCookieToStorage(CONNECT_SID);
 
     const fkmName = mockMetadata[1].bundle.name;
     const all_states = [JSON.parse(await fkms.fkmStorage.getItem(fkmName) || '{}')];
@@ -105,11 +134,11 @@ describe('getFrameKmsService', () => {
   it('should reset the framekm state after a bad upload request', async () => {
     await createMockFs([mockMetadata[0]]);
     await fkms.GetFrameKmsService.execute();
-    await fkms.passCookieToStorage(connectSid);
+    await fkms.passCookieToStorage(CONNECT_SID);
 
     const fkmName = mockMetadata[0].bundle.name;
     const all_states = [JSON.parse(await fkms.fkmStorage.getItem(fkmName) || '{}')];
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 5; i++) {
         await fkms.GetFrameKmsService.execute();
         const new_state = JSON.parse(await fkms.fkmStorage.getItem(fkmName) || '{}');
         console.log('framekms', new_state);

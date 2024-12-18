@@ -7,6 +7,7 @@ import { dirname } from 'path';
 import { CameraType } from 'types';
 import { allPlugins } from 'services/pluginService';
 import { PluginState } from './plugins';
+import { getCameraType } from 'util/sensor';
 
 const MAX_RETRIES_CONNECT = 5;
 const RETRY_INTERVAL_CONNECT = 2000;
@@ -56,7 +57,7 @@ export const getSensorDb = async (): Promise<Database> => {
 
 export const getDbPath = (serviceDbKey: string): string => {
   let dbPath = '';
-  if (CAMERA_TYPE === CameraType.Bee) {
+  if (getCameraType() === CameraType.Bee) {
     const config = JSON.parse(readFileSync(CONFIG_PATH, { encoding: 'utf-8' }));
     dbPath = config[serviceDbKey];
     if (!dbPath) {
