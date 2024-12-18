@@ -280,6 +280,25 @@ async function processFrameKms(requestRejectionMessages: string[]) {
             if (e instanceof FetchError) {
                 console.log('FetchError', e.message);
                 throw e;
+            } else if (e instanceof Error && (e as any).code === 'ENOENT') {
+                console.log(`Error: ${e}`);
+                if (e.message.includes('no such file or directory') && e.message.includes(framekm)) {
+                    console.log(`Framekm file ${framekm} not found, deleting leftover framekm data`);
+                    await unlinkIfExists(path.join(FRAMEKM_ROOT_FOLDER, framekm));
+                    await unlinkIfExists(path.join(METADATA_ROOT_FOLDER, framekm) + '.json');
+                    await fkmStorage.del(framekm);
+
+                    Instrumentation.add({
+                      event: 'DashcamLTEUploadEvent',
+                      message: JSON.stringify({
+                        framekm,
+                        status: LteFkmStatus.ERROR,
+                        error: e.message,
+                      }),
+                    });
+                } else {
+                    console.log('File not recognized, taking no action');
+                }
             } else if (e instanceof FrameKmRequestError) {
                 console.log('FrameKmRequestError', e);
                 console.log(e.errorString);
@@ -366,7 +385,10 @@ async function uploadFrameKmToS3(signedContentUrls: string[], id: string, filepa
 }
 
 async function checkForNewFrameKms() {
-    const framekms = globSync('*', { cwd: FRAMEKM_ROOT_FOLDER });
+    // Important to check metadata and not framekm folder. Metadata is written last and 
+    // signals that the framekm is complete.
+    const metadata = globSync('*', { cwd: METADATA_ROOT_FOLDER });
+    const framekms = metadata.map((m) => m.replace('.json', ''));
     for (const framekm of framekms) {
         if (await fkmStorage.getItem(framekm) === undefined) {
             const nextState = {status: LteFkmStatus.INIT};

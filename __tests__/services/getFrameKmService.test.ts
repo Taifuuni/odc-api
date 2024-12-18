@@ -4,6 +4,7 @@ import { mockMetadata, TestMetadataFormat } from './mockMetadata';
 import { CONFIG_PATH } from 'config/bee';
 import { DB_KEY } from 'sqlite';
 import { CameraType } from 'types';
+import { basename } from 'path';
 
 const CONNECT_SID = 'connect.sid=<REMOVED>';
 
@@ -26,6 +27,7 @@ function mockGetFs() {
 const mockConfigPath = CONFIG_PATH;
 const mockDBKey = DB_KEY.ODC_API;
 const mockCameraType = CameraType.Bee;
+const mockBasename = basename;
 jest.mock('fs', () => ({
     mkdirSync: jest.fn(),
     existsSync: jest.fn(() => {
@@ -54,12 +56,14 @@ jest.mock('fs', () => ({
                     return mockFs[filename];
                 }
             }
-            return 'not found';
+            const error = new Error(`no such file or directory ${filename}`);
+            (error as any).code = 'ENOENT';
+            throw error;
         }),
         unlink: jest.fn(async (filename: string) => {
             console.log('unlinking', filename);
             const mockFs = mockGetFs();
-            delete mockFs[filename];
+            delete mockFs[mockBasename(filename)];
         }),
         stat: jest.fn(async (filename: string) => { return { size: 1000 }; }),
     }
@@ -73,7 +77,7 @@ jest.mock('../../src/util/sensor.ts', () => ({
 // fake calling globSync('*') in the framekm/ folder
 jest.mock('glob', () => ({
     globSync: jest.fn(() => {
-        return Object.keys(mockFrameKmFs).filter((filename) => !filename.endsWith('.json'));
+        return Object.keys(mockFrameKmFs).filter((filename) => filename.endsWith('.json'));
     })
 }))
 
@@ -127,8 +131,10 @@ describe('getFrameKmsService', () => {
         all_states.push(JSON.parse(new_state || '{}'));
     }
     console.log('all_states', JSON.stringify(all_states))
-    // expect the status to never reach REQUEST_SUCCESS
+    // expect the status to never reach REQUEST_SUCCESS and the framekm to be deleted
     expect(all_states.every((state) => JSON.stringify(state) === '{}')).toBe(true);
+    expect(mockFrameKmFs[mockMetadata[1].bundle.name + '.json']).toBeUndefined();
+    expect(mockFrameKmFs[mockMetadata[1].bundle.name]).toBeUndefined();
   });
 
   it('should reset the framekm state after a bad upload request', async () => {
@@ -155,5 +161,50 @@ describe('getFrameKmsService', () => {
     // expect the status to never reach UPLOAD_SUCCESS
     expect(all_states.some((state) => state?.status === LteFkmStatus.REQUEST_SUCCESS)).toBe(true);
     expect(all_states.every((state) => state?.status !== LteFkmStatus.UPLOAD_SUCCESS)).toBe(true);
+  });
+
+  it('should delete the metadata if the framekm is not found', async () => {
+    await fkms.GetFrameKmsService.execute(); // need to initialize db
+    await createMockFs([mockMetadata[0]]);
+    await fkms.passCookieToStorage(CONNECT_SID);
+
+    // hack: remove the framekm manually
+    delete mockFrameKmFs[mockMetadata[0].bundle.name];
+    expect(mockFrameKmFs[mockMetadata[0].bundle.name + '.json']).toBeDefined();
+
+    await fkms.GetFrameKmsService.execute();
+    // should now be in REQUEST_SUCCESS state
+    const fkmName = mockMetadata[0].bundle.name;
+    const state = JSON.parse(await fkms.fkmStorage.getItem(fkmName) || '{}');
+    expect(state.status).toBe(LteFkmStatus.REQUEST_SUCCESS);
+
+    await fkms.GetFrameKmsService.execute();
+    // Framekm entry should be removed
+    const state2 = JSON.parse(await fkms.fkmStorage.getItem(fkmName) || '{}');
+    expect(state2.status).toBeUndefined();
+
+    expect(mockFrameKmFs[mockMetadata[0].bundle.name + '.json']).toBeUndefined();
+  });
+
+  it('should delete the framekm if the metadata is not found', async () => {
+    await fkms.GetFrameKmsService.execute();
+    await createMockFs([mockMetadata[0]]);
+    await fkms.passCookieToStorage(CONNECT_SID);
+
+    // hack: remove the metadata manually
+    delete mockFrameKmFs[mockMetadata[0].bundle.name + '.json'];
+    // hack: force to init state, because otherwise it will skip straight from init to request in one step
+    fkms.fkmStorage.setItem(mockMetadata[0].bundle.name, JSON.stringify({ status: LteFkmStatus.INIT }));
+
+    expect(mockFrameKmFs[mockMetadata[0].bundle.name]).toBeDefined();
+
+    await fkms.GetFrameKmsService.execute();
+
+    // Framekm entry should be removed
+    const fkmName = mockMetadata[0].bundle.name;
+    const state = JSON.parse(await fkms.fkmStorage.getItem(fkmName) || '{}');
+    expect(state.status).toBeUndefined();
+
+    expect(mockFrameKmFs[mockMetadata[0].bundle.name]).toBeUndefined();
   });
 });
