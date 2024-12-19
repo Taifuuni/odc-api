@@ -1,5 +1,6 @@
 import { Request, Response, Router } from 'express';
 import { getPreviewStatus } from 'services/heartBeat';
+import { getLatestImageMetadata } from 'util/imageViewer';
 import { startPreview, stopPreview } from 'util/preview';
 const router = Router();
 
@@ -35,6 +36,17 @@ router.get('/stop', async (req: Request, res: Response) => {
   } catch (error: unknown) {
     res.json({
       error,
+    });
+  }
+});
+
+router.get('/metadata', async (req: Request, res: Response) => {
+  try {
+    const metadata = await getLatestImageMetadata();
+    res.json(metadata);
+  } catch (error: unknown) {
+    res.status(500).json({
+      error: 'Failed to retrieve latest image metadata',
     });
   }
 });
