@@ -44,7 +44,7 @@ export const CommitFirmwareVersion: IService = {
       console.error(error);
     }
   },
-  delay: 20000,
+  delay: 30000,
 };
 
 async function checkFirmwareUpgrade() {
