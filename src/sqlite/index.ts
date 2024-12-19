@@ -1,5 +1,8 @@
 import { Database } from 'sqlite3';
-import { CAMERA_TYPE, CONFIG_PATH, DB_PATH } from 'config';
+import { exec } from 'child_process';
+import { promisify } from 'util';
+import { unlink } from 'fs/promises';
+import { CONFIG_PATH, DB_PATH } from 'config';
 import { ANONYMOUS_ID_FIELD, insertIntoDeviceInfo } from './deviceInfo';
 import { generate } from 'shortid';
 import { readFileSync, existsSync, mkdirSync } from 'fs';
@@ -9,6 +12,7 @@ import { allPlugins } from 'services/pluginService';
 import { PluginState } from './plugins';
 import { getCameraType } from 'util/sensor';
 
+const execAsync = promisify(exec);
 const MAX_RETRIES_CONNECT = 5;
 const RETRY_INTERVAL_CONNECT = 2000;
 
@@ -90,9 +94,6 @@ export const connectDB = async (dbPath: string, initialiseDB?: (db: Database) =>
           reject(err);
         } else {
           console.log('[LOG] CONNECT DB');
-          if (initialiseDB) {
-            await initialiseDB(db);
-          }
           resolve(db);
         }
       });
@@ -101,7 +102,26 @@ export const connectDB = async (dbPath: string, initialiseDB?: (db: Database) =>
 
   while (attempts < MAX_RETRIES_CONNECT) {
     try {
-      return await connect();
+      let db = await connect();
+      if (initialiseDB) {
+        // Check integrity first
+        let isValid = await checkIntegrity(db);
+        if (!isValid) {
+          console.warn('Corrupted. Attempting recovery.');
+          await recoverDatabase(dbPath, db);
+          db = await connect();
+          isValid = await checkIntegrity(db);
+          if (isValid) {
+            console.log('Recovery successful.');
+          } else {
+            console.warn('Recovery failed. Resetting database.');
+            await resetDatabase(dbPath, db);
+            db = await connect();
+          }
+        }
+        await initialiseDB(db);
+      }
+      return db;
     } catch (err) {
       attempts++;
       if (attempts >= MAX_RETRIES_CONNECT) {
@@ -476,16 +496,19 @@ export const loadPluginsToDb = async (
   }
 };
 
-export const closeDb = (): Promise<void> => {
+export const closeDb = (db?: Database): Promise<void> => {
   return new Promise((resolve, reject) => {
-    if (dbInstance) {
-      dbInstance.close(err => {
+    const dbToClose = db || dbInstance;
+    if (dbToClose) {
+      dbToClose.close(err => {
         if (err) {
           console.error('ERROR: Failed to close the database connection:', err);
-          reject(err);
+          resolve();
         } else {
           console.log('LOG: Database connection closed successfully');
-          dbInstance = null;
+          if (!db) {
+            dbInstance = null;
+          }
           resolve();
         }
       });
@@ -493,4 +516,70 @@ export const closeDb = (): Promise<void> => {
       resolve();
     }
   });
+};
+
+export const checkIntegrity = async (db: Database) => {
+  try {
+    const result: any[] = await new Promise((resolve, reject) => {
+      db.all('PRAGMA integrity_check;', [], (err, rows) => {
+        if (err) {
+          reject(err);
+        } else {
+          const messages = rows.map((row: any) => Object.values(row)[0]);
+          resolve(messages);
+        }
+      });
+    });
+
+    if (result.length === 1 && result[0] === 'ok') {
+      console.log('Database integrity check passed');
+      return true;
+    } else {
+      console.error('Database integrity check failed:', result);
+      return false;
+    }
+  } catch (error) {
+    console.error('Error during integrity check:', error);
+    return false;
+  }
+};
+
+export const recoverDatabase = async (dbPath: string, db: Database) => {
+  const dumpPath = `${dbPath}.dump.sql`;
+  const recoveredDbPath = `${dbPath}.recovered.db`;
+
+  try {
+    console.log(`[RECOVERY] Dumping corrupted database (${dbPath}) to ${dumpPath}`);
+    await execAsync(`sqlite3 "${dbPath}" ".dump" > "${dumpPath}"`);
+    console.log('[RECOVERY] Dump successful.');
+
+    console.log(`[RECOVERY] Creating a new database (${recoveredDbPath}) from dump.`);
+    await execAsync(`sqlite3 "${recoveredDbPath}" < "${dumpPath}"`);
+    console.log('[RECOVERY] Restoration successful.');
+
+    await closeDb(db);
+    await unlink(dbPath);
+    await execAsync(`mv "${recoveredDbPath}" "${dbPath}"`);
+    console.log('[RECOVERY] Replaced corrupted database with recovered database.');
+
+    await unlink(dumpPath);
+    console.log('[RECOVERY] Cleaned up dump file.');
+
+    return true;
+  } catch (error) {
+    console.error('[RECOVERY] Failed to recover the database:', error);
+    return false;
+  }
+};
+
+export const resetDatabase = async (dbPath: string, db: Database) => {
+  try {
+    console.log(`[RESET] Deleting corrupted database file at ${dbPath}`);
+    await closeDb(db);
+    await unlink(dbPath);
+    console.log('[RESET] Corrupted database deleted.');
+  } catch (error) {
+    console.error('[RESET] Failed to reset the database:', error);
+    throw error;
+  }
 };
