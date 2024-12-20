@@ -2,7 +2,7 @@ import { exec } from 'child_process';
 import { CAMERA_TYPE, WIFI_INTERFACE } from 'config';
 import { setConfig } from 'sqlite/config';
 import { CameraType, IService } from 'types';
-import { execAsync } from 'util/index';
+import { execAsync, sleep } from 'util/index';
 import { Instrumentation } from 'util/instrumentation';
 
 export const CommitFirmwareVersion: IService = {
@@ -15,7 +15,17 @@ export const CommitFirmwareVersion: IService = {
         if (upgradeAvailable) {
           // Run health checks
           console.log('Firmware upgrade is available. Proceeding with a health check');
-          const healthChecksPassed = await runHealthChecks();
+          let healthChecksPassed = await runHealthChecks();
+          if (!healthChecksPassed) {
+            console.log('Health checks failed. Retrying in 10 seconds');
+            await sleep(10000);
+            healthChecksPassed = await runHealthChecks();
+            if (!healthChecksPassed) {
+              console.log('Health checks failed again. Last attempt before giving up on this firmware version');
+              await sleep(10000);
+              healthChecksPassed = await runHealthChecks();
+            }
+          }
           if (healthChecksPassed) {
             // If all health checks passed, commit firmware update
             console.log('Committing the firmware');
@@ -44,7 +54,7 @@ export const CommitFirmwareVersion: IService = {
       console.error(error);
     }
   },
-  delay: 30000,
+  delay: 10000,
 };
 
 async function checkFirmwareUpgrade() {
