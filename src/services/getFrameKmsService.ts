@@ -206,7 +206,7 @@ async function postFrameKmRequest(framekm_name: string) {
     }
 
     const responseJson = await response.json();
-    // console.log('request response', responseJson);
+    console.log('framekm request response received');
     if (responseJson.err) {
         throw new FrameKmRequestError(`postFrameKmRequest error: ${responseJson.err}`, responseJson.err);
     }
