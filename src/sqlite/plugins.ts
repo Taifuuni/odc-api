@@ -12,16 +12,16 @@ export const setPluginState = async (
   const insertSQL = `INSERT OR REPLACE INTO plugins (plugin, state) VALUES (?, ?)`;
   try {
     const currentPluginStateIfPresent = await getPluginState(plugin);
-    if(currentPluginStateIfPresent && currentPluginStateIfPresent === state) {
+    if (currentPluginStateIfPresent && currentPluginStateIfPresent === state) {
       return true;
     }
     await runAsync(insertSQL, [plugin, state ?? PluginState.DISABLED]);
     switch (state) {
       case PluginState.ENABLED:
-        startPlugin(plugin);
+        await startPlugin(plugin);
         return true;
       case PluginState.DISABLED:
-        stopPlugin(plugin);
+        await stopPlugin(plugin);
         return true;
       default:
         return true;
@@ -42,7 +42,7 @@ export const getPluginState = async (
       plugin: string;
       state: PluginState;
     }[];
-    const value = rows[0]?.state ? JSON.parse(rows[0].state) : undefined;
+    const value = rows[0]?.state ? rows[0].state : null;
     return value;
   } catch (error) {
     console.error('Error during fetching from plugins  table:', error);
