@@ -206,7 +206,7 @@ async function postFrameKmRequest(framekm_name: string) {
     }
 
     const responseJson = await response.json();
-    console.log('request response', responseJson);
+    // console.log('request response', responseJson);
     if (responseJson.err) {
         throw new FrameKmRequestError(`postFrameKmRequest error: ${responseJson.err}`, responseJson.err);
     }
@@ -304,7 +304,7 @@ async function processFrameKms(requestRejectionMessages: string[]) {
                 console.log('FrameKmRequestError', e);
                 console.log(e.errorString);
                 const modifiedErrorString = e.errorString.replace('Error: ', '');
-                if (requestRejectionMessages.includes(modifiedErrorString)) {
+                if (requestRejectionMessages.some(msg => modifiedErrorString.includes(msg))) {
                     console.log('Rejecting framekm', framekm, 'for reason', e.errorString);
                     await unlinkIfExists(path.join(FRAMEKM_ROOT_FOLDER, framekm));
                     await unlinkIfExists(path.join(METADATA_ROOT_FOLDER, framekm) + '.json');
