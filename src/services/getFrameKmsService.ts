@@ -495,9 +495,15 @@ export const GetFrameKmsService: IService = {
                         if (lteRestartAttempts >= 5) {
                             console.log('Too many lte restart attempts, disabling LTE uploads');
                             isLTEUploadEnabled = false;
-                            return;
                         }
-                        await promiseExec('systemctl restart lte');
+                        await promiseExec('systemctl stop lte');
+                        try {
+                            await promiseExec('python3 /usr/bin/lte-reset-again.py --reset');
+                        } catch (e) {
+                            // do nothing
+                        }
+                        await promiseExec('sleep 30');
+                        await promiseExec('systemctl start lte');
                         timeout = 60;
                     }
                     console.log('Waiting for lte to work...');

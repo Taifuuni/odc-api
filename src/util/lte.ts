@@ -16,8 +16,8 @@ export async function isLTEServiceEnabled() {
 export async function isLTEHealthy() {
     try {
         await promiseWithTimeout(dns.resolve('hivemapper.com'), 10000);
-    } catch(e) {
-        console.log('LTE health check failed', e);
+    } catch(e: any) {
+        console.log('LTE health check failed');
         return false;
     }
 
