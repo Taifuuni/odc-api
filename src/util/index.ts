@@ -146,6 +146,15 @@ export const getTimeFromBoot = () => {
   return Math.round(elapsedTime);
 };
 
+export const  getUtcTimestampString = (): string => {
+  const now = new Date();
+  const isoStr = now.toISOString(); 
+
+  const datePart = isoStr.slice(0,10).replace(/-/g, ''); // YYYYMMDD
+  const timePart = isoStr.slice(11,19).replace(/:/g, ''); // HHMMSS
+  return `${datePart}-${timePart}`;
+}
+
 export const deleteLogsIfTooBig = () => {
   try {
     stat(

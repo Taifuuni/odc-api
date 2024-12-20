@@ -1,4 +1,4 @@
-import { FRAMEKM_ROOT_FOLDER, FRAMEKM_VERSION, METADATA_ROOT_FOLDER } from 'config';
+import { FRAMEKM_ROOT_FOLDER, FRAMEKM_VERSION, METADATA_ROOT_FOLDER, WEBSERVER_LOG_PATH } from 'config';
 import {promises as fs} from 'fs';
 import { globSync } from 'glob';
 import fetch, { FetchError } from 'node-fetch';
@@ -9,8 +9,10 @@ import { IService } from '../types';
 
 import { isLTEHealthy, isLTEServiceEnabled, promiseExec } from 'util/lte';
 import { Instrumentation } from 'util/instrumentation';
+import { getUtcTimestampString } from 'util/index';
 
 const DEFAULT_PART_SIZE = 8 * 1000 * 1000; // 8MB
+const NUM_ERRORS_TO_SWITCH_TO_WIFI = 300;
 const BASE_URL = 'https://hivemapper.com/api';
 const COOKIE_KEY = 'connect.sid';
 
@@ -65,7 +67,6 @@ class SqlStorage {
         if (result.length === 0) {
             return undefined;
         }
-        console.log('getItem', key);
         return result[0].value;
     }
 
@@ -94,7 +95,7 @@ export enum LteFkmStatus {
     ERROR = 'ERROR',
 }
 
-let isLTEUploadEnabled = false; // set if we ever successfully ping hivemapper
+let isLTEUploadEnabled = true; // set if we ever successfully ping hivemapper
 export function getIsLTEUploadEnabled() {
     return isLTEUploadEnabled;
 }
@@ -150,8 +151,8 @@ async function getFrameKmUploadRejections() {
         const responseJson = await response.json();
         frameKmUploadRejections = responseJson.frameKmUploadRejections || [];
         frameKmUploadRejectionsLastFetch = Date.now();
+        console.log('LTE - Framekm upload rejections', frameKmUploadRejections);
     }
-    console.log('LTE - Framekm upload rejections', frameKmUploadRejections);
     return frameKmUploadRejections;
 }
 
@@ -341,7 +342,7 @@ async function processFrameKms(requestRejectionMessages: string[]) {
 
             numFrameKmErrorsInARow++;
 
-            if (numFrameKmErrorsInARow >= 100) {
+            if (numFrameKmErrorsInARow >= NUM_ERRORS_TO_SWITCH_TO_WIFI) {
                 console.log('Too many framekm errors in a row, stopping processing');
                 forceLTEUploadsDisabled = true;
             }
@@ -382,6 +383,48 @@ async function uploadFrameKmToS3(signedContentUrls: string[], id: string, filepa
         multiparts.push({ETag, PartNumber: i + 1});
     }
     return multiparts;
+}
+
+const ODC_API_LOG_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
+let lastUploadLogTimestamp = 0;
+
+async function uploadLogIfIntervalPassed(filePath: string, intervalMs: number): Promise<boolean> {
+    const currentTime = Date.now();
+    if (!lastUploadLogTimestamp || (currentTime - lastUploadLogTimestamp > intervalMs)) {
+        lastUploadLogTimestamp = currentTime;
+
+        try {
+            const companionDebugUrl = `${BASE_URL}/api/companion/debug/`;
+            const cookie = await cookieStorage.getItem(COOKIE_KEY);
+            const logFileContent = await fs.readFile(filePath, { encoding: 'utf-8' });
+            
+            const distFileName = `odc-api-${getUtcTimestampString()}.log`
+            const response = await fetch(companionDebugUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Cookie': cookie
+                },
+                body: JSON.stringify({
+                    log: logFileContent,
+                    folder: 'bee',
+                    name: distFileName,
+                }),
+            });
+        
+            if (!response.ok) {
+                console.log(`uploadLog status: ${response.status}, statusText: ${response.statusText}`);
+                return false;
+            } else {
+                console.log(`Successfully uploaded  ${filePath} to bee/${distFileName}`);
+            }
+            return true;
+        } catch (e: unknown) {
+            console.log('Error uploading log', e);
+            return false;
+        }
+    }
+    return false;
 }
 
 async function checkForNewFrameKms() {
@@ -523,6 +566,8 @@ export const GetFrameKmsService: IService = {
             console.log('LTE - Cookie not set');
             return;
         }
+
+        await uploadLogIfIntervalPassed(WEBSERVER_LOG_PATH, ODC_API_LOG_INTERVAL_MS);
 
         const requestRejectionMessages = await getFrameKmUploadRejections();
         if (requestRejectionMessages.length === 0) {
