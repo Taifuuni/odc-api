@@ -102,7 +102,7 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(LoadPrivacyService);
     serviceRunner.add(UsbStateCheckService);
     serviceRunner.add(SetSwappinessService);
-    serviceRunner.add(StartObjectDetection);
+    // serviceRunner.add(StartObjectDetection);
     serviceRunner.add(LogDbFileSize);
     serviceRunner.add(CommitFirmwareVersion);
     serviceRunner.add(GetFrameKmsService);

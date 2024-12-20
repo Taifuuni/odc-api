@@ -105,7 +105,7 @@ export const packFrameKm = async (frameKm: FrameKM) => {
     const exifByFrame = prepareExifPerFrame(privacyDetectionsByFrame, landmarksByFrame, landmarkAttributesByFrame);
 
     const start = getLatestGnssTime();
-    console.log('Images to pack:', frameKm.length, frameKm.map((item: FrameKmRecord) => item.image_name || ''));
+    // console.log('Images to pack:', frameKm.length, frameKm.map((item: FrameKmRecord) => item.image_name || ''));
     let bytesMap = await promiseWithTimeout(
       concatFrames(
         frameKm.map((item: FrameKmRecord) => item.image_name || ''),
