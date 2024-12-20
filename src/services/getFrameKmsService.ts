@@ -522,6 +522,7 @@ export const GetFrameKmsService: IService = {
 
         if (!await isLTEServiceEnabled()) {
             console.log('LTE - Service not enabled');
+            isLTEUploadEnabled = false;
             return;
         }
 
