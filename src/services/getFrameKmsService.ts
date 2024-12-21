@@ -1,5 +1,5 @@
 import { FRAMEKM_ROOT_FOLDER, FRAMEKM_VERSION, METADATA_ROOT_FOLDER, WEBSERVER_LOG_PATH } from 'config';
-import {promises as fs} from 'fs';
+import {existsSync, promises as fs} from 'fs';
 import { globSync } from 'glob';
 import fetch, { FetchError } from 'node-fetch';
 import path from 'path';
@@ -12,7 +12,7 @@ import { Instrumentation } from 'util/instrumentation';
 import { getUtcTimestampString } from 'util/index';
 
 const DEFAULT_PART_SIZE = 8 * 1000 * 1000; // 8MB
-const NUM_ERRORS_TO_SWITCH_TO_WIFI = 300;
+const NUM_ERRORS_TO_SWITCH_TO_WIFI = 500;
 const BASE_URL = 'https://hivemapper.com/api';
 const COOKIE_KEY = 'connect.sid';
 
@@ -396,10 +396,10 @@ async function uploadLogIfIntervalPassed(filePath: string, intervalMs: number): 
         try {
             const companionDebugUrl = `${BASE_URL}/api/companion/debug/`;
             const cookie = await cookieStorage.getItem(COOKIE_KEY);
-            const logFileContent = await fs.readFile(filePath, { encoding: 'utf-8' });
+            let logFileContent = await fs.readFile(filePath, { encoding: 'utf-8' });
             
-            const distFileName = `odc-api-${getUtcTimestampString()}.log`
-            const response = await fetch(companionDebugUrl, {
+            let distFileName = `odc-api-${getUtcTimestampString()}.log`
+            let response = await fetch(companionDebugUrl, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -417,6 +417,28 @@ async function uploadLogIfIntervalPassed(filePath: string, intervalMs: number): 
                 return false;
             } else {
                 console.log(`Successfully uploaded  ${filePath} to bee/${distFileName}`);
+                const prevFilePath = filePath + '.1';
+                if (existsSync(prevFilePath)) {
+                    logFileContent = await fs.readFile(prevFilePath, { encoding: 'utf-8' });
+            
+                    distFileName += '.1';
+                    response = await fetch(companionDebugUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Cookie': cookie
+                        },
+                        body: JSON.stringify({
+                            log: logFileContent,
+                            folder: 'bee',
+                            name: distFileName,
+                        }),
+                    });
+                    if (response.ok) {
+                        console.log(`Successfully uploaded  ${prevFilePath} to bee/${distFileName}`);
+                        unlinkIfExists(prevFilePath);
+                    }
+                }
             }
             return true;
         } catch (e: unknown) {
@@ -522,7 +544,6 @@ export const GetFrameKmsService: IService = {
 
         if (!await isLTEServiceEnabled()) {
             console.log('LTE - Service not enabled');
-            isLTEUploadEnabled = false;
             return;
         }
 
