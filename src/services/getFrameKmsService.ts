@@ -542,10 +542,12 @@ export const GetFrameKmsService: IService = {
             return;
         }
 
-        if (!await isLTEServiceEnabled()) {
-            console.log('LTE - Service not enabled');
-            return;
-        }
+        // Temporarily disabled due to issues observed in the field
+        // if (!await isLTEServiceEnabled()) {
+        //     console.log('LTE - Service not enabled');
+        //     isLTEUploadEnabled = false;
+        //     return;
+        // }
 
         if (!(await isLTEHealthy())) {
             console.log('LTE - Could not ping hivemapper');
