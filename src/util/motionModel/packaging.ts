@@ -247,6 +247,7 @@ export const getLandmarksMetadataByFrame = async (landmarks: MergedLandmark[], f
         }
         landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id] = {
           speed_label: Number(landmark.speed_label),
+          speed_label_conf: landmark.speed_label_conf ? +landmark.speed_label_conf.toFixed(4) : 0,
         };
       }
     }

@@ -185,6 +185,7 @@ export type Landmark = {
   y2: number;
   confidence: number;
   speed_label: number;
+  speed_label_conf: number;
 };
 
 export type MapFeature = {
