@@ -1,20 +1,25 @@
 import { FRAMEKM_ROOT_FOLDER, FRAMEKM_VERSION, METADATA_ROOT_FOLDER, WEBSERVER_LOG_PATH } from 'config';
-import {existsSync, promises as fs} from 'fs';
+import { promises as fs } from 'fs';
 import { globSync } from 'glob';
 import fetch, { FetchError } from 'node-fetch';
 import path from 'path';
 import { getAsync, getDb, runAsync } from 'sqlite';
 import { Database } from 'sqlite3';
 import { IService } from '../types';
-
-import { isLTEHealthy, isLTEServiceEnabled, promiseExec } from 'util/lte';
+import {
+  BASE_URL,
+  isLTEHealthy,
+  isLTEServiceEnabled,
+  promiseExec,
+  unlinkIfExists,
+  uploadLogIfIntervalPassed,
+} from 'util/lte';
 import { Instrumentation } from 'util/instrumentation';
-import { getUtcTimestampString } from 'util/index';
 
 const DEFAULT_PART_SIZE = 8 * 1000 * 1000; // 8MB
 const NUM_ERRORS_TO_SWITCH_TO_WIFI = 500;
-const BASE_URL = 'https://hivemapper.com/api';
 const COOKIE_KEY = 'connect.sid';
+const ODC_API_LOG_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
 
 class FrameKmRequestError extends Error {
     errorString: string;
@@ -154,17 +159,6 @@ async function getFrameKmUploadRejections() {
         console.log('LTE - Framekm upload rejections', frameKmUploadRejections);
     }
     return frameKmUploadRejections;
-}
-
-
-async function unlinkIfExists(filepath: string) {
-    try {
-        await fs.unlink(filepath);
-    } catch (e: any) {
-        if (e.code !== 'ENOENT') {
-            throw e;
-        }
-    }
 }
 
 async function postFrameKmRequest(framekm_name: string) {
@@ -385,70 +379,6 @@ async function uploadFrameKmToS3(signedContentUrls: string[], id: string, filepa
     return multiparts;
 }
 
-const ODC_API_LOG_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
-let lastUploadLogTimestamp = 0;
-
-async function uploadLogIfIntervalPassed(filePath: string, intervalMs: number): Promise<boolean> {
-    const currentTime = Date.now();
-    if (!lastUploadLogTimestamp || (currentTime - lastUploadLogTimestamp > intervalMs)) {
-        lastUploadLogTimestamp = currentTime;
-
-        try {
-            const companionDebugUrl = `${BASE_URL}/api/companion/debug/`;
-            const cookie = await cookieStorage.getItem(COOKIE_KEY);
-            let logFileContent = await fs.readFile(filePath, { encoding: 'utf-8' });
-            
-            let distFileName = `odc-api-${getUtcTimestampString()}.log`
-            let response = await fetch(companionDebugUrl, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Cookie': cookie
-                },
-                body: JSON.stringify({
-                    log: logFileContent,
-                    folder: 'bee',
-                    name: distFileName,
-                }),
-            });
-        
-            if (!response.ok) {
-                console.log(`uploadLog status: ${response.status}, statusText: ${response.statusText}`);
-                return false;
-            } else {
-                console.log(`Successfully uploaded  ${filePath} to bee/${distFileName}`);
-                const prevFilePath = filePath + '.1';
-                if (existsSync(prevFilePath)) {
-                    logFileContent = await fs.readFile(prevFilePath, { encoding: 'utf-8' });
-            
-                    distFileName += '.1';
-                    response = await fetch(companionDebugUrl, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Cookie': cookie
-                        },
-                        body: JSON.stringify({
-                            log: logFileContent,
-                            folder: 'bee',
-                            name: distFileName,
-                        }),
-                    });
-                    if (response.ok) {
-                        console.log(`Successfully uploaded  ${prevFilePath} to bee/${distFileName}`);
-                        unlinkIfExists(prevFilePath);
-                    }
-                }
-            }
-            return true;
-        } catch (e: unknown) {
-            console.log('Error uploading log', e);
-            return false;
-        }
-    }
-    return false;
-}
-
 async function checkForNewFrameKms() {
     // Important to check metadata and not framekm folder. Metadata is written last and 
     // signals that the framekm is complete.
@@ -586,12 +516,13 @@ export const GetFrameKmsService: IService = {
         fetchErrorCount = 0;
         isLTEUploadEnabled = true;
 
-        if (await cookieStorage.getItem(COOKIE_KEY) === undefined) {
+        const cookie = await cookieStorage.getItem(COOKIE_KEY);
+        if (cookie === undefined) {
             console.log('LTE - Cookie not set');
             return;
         }
 
-        await uploadLogIfIntervalPassed(WEBSERVER_LOG_PATH, ODC_API_LOG_INTERVAL_MS);
+        await uploadLogIfIntervalPassed(WEBSERVER_LOG_PATH, ODC_API_LOG_INTERVAL_MS, cookie);
 
         const requestRejectionMessages = await getFrameKmUploadRejections();
         if (requestRejectionMessages.length === 0) {

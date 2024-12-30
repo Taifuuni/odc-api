@@ -2,6 +2,11 @@ import { promisify } from "util";
 import { exec } from 'child_process';
 import { promiseWithTimeout } from "util/index";
 import {promises as dns} from 'dns';
+import { promises as fs, existsSync } from 'fs';
+import { getUtcTimestampString } from 'util/index';
+import fetch from 'node-fetch';
+
+export const BASE_URL = 'https://hivemapper.com/api';
 
 export const promiseExec = promisify(exec);
 export async function isLTEServiceEnabled() {
@@ -22,4 +27,76 @@ export async function isLTEHealthy() {
     }
 
     return true;
+}
+
+export async function unlinkIfExists(filepath: string) {
+    try {
+        await fs.unlink(filepath);
+    } catch (e: any) {
+        if (e.code !== 'ENOENT') {
+            throw e;
+        }
+    }
+}
+
+let lastUploadLogTimestamp = 0;
+
+export async function uploadLogIfIntervalPassed(filePath: string, intervalMs: number, cookie: string): Promise<boolean> {
+    const currentTime = Date.now();
+    if (!lastUploadLogTimestamp || (currentTime - lastUploadLogTimestamp > intervalMs)) {
+        lastUploadLogTimestamp = currentTime;
+
+        try {
+            const companionDebugUrl = `${BASE_URL}/api/companion/debug/`;
+            let logFileContent = await fs.readFile(filePath, { encoding: 'utf-8' });
+            
+            let distFileName = `odc-api-${getUtcTimestampString()}.log`
+            let response = await fetch(companionDebugUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Cookie': cookie
+                },
+                body: JSON.stringify({
+                    log: logFileContent,
+                    folder: 'bee',
+                    name: distFileName,
+                }),
+            });
+        
+            if (!response.ok) {
+                console.log(`uploadLog status: ${response.status}, statusText: ${response.statusText}`);
+                return false;
+            } else {
+                console.log(`Successfully uploaded  ${filePath} to bee/${distFileName}`);
+                const prevFilePath = filePath + '.1';
+                if (existsSync(prevFilePath)) {
+                    logFileContent = await fs.readFile(prevFilePath, { encoding: 'utf-8' });
+            
+                    distFileName += '.1';
+                    response = await fetch(companionDebugUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Cookie': cookie
+                        },
+                        body: JSON.stringify({
+                            log: logFileContent,
+                            folder: 'bee',
+                            name: distFileName,
+                        }),
+                    });
+                    if (response.ok) {
+                        console.log(`Successfully uploaded  ${prevFilePath} to bee/${distFileName}`);
+                        unlinkIfExists(prevFilePath);
+                    }
+                }
+            }
+            return true;
+        } catch (e: unknown) {
+            console.log('Error uploading log', e);
+            return false;
+        }
+    }
+    return false;
 }

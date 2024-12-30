@@ -84,6 +84,7 @@ jest.mock('glob', () => ({
 jest.mock('../../src/util/lte', () => ({
     ...jest.requireActual('../../src/util/lte'),
     isLTEServiceEnabled: jest.fn(() => true),
+    uploadLogIfIntervalPassed: jest.fn(() => Promise.resolve(true)),
 }));
 
 jest.mock('../../src/util/instrumentation', () => ({
