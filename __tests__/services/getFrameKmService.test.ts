@@ -118,6 +118,29 @@ describe('getFrameKmsService', () => {
     expect(all_states.some((state) => state?.status === LteFkmStatus.COMMIT_SUCCESS)).toBe(true);
   });
 
+  it('should reject framekms with bad metadata', async () => {
+    await createMockFs([mockMetadata[1]]);
+    await fkms.GetFrameKmsService.execute();
+    await fkms.passCookieToStorage(CONNECT_SID);
+
+    // This will cause JSON parse to fail
+    mockGetFs()[mockMetadata[1].bundle.name + '.json'] = undefined as unknown as TestMetadataFormat;
+
+    const fkmName = mockMetadata[1].bundle.name;
+    const all_states = [JSON.parse(await fkms.fkmStorage.getItem(fkmName) || '{}')];
+    for (let i = 0; i < 10; i++) {
+        await fkms.GetFrameKmsService.execute();
+        const new_state = await fkms.fkmStorage.getItem(fkmName);
+        console.log('framekms', new_state);
+        all_states.push(JSON.parse(new_state || '{}'));
+    }
+    console.log('all_states', JSON.stringify(all_states))
+    // expect the status to never reach REQUEST_SUCCESS and the framekm to be deleted
+    expect(all_states.every((state) => JSON.stringify(state) !== LteFkmStatus.REQUEST_SUCCESS)).toBe(true);
+    expect(mockFrameKmFs[mockMetadata[1].bundle.name + '.json']).toBeUndefined();
+    expect(mockFrameKmFs[mockMetadata[1].bundle.name]).toBeUndefined();
+  });
+
   it('should reject framekms with bad data', async () => {
     await createMockFs([mockMetadata[1]]);
     await fkms.GetFrameKmsService.execute();

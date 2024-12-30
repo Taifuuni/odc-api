@@ -20,6 +20,7 @@ const DEFAULT_PART_SIZE = 8 * 1000 * 1000; // 8MB
 const NUM_ERRORS_TO_SWITCH_TO_WIFI = 500;
 const COOKIE_KEY = 'connect.sid';
 const ODC_API_LOG_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
+const JSON_PARSE_ERROR = 'JSON_PARSE_ERROR';
 
 class FrameKmRequestError extends Error {
     errorString: string;
@@ -162,7 +163,12 @@ async function getFrameKmUploadRejections() {
 }
 
 async function postFrameKmRequest(framekm_name: string) {
-    const metadata = JSON.parse(await fs.readFile(path.join(METADATA_ROOT_FOLDER, framekm_name) + '.json', 'utf-8'));
+    let metadata: any = {}
+    try {
+        metadata = JSON.parse(await fs.readFile(path.join(METADATA_ROOT_FOLDER, framekm_name) + '.json', 'utf-8'));
+    } catch (e: any) {
+        throw new FrameKmRequestError(`postFrameKmRequest error: ${e.message}`, JSON_PARSE_ERROR);
+    }
     const framekmVersion = metadata.bundle.version || FRAMEKM_VERSION;
     const url = `${BASE_URL}/framekm/request/${framekmVersion}`;
 
@@ -298,7 +304,12 @@ async function processFrameKms(requestRejectionMessages: string[]) {
                 console.log('FrameKmRequestError', e);
                 console.log(e.errorString);
                 const modifiedErrorString = e.errorString.replace('Error: ', '');
-                if (requestRejectionMessages.some(msg => modifiedErrorString.includes(msg))) {
+                if (
+                  modifiedErrorString.includes(JSON_PARSE_ERROR) ||
+                  requestRejectionMessages.some(msg =>
+                    modifiedErrorString.includes(msg),
+                  )
+                ) {
                     console.log('Rejecting framekm', framekm, 'for reason', e.errorString);
                     await unlinkIfExists(path.join(FRAMEKM_ROOT_FOLDER, framekm));
                     await unlinkIfExists(path.join(METADATA_ROOT_FOLDER, framekm) + '.json');
