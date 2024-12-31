@@ -506,13 +506,13 @@ export const GetFrameKmsService: IService = {
                         }
                         await promiseExec('systemctl stop lte');
                         try {
-                            await promiseExec('python3 /usr/bin/lte-reset-again.py --reset');
+                            await promiseExec('python3 /usr/bin/lte-init.py --reset');
                         } catch (e) {
                             // do nothing
                         }
                         await promiseExec('sleep 30');
                         await promiseExec('systemctl start lte');
-                        timeout = 60;
+                        timeout = 120;
                     }
                     console.log('Waiting for lte to work...');
                     await new Promise((resolve) => setTimeout(resolve, 1000));
