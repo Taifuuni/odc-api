@@ -12,6 +12,8 @@ import { allPlugins } from 'services/pluginService';
 import { PluginState } from './plugins';
 import { getCameraType } from 'util/sensor';
 
+export const CLEAN_STATS_TABLE = 'clean_stats_table';
+
 const execAsync = promisify(exec);
 const MAX_RETRIES_CONNECT = 5;
 const RETRY_INTERVAL_CONNECT = 2000;
@@ -240,12 +242,14 @@ export const initialise = async (db: Database): Promise<void> => {
     await createLTEUploadTable(db);
     await createConfigurationTable(db);
     await createDeviceInfoTable(db);
+    await createStatsTable(db);
     await createPluginsTable(db);
     await loadPluginsToDb(db, allPlugins);
     console.log('LOG: Tables created');
     const anonymousId = generate();
     await insertIntoDeviceInfo(ANONYMOUS_ID_FIELD, anonymousId, db);
     await performSoftMigrations(db);
+    await initializeStatsTable(db);
     console.log('LOG: migrated!');
   } catch (error) {
     console.error('Failed initialising DB', error);
@@ -495,6 +499,33 @@ export const loadPluginsToDb = async (
     throw error;
   }
 };
+
+export const createStatsTable = async (db?: Database): Promise<void> => {
+  const createTableSQL = `
+    CREATE TABLE IF NOT EXISTS stats (
+      key TEXT PRIMARY KEY NOT NULL,
+      value TEXT
+    );`;
+  try {
+    await runSchemaAsync(createTableSQL, db);
+  } catch (error) {
+    console.error('Error during initialization of the stats table:', error);
+    throw error;
+  }
+};
+
+//This flag will later be used to clean older dates upload data for lte once correct datetime is available
+const  initializeStatsTable = async (db?: Database): Promise<void> => {
+  const insertSQL = `INSERT OR REPLACE INTO stats (key, value) VALUES (?, ?)`;
+  const valueJSON = JSON.stringify(true);
+
+  try {
+    await runAsync(insertSQL, [CLEAN_STATS_TABLE, valueJSON], db);
+  } catch (error) {
+    console.error('Error during inserting into config table:', error);
+  }
+};
+
 
 export const closeDb = (db?: Database): Promise<void> => {
   return new Promise((resolve, reject) => {

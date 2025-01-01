@@ -1,4 +1,5 @@
 import { getLTEUploadStatus } from 'services/getFrameKmsService';
+import { getStatsForKeyLike, LTE_UPLOADS_BY_WEEK, LTE_UPLOADS_LAST_HOUR, LTE_UPLOADS_TODAY } from 'sqlite/stats';
 import { WebSocketHandler, WebSocketMessage } from 'websockets/types';
 import WebSocket from 'ws';
 
@@ -7,9 +8,21 @@ export const handleLteUploadStatus: WebSocketHandler = async (
 ) => {
   try {
     const status = await getLTEUploadStatus();
+    const uploadsLastHour = await getStatsForKeyLike(
+      LTE_UPLOADS_LAST_HOUR + '%',
+    );
+    const uploadsToday = await getStatsForKeyLike(LTE_UPLOADS_TODAY + '%');
+    const uploadsWeekly = await getStatsForKeyLike(LTE_UPLOADS_BY_WEEK + '%');
+
+    const response = {
+      status,
+      uploadsLastHour,
+      uploadsToday,
+      uploadsWeekly,
+    };
     const message: WebSocketMessage = {
       type: 'lteUploadStatus',
-      data: status,
+      data: response,
     };
     ws.send(JSON.stringify(message));
   } catch (error) {
