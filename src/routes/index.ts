@@ -53,6 +53,12 @@ import { SensorRecord, SensorQueryResponse } from 'types/sqlite';
 import { getAnonymousID } from 'sqlite/deviceInfo';
 import { makeFrameKmFolder } from 'util/framekm';
 import { passCookieToStorage } from 'services/getFrameKmsService';
+import {
+  getStatsForKeyLike,
+  LTE_UPLOADS_BY_WEEK,
+  LTE_UPLOADS_LAST_HOUR,
+  LTE_UPLOADS_TODAY,
+} from 'sqlite/stats';
 
 const router = Router();
 let isAppConnected = false;
@@ -80,7 +86,7 @@ router.use('/network', networkRouter);
 router.use('/preview', previewRouter);
 router.use('/datalogger', dataloggerRouter);
 router.use('/firmware', firmwareRouter);
-router.use('/plugin',pluginRouter);
+router.use('/plugin', pluginRouter);
 
 router.get('/init', configureOnBoot);
 
@@ -334,7 +340,10 @@ router.post('/lte-apn-config', async (req: Request, res: Response) => {
 
 router.get('/lte-upload-state', async (req: Request, res: Response) => {
   const status = await getLTEUploadStatus();
-  res.json({ status });
+  const uploadsLastHour = await getStatsForKeyLike(LTE_UPLOADS_LAST_HOUR + '%');
+  const uploadsToday = await getStatsForKeyLike(LTE_UPLOADS_TODAY + '%');
+  const uploadsWeekly = await getStatsForKeyLike(LTE_UPLOADS_BY_WEEK + '%');
+  res.json({ status, uploadsLastHour, uploadsToday, uploadsWeekly });
 });
 
 export default router;
