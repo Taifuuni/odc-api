@@ -318,6 +318,10 @@ async function processFrameKms(requestRejectionMessages: string[]) {
           await fkmStorage.getItem(framekm),
         );
         await commitFrameKm(id, multiparts);
+        const fkm_path = path.join(FRAMEKM_ROOT_FOLDER, framekm);
+        const stats = statSync(fkm_path);
+        const fileSizeInMB = stats.size / (1024 * 1024);
+        await updateStats(fileSizeInMB);
         const nextState = { status: LteFkmStatus.COMMIT_SUCCESS };
         await fkmStorage.setItem(framekm, JSON.stringify(nextState));
         Instrumentation.add({
@@ -329,10 +333,6 @@ async function processFrameKms(requestRejectionMessages: string[]) {
         });
       } else if (status === LteFkmStatus.COMMIT_SUCCESS) {
         console.log(`Done ${framekm}`);
-        const fkm_path = path.join(FRAMEKM_ROOT_FOLDER, framekm);
-        const stats = statSync(fkm_path);
-        const fileSizeInMB = stats.size / (1024 * 1024);
-        await updateStats(fileSizeInMB);
         await unlinkIfExists(path.join(FRAMEKM_ROOT_FOLDER, framekm));
         await unlinkIfExists(
           path.join(METADATA_ROOT_FOLDER, framekm) + '.json',
