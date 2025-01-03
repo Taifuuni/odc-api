@@ -323,6 +323,7 @@ router.get('/auth', async (req: Request, res: Response) => {
     console.log('Authenticated with Hivemapper');
     await passCookieToStorage(cookie);
     const fetchJson = await fetchRes.json();
+    console.log('Username is', fetchJson?.username || 'unknown');
     res.json(fetchJson);
     return;
   }
