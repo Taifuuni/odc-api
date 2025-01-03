@@ -26,7 +26,8 @@ let connectionPromise: Promise<Database> | null = null;
 
 export const DB_KEY = {
   ODC_API: 'ODC_API_DB_PATH',
-  SENSORS: 'DATA_LOGGER_DB_PATH', // TODO: Point to sensor fusion DB path when ready
+  SENSORS: 'DATA_LOGGER_DB_PATH', // TODO: Point to sensors DB path (SENSORS_DB_PATH) when gnss_auth passed through redis
+  FUSION: 'FUSION_DB_PATH', 
 }
 
 export const getDb = async (): Promise<Database> => {
@@ -59,6 +60,24 @@ export const getSensorDb = async (): Promise<Database> => {
     }
   }
   return sensorDbInstance;
+};
+
+let fusionDbInstance: Database | null = null;
+let fusionDbConnectionPromise: Promise<Database> | null = null;
+
+export const getFusionDb = async (): Promise<Database> => {
+  if (!fusionDbInstance) {
+    if (!fusionDbConnectionPromise) {
+      
+      fusionDbConnectionPromise = connectDB(getDbPath(DB_KEY.FUSION));
+    }
+    try {
+      fusionDbInstance = await fusionDbConnectionPromise;
+    } finally {
+      fusionDbConnectionPromise = null;
+    }
+  }
+  return fusionDbInstance;
 };
 
 export const getDbPath = (serviceDbKey: string): string => {
