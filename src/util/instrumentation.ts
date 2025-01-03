@@ -54,6 +54,7 @@ const VALID_DASHCAM_EVENTS = new Set([
   'DashcamFastSpeedCollection',
   'DashcamLog',
   'DashcamSplitFrameKm',
+  'DashcamMetadataFailed',
   'DashcamPackagingError',
   'DashcamMapFeature',
   'GpsLock',

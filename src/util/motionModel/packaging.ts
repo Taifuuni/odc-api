@@ -6,7 +6,8 @@ import {
   METADATA_ROOT_FOLDER,
   UNPROCESSED_FRAMEKM_ROOT_FOLDER,
 } from 'config';
-import { existsSync, mkdirSync, renameSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, renameSync, readFileSync, writeFileSync, stat, rmSync } from 'fs';
+import { promisify } from 'util';
 import { join } from 'path';
 import { clearAll, deleteFrameKm, getFrameKmName, getFrameKmsCount, getFramesCount, postponeFrameKm } from 'sqlite/framekm';
 import { DetectionsByFrame, FrameKMTelemetry, FramesMetadata, LandmarkAttributesByFrame, LandmarksByFrame, MergedLandmark } from 'types/motionModel';
@@ -36,7 +37,18 @@ import { fetchLandmarksWithMapFeatureData, fetchMapFeaturesByFrameKmId } from 's
 import { countUniqueMapFeatures } from 'util/landmarks';
 import { getLastYaw } from 'sqlite/yaw';
 
+const asyncStat = promisify(stat);
+
 const AVG_MIN_FRAME_SIZE = 45 * 1024;
+
+const INTEGRITY_CHECK_RESULT = {
+  DOES_NOT_EXIST: '[Integrity check] Metadata file does not exist',
+  EMPTY: '[Integrity check] Metadata file is empty',
+  ERROR_PARSING: '[Integrity check] Error parsing metadata',
+  FAULTY_CONTENT: '[Integrity check] Faulty metadata content',
+  FAILED_RUNNING: '[Integrity check] Error running integrity check',
+  OK: '',
+}
 
 export const packFrameKm = async (frameKm: FrameKM) => {
   console.log('Ready to pack ' + frameKm.length + ' frames');
@@ -170,7 +182,22 @@ export const packFrameKm = async (frameKm: FrameKM) => {
           packMetadata(finalBundleName, frameKm, bytesMap, landmarks),
           5000,
         );
-  
+        const result = await runIntegrityCheck(finalBundleName);
+        if (result !== INTEGRITY_CHECK_RESULT.OK) {
+          console.log(`Integrity check failed for ${finalBundleName}: ${result}. Retrying...`);
+          Instrumentation.add({
+            event: 'DashcamMetadataFailed',
+            message: JSON.stringify({
+              name: finalBundleName,
+              reason: result,
+              deviceId,
+            }),
+          });
+          await promiseWithTimeout(
+            packMetadata(finalBundleName, frameKm, bytesMap, landmarks),
+            5000,
+          );
+        }
         let framekmTelemetry: FrameKMTelemetry = {
           systemtime: getLatestGnssTime(),
         };
@@ -204,18 +231,61 @@ export const packFrameKm = async (frameKm: FrameKM) => {
     await deleteFrameKm(frameKm[0].fkm_id, lastPackedClock);
     
   } catch (error: unknown) {
-    Instrumentation.add({
-      event: 'DashcamFailedPackingFrameKm',
-      message: JSON.stringify({
-        name: finalBundleName || frameKmName,
-        reason: 'Motion Model Error',
-        deviceId,
-        error,
-      }),
-    });
+    try {
+      Instrumentation.add({
+        event: 'DashcamFailedPackingFrameKm',
+        message: JSON.stringify({
+          name: finalBundleName || frameKmName,
+          reason: error || 'Motion Model Error',
+          deviceId,
+          error,
+        }),
+      });
+      // delete metadata json if was created
+      if (existsSync(METADATA_ROOT_FOLDER + '/' + finalBundleName + '.json')) {
+        rmSync(METADATA_ROOT_FOLDER + '/' + finalBundleName + '.json');
+      }
+      // delete bundle if was created
+      if (existsSync(FRAMEKM_ROOT_FOLDER + '/' + finalBundleName)) {
+        rmSync(FRAMEKM_ROOT_FOLDER + '/' + finalBundleName)
+      }
+    } catch (e: unknown) {
+      // ignore
+    }
     console.log(error);
   }
 };
+
+export const runIntegrityCheck = async (frameKmName: string): Promise<string> => {
+  try {
+    // check that metadata file exists
+    const metadataPath = METADATA_ROOT_FOLDER + '/' + frameKmName + '.json';
+    if (!existsSync(metadataPath)) {
+      return INTEGRITY_CHECK_RESULT.DOES_NOT_EXIST;
+    }
+    // check that it's not empty
+    const { size } = await asyncStat(metadataPath);
+    if (!size) {
+      return INTEGRITY_CHECK_RESULT.EMPTY;
+    }
+    // check that it's a valid JSON
+    let metadata: any = {};
+    try {
+      metadata = JSON.parse(readFileSync(metadataPath, { encoding: 'utf-8' }));
+      const isValidMetadata = metadata && metadata.bundle && metadata.bundle.name === frameKmName;
+      if (!isValidMetadata) {
+        return INTEGRITY_CHECK_RESULT.FAULTY_CONTENT;
+      }
+      // No problems found
+      return INTEGRITY_CHECK_RESULT.OK;
+    } catch (e: unknown) {
+      return INTEGRITY_CHECK_RESULT.ERROR_PARSING;
+    }
+  } catch (e: unknown) {
+    console.log(e);
+    return INTEGRITY_CHECK_RESULT.FAILED_RUNNING;
+  }
+}
 
 export const getLandmarksMetadataByFrame = async (landmarks: MergedLandmark[], frameNameSet: Set<string>): Promise<{ landmarksByFrame: LandmarksByFrame, landmarkAttributesByFrame: LandmarkAttributesByFrame }> => {
   const landmarksByFrame: LandmarksByFrame = {};
