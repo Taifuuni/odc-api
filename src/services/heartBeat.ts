@@ -166,20 +166,28 @@ export const HeartBeatService: IService = {
           setTime();
         }
         let gpsLED: any = null;
+        let cameraLED = COLORS.GREEN;
+
         if (isGpsLock(gpsSample)) {
           gpsLED = COLORS.GREEN;
           lastSuccessfulLock = Date.now();
+          if (await isPrivateLocation(gpsSample.latitude, gpsSample.longitude)) {
+            lastTimeCheckWasPrivate = true;
+            cameraLED = COLORS.PINK;
+          } else {
+            lastTimeCheckWasPrivate = false;
+          }
         } else {
           if (gpsSample) {
             const gpsLostPeriod = lastSuccessfulLock
               ? Math.abs(Date.now() - lastSuccessfulLock)
               : 70000;
-            if (gpsLostPeriod > DIM_GPS_LIGHT_DELAY) {
+            if (gpsLostPeriod > DIM_GPS_LIGHT_DELAY && !lastTimeCheckWasPrivate) {
               gpsLED = COLORS.DIM;
             }
           }
         }
-        updateLED(COLORS.GREEN, gpsLED, COLORS.GREEN);
+        updateLED(cameraLED, gpsLED, COLORS.GREEN);
         return;
       }
 
