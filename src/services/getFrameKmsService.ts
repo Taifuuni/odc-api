@@ -608,7 +608,7 @@ export const GetFrameKmsService: IService = {
               }
               await promiseExec('sleep 30');
               await promiseExec('systemctl start lte');
-              timeout = 120;
+              timeout = 180;
             }
             console.log('Waiting for lte to work...');
             await new Promise(resolve => setTimeout(resolve, 1000));
