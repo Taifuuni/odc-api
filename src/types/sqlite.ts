@@ -141,3 +141,37 @@ export type FrameKmRecord = {
     sensordata: SensorRecord[];
   }
 
+  export interface NavPvtRecord {
+    system_time: string;
+    sesssion: string;
+    itow_ms: number;
+    valid_date: number;
+    valid_time: number;
+    fully_resolved: number;
+    valid_mag: number;
+    fix_type: number;
+    gnss_fix_ok: number;
+    diff_soln: number;
+    psm_state: number;
+    head_veh_valid: number;
+    carr_soln: number;
+    num_sv: number;
+    lon_deg: number;
+    lat_deg: number;
+    height_m: number;
+    hmsl_m: number;
+    h_acc_m: number;
+    v_acc_n: number;
+    vel_n_m_s: number;
+    vel_e_m_s: number;
+    vel_d_m_s: number;
+    g_speed_m_s: number;
+    heat_mot_deg: number;
+    s_acc_m_s: number;
+    h_acc_deg:number;
+    pdop: number;
+    invalid_llh: number;
+    last_correction_age: number;
+    auth_time: number;
+    nma_fix_status: number;
+  }
