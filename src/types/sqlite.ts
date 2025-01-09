@@ -143,7 +143,7 @@ export type FrameKmRecord = {
 
   export interface NavPvtRecord {
     system_time: string;
-    sesssion: string;
+    session: string;
     itow_ms: number;
     valid_date: number;
     valid_time: number;
@@ -166,9 +166,9 @@ export type FrameKmRecord = {
     vel_e_m_s: number;
     vel_d_m_s: number;
     g_speed_m_s: number;
-    heat_mot_deg: number;
+    head_mot_deg: number;
     s_acc_m_s: number;
-    h_acc_deg:number;
+    head_acc_deg:number;
     pdop: number;
     invalid_llh: number;
     last_correction_age: number;
