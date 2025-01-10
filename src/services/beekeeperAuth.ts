@@ -166,14 +166,17 @@ export async function getGnssAuthCredentials() {
   };
 }
 
+export const beekeeperPluginEnabled = async () => {
+  const pluginEnabled = await getAllPluginsForState(PluginState.ENABLED) || [];
+  return pluginEnabled.includes('beekeeper-plugin');
+};
+
 let busy = false;
 export const BeekeeperAuthService: IService = {
   execute: async () => {
     if (!busy) {
       try {
-        const pluginEnabled =
-          (await getAllPluginsForState(PluginState.ENABLED)) || [];
-        if (!pluginEnabled.includes('beekeeper-plugin')) {
+        if (!await beekeeperPluginEnabled()) {
           console.log('Beekeeper Auth - Beekeeper plugin not enabled');
           return;
         }

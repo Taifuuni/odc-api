@@ -59,6 +59,7 @@ import {
   LTE_UPLOADS_LAST_HOUR,
   LTE_UPLOADS_TODAY,
 } from 'sqlite/stats';
+import { beekeeperPluginEnabled } from 'services/beekeeperAuth';
 
 const router = Router();
 let isAppConnected = false;
@@ -306,6 +307,11 @@ router.get('/auth', async (req: Request, res: Response) => {
   const cookie = req.headers.cookie;
   if (!cookie) {
     res.status(401).json({ error: 'Unauthorized' });
+    return;
+  }
+
+  if (await beekeeperPluginEnabled()) {
+    res.status(403).json({ error: 'Beekeeper is enabled, cannot overwrite cookie' });
     return;
   }
 

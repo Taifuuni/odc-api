@@ -37,6 +37,7 @@ import { getLatestGnssTime } from './lock';
 import { ICameraFile } from 'types';
 import { distance } from 'util/geomath';
 import { getIsLTEUploadEnabled } from 'services/getFrameKmsService';
+import { beekeeperPluginEnabled } from 'services/beekeeperAuth';
 
 export const MAX_PER_FRAME_BYTES = 2 * 1000 * 1000;
 export const MIN_PER_FRAME_BYTES = 25 * 1000;
@@ -309,7 +310,7 @@ export const getNumFramesFromChunkName = (name: string) => {
 
 export const getMetadataFiles = async (): Promise<ICameraFile[]> => {
   try {
-    if (getIsLTEUploadEnabled()) {
+    if (getIsLTEUploadEnabled() || await beekeeperPluginEnabled()) {
       return [];
     }
 
