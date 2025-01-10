@@ -204,8 +204,8 @@ export const runAsync = async (
   }
 };
 
-export const getAsync = async (sql: string, params: any[] = []) => {
-  const db = await getDb();
+export const getAsync = async (sql: string, params: any[] = [], initDb?: Database) => {
+  const db = initDb || (await getDb());
 
   for (let attempt = 0; attempt < MAX_RETRIES_QUERY; attempt++) {
     try {

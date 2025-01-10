@@ -27,6 +27,7 @@ import { closeWebSocketServer, createWebSocketServer } from 'websockets';
 import { GetFrameKmsService } from 'services/getFrameKmsService';
 import { closeDb } from 'sqlite';
 import { PluginService } from 'services/pluginService';
+import { BeekeeperAuthService } from 'services/beekeeperAuth';
 
 export async function initAppServer(): Promise<Application> {
   const app: Application = express();
@@ -107,6 +108,7 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(CommitFirmwareVersion);
     serviceRunner.add(GetFrameKmsService);
     serviceRunner.add(PluginService);
+    serviceRunner.add(BeekeeperAuthService);
 
     // Execute motion model
     MotionModelController();
