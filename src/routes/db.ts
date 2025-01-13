@@ -4,7 +4,12 @@ import { copyFileSync, mkdirSync, readdirSync } from 'fs';
 import { runAsync } from 'sqlite';
 import { resetDB, resetSensorData } from 'sqlite/common';
 import { fetchLastNErrorRecords } from 'sqlite/error';
-import { clearAll, getAllFrameKms, getEstimatedProcessingTime, getFramesCount } from 'sqlite/framekm';
+import {
+  clearAll,
+  getAllFrameKms,
+  getEstimatedProcessingTime,
+  getFramesCount,
+} from 'sqlite/framekm';
 import { fetchLastNGnssRecords } from 'sqlite/gnss';
 import { getServiceStatus } from 'sqlite/health_state';
 import { fetchLastNImuRecords } from 'sqlite/imu';
@@ -12,7 +17,10 @@ import { CameraType } from 'types';
 import { fetchLastNMagnetometerRecords } from 'sqlite/magnetometer';
 import { UNPROCESSED_FRAMEKM_ROOT_FOLDER } from 'config';
 import { fetchLastNGnssAuthRecords } from 'sqlite/gnss_auth';
-import { fetchLastNNavPvtRecords } from 'sqlite/nav_pvt';
+import {
+  fetchLastNNavPvtRecords,
+  fetchNavPvtRecordsSince,
+} from 'sqlite/nav_pvt';
 
 const router = Router();
 
@@ -20,6 +28,22 @@ router.get('/gnss/:n', async (req, res) => {
   const { n } = req.params;
   try {
     const rows = await fetchLastNGnssRecords(Number(n));
+    res.send(rows);
+  } catch (error) {
+    res.status(500).send({ error });
+  }
+});
+router.get('/navPvt', async (req, res) => {
+  const { timestamp } = req.query;
+
+  try {
+    if (!timestamp) {
+      return res
+        .status(400)
+        .send({ error: 'Timestamp query parameter is required.' });
+    }
+
+    const rows = await fetchNavPvtRecordsSince(timestamp as string);
     res.send(rows);
   } catch (error) {
     res.status(500).send({ error });
@@ -131,14 +155,20 @@ router.get('/framekm/clear', async (req, res) => {
 let fkm_id = 0;
 router.get('/framekm/add/:name/:speed', async (req, res) => {
   try {
-    const dummyPath = CAMERA_TYPE === CameraType.Hdc ? '/mnt/data/python/frames/' : '/data/python/frames/';
+    const dummyPath =
+      CAMERA_TYPE === CameraType.Hdc
+        ? '/mnt/data/python/frames/'
+        : '/data/python/frames/';
     const files = readdirSync(dummyPath + req.params.name);
     const speed = Number(req.params.speed);
     fkm_id++;
     const newDir = UNPROCESSED_FRAMEKM_ROOT_FOLDER + '/' + fkm_id;
     mkdirSync(newDir);
     for (const file of files) {
-      copyFileSync(dummyPath + req.params.name + '/' + file, newDir + '/' + file);
+      copyFileSync(
+        dummyPath + req.params.name + '/' + file,
+        newDir + '/' + file,
+      );
 
       const insertSQL = `
         INSERT INTO framekms (
@@ -155,7 +185,7 @@ router.get('/framekm/add/:name/:speed', async (req, res) => {
         speed === 3 ? 3 : 1,
       ]);
     }
-    
+
     res.send({
       done: true,
     });
@@ -168,7 +198,7 @@ router.get('/state/:name', async (req, res) => {
   try {
     const status = await getServiceStatus(req.params.name);
     res.send({
-      status
+      status,
     });
   } catch (error) {
     res.status(500).send({ error });
