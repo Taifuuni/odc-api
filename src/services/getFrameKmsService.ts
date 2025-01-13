@@ -433,6 +433,13 @@ async function processFrameKms(requestRejectionMessages: string[]) {
       if (numFrameKmErrorsInARow >= NUM_ERRORS_TO_SWITCH_TO_WIFI) {
         console.log('Too many framekm errors in a row, stopping processing');
         forceLTEUploadsDisabled = true;
+        Instrumentation.add({
+          event: 'DashcamLTEConnectivityEvent',
+          message: JSON.stringify({
+            status: 'ERROR',
+            error: 'Too many framekm errors in a row, stopping processing',
+          }),
+        });
       }
     }
   }
@@ -599,6 +606,14 @@ export const GetFrameKmsService: IService = {
                   'Too many lte restart attempts, disabling LTE uploads',
                 );
                 isLTEUploadEnabled = false;
+
+                Instrumentation.add({
+                  event: 'DashcamLTEConnectivityEvent',
+                  message: JSON.stringify({
+                    status: 'ERROR',
+                    error: 'Too many lte restart attempts',
+                  }),
+                });
               }
               await promiseExec('systemctl stop lte');
               try {

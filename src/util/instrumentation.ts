@@ -59,7 +59,8 @@ const VALID_DASHCAM_EVENTS = new Set([
   'DashcamMapFeature',
   'GpsLock',
   'DashcamUSBState',
-  'DashcamLTEUploadEvent'
+  'DashcamLTEUploadEvent',
+  'DashcamLTEConnectivityEvent',
 ]);
 
 export class InstrumentationClass {
