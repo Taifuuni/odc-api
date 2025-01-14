@@ -1,7 +1,7 @@
 import { Request, Response, Router } from 'express';
 import { mkdir, readFileSync, stat, Stats, writeFile, writeFileSync } from 'fs';
 import { getConfig, setConfig } from 'sqlite/config';
-import { getLTEUploadStatus } from 'services/getFrameKmsService';
+import { getLTEDebugInfo, getLTEUploadStatus } from 'services/getFrameKmsService';
 import { exec, execSync, spawn } from 'child_process';
 import fetch from 'node-fetch';
 
@@ -351,6 +351,10 @@ router.get('/lte-upload-state', async (req: Request, res: Response) => {
   const uploadsToday = await getStatsForKeyLike(LTE_UPLOADS_TODAY + '%');
   const uploadsWeekly = await getStatsForKeyLike(LTE_UPLOADS_BY_WEEK + '%');
   res.json({ status, uploadsLastHour, uploadsToday, uploadsWeekly });
+});
+
+router.get('/lte-debug-info', async (req: Request, res: Response) => {
+  res.json(await getLTEDebugInfo());
 });
 
 export default router;

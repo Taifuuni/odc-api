@@ -20,6 +20,7 @@ import {
 import {
   BASE_URL,
   isLTEHealthy,
+  isLTEServiceEnabled,
   promiseExec,
   unlinkIfExists,
   uploadLogIfIntervalPassed,
@@ -547,6 +548,19 @@ async function commitFrameKm(id: string, multiParts: Part[]) {
   if (respJson.error && respJson.error !== '{}') {
     throw new Error(`commitFrameKm error: ${respJson.error}`);
   }
+}
+
+export async function getLTEDebugInfo() {
+  return {
+    isLTEUploadEnabled,
+    isLTEServiceEnabled: await isLTEServiceEnabled(),
+    forceLTEUploadsDisabled,
+    isLTEHealthy: await isLTEHealthy(),
+    numFrameKmErrorsInARow,
+    lteRestartAttempts,
+    lastSuccessfulPing,
+    cookieSet: (await cookieStorage.getItem(COOKIE_KEY)) !== undefined,
+  };
 }
 
 export let fkmStorage: SqlStorage;
