@@ -34,6 +34,7 @@ import dbRouter from './db';
 import networkRouter from './network';
 import previewRouter from './preview';
 import pluginRouter from './plugin';
+import aiEventsRouter from './aiEvents';
 import instrumentationRouter from './instrumentation';
 import dataloggerRouter from './datalogger';
 import firmwareRouter from './firmware';
@@ -88,6 +89,7 @@ router.use('/preview', previewRouter);
 router.use('/datalogger', dataloggerRouter);
 router.use('/firmware', firmwareRouter);
 router.use('/plugin', pluginRouter);
+router.use('/aiEvents', aiEventsRouter);
 
 router.get('/init', configureOnBoot);
 
@@ -311,7 +313,9 @@ router.get('/auth', async (req: Request, res: Response) => {
   }
 
   if (await beekeeperPluginEnabled()) {
-    res.status(403).json({ error: 'Beekeeper is enabled, cannot overwrite cookie' });
+    res
+      .status(403)
+      .json({ error: 'Beekeeper is enabled, cannot overwrite cookie' });
     return;
   }
 
