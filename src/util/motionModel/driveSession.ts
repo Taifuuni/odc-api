@@ -44,8 +44,8 @@ export class DriveSession {
     // check if no sensor data is missing — otherwise repair services
     // this.checkForMissingSensorData(gnss, imu, images);
 
-    if (!images.length || !gnss.length) {
-      // doesn't make sense to add any data if there's no images or gnss records for the time snippet
+    if (!images.length || !gnss.length || !imu.length) {
+      // doesn't make sense to add any data if there's no sensor records for the time snippet
       return;
     }
 

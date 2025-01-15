@@ -49,7 +49,7 @@ export const querySensorData = async (
           magnetometer = await fetchMagnetometerLogsByTime(imuSince, imuUntil, session);
         }
         const duration = (imuUntil - imuSince) / 1000;
-      if (duration > 0) {
+      if (duration > 0 && imu.length > 0) {
         const GnssFreq = gnss.length / duration;
         const ImuFreq = imu.length / duration;
         const ImageFreq = images.length / duration;
@@ -126,11 +126,15 @@ export const querySensorData = async (
             1,
           )} secs. Freq: GNSS ${GnssFreq.toFixed(1)}, IMU ${ImuFreq.toFixed(1)}, Images ${ImageFreq.toFixed(1)}`,
         );
+
+        if (images.length) {
+          await insertFrames(images);
+        }
+        return { gnss, imu, images, magnetometer };
+      } else {
+        console.log('No valuable IMU data fetched. Waiting for buffer to catch up');
+        return { gnss: [], imu: [], images: [], magnetometer: [] };
       }
-      if (images.length) {
-        await insertFrames(images);
-      }
-      return { gnss, imu, images, magnetometer };
     } else {
       console.log('No valuable GNSS data fetched');
       return { gnss: [], imu: [], images: [], magnetometer: [] };

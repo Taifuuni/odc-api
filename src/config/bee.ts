@@ -74,7 +74,7 @@ export const GPS_MGA_OFFLINE_FILE = '/data/mgaoffline.ubx';
 export const GPS_MGA_OFFLINE_HASH = '/data/mgaoffline.hash';
 export const DATA_LOGGER_SERVICE = 'hivemapper-data-logger';
 export const FOLDER_PURGER_SERVICE = 'hivemapper-folder-purger';
-export const MOTION_MODEL_QUERY_WINDOW_SIZE = 6000;
+export const MOTION_MODEL_QUERY_WINDOW_SIZE = 8000;
 
 export const CAMERA_TYPE: CameraType = CameraType.Bee;
 
