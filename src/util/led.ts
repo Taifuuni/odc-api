@@ -4,6 +4,39 @@ import { readFile, writeFile } from 'fs';
 import { jsonrepair } from 'jsonrepair';
 import { exec } from 'child_process';
 
+export const BEE_COLORS: { [key: string]: ILED } = {
+  BLUE: {
+    red: 0,
+    green: 0,
+    blue: 255,
+    on: true,
+  },
+  WHITE: {
+    red: 255,
+    green: 255,
+    blue: 255,
+    on: true,
+  },
+  RED: {
+    red: 255,
+    green: 0,
+    blue: 0,
+    on: true,
+  },
+  GREEN: {
+    red: 0,
+    green: 255,
+    blue: 0,
+    on: true,
+  },
+  BLACK: {
+    red: 0,
+    green: 0,
+    blue: 0,
+    on: false,
+  },
+};
+
 export const COLORS: { [key: string]: ILED } = {
   RED: {
     red: 25,
@@ -93,7 +126,7 @@ export const updateLED = async (
   appLED: ILED,
 ) => {
   try {
-    if (CAMERA_TYPE === CameraType.HdcS || CAMERA_TYPE === CameraType.Bee) {
+    if (CAMERA_TYPE === CameraType.HdcS) {
       if (framesLED === COLORS.YELLOW) {
         updateLEDHdcS(255, 255, 0);
       } else if (framesLED === COLORS.RED || framesLED === COLORS.PINK) {
@@ -104,6 +137,13 @@ export const updateLED = async (
         updateLEDHdcS(0, 0, 0);
       } else {
         updateLEDHdcS(0, 0, 255);
+      }
+    } else if (CAMERA_TYPE === CameraType.Bee) {
+      if (framesLED) {
+        updateLEDBee(framesLED.red, framesLED.green, framesLED.blue, 1);
+      }
+      if (gpsLED) {
+        updateLEDBee(gpsLED.red, gpsLED.green, gpsLED.blue, 2);
       }
     } else {
       let leds: ILED[] = [
@@ -160,5 +200,11 @@ export const updateLED = async (
 export const updateLEDHdcS = (red: number, green: number, blue: number) => {
   if (red >= 0 && red <= 255 && green >= 0 && green <= 255 && blue >= 0 && blue <= 255) {
     exec(`echo ${red} > /sys/class/leds/led_2_red/brightness; echo ${green} > /sys/class/leds/led_2_green/brightness; echo ${blue} > /sys/class/leds/led_2_blue/brightness;`);
+  }
+}
+
+export const updateLEDBee = (red: number, green: number, blue: number, index: number) => {
+  if (red >= 0 && red <= 255 && green >= 0 && green <= 255 && blue >= 0 && blue <= 255) {
+    exec(`echo ${red} > /sys/class/leds/led_${index}_red/brightness; echo ${green} > /sys/class/leds/led_${index}_green/brightness; echo ${blue} > /sys/class/leds/led_${index}_blue/brightness;`);
   }
 }

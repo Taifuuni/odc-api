@@ -5,6 +5,7 @@ import {promises as dns} from 'dns';
 import { promises as fs, existsSync } from 'fs';
 import { getUtcTimestampString } from 'util/index';
 import fetch from 'node-fetch';
+import * as os from 'os';
 
 export const BASE_URL = 'https://hivemapper.com/api';
 
@@ -27,6 +28,24 @@ export async function isLTEHealthy() {
     }
 
     return true;
+}
+
+export function getIPAddressForLTE() {
+    const interfaceName = 'wwan0';
+    const interfaces = os.networkInterfaces();
+
+    const interfaceInfo = interfaces[interfaceName];
+    if (!interfaceInfo) {
+      return null; // Interface does not exist
+    }
+  
+    for (const iface of interfaceInfo) {
+      if (iface.family === 'IPv4') {
+        return iface.address; // Return the IPv4 address
+      }
+    }
+  
+    return null; // No IPv4 address found
 }
 
 export async function unlinkIfExists(filepath: string) {

@@ -14,7 +14,7 @@ import { GNSS } from 'types/motionModel';
 import { Instrumentation } from 'util/instrumentation';
 import { getLatestGnssTime, isTimeSet, setGnssTime, setLockTime, setTime } from 'util/lock';
 import { isEnoughLightForGnss } from 'util/gnss';
-import { COLORS, updateLED } from '../util/led';
+import { BEE_COLORS, COLORS, updateLED } from '../util/led';
 import {
   isCameraRunningOutOfSpace,
   setIsAppConnectionRequired,
@@ -24,6 +24,7 @@ import { isPrivateLocation } from 'util/privacy';
 import { fileExists } from 'util/index';
 import { insertErrorLog } from 'sqlite/error';
 import { getConfig } from 'sqlite/config';
+import { getIsLTEUploadEnabled } from './getFrameKmsService';
 
 // let previousCameraResponse = '';
 let mostRecentPing = 0;
@@ -166,14 +167,20 @@ export const HeartBeatService: IService = {
           setTime();
         }
         let gpsLED: any = null;
-        let cameraLED = COLORS.GREEN;
+        let cameraLED = BEE_COLORS.BLUE;
+
+        if (getIsLTEUploadEnabled()) {
+          cameraLED = BEE_COLORS.BLUE;
+        } else {
+          cameraLED = BEE_COLORS.WHITE;
+        }
 
         if (isGpsLock(gpsSample)) {
-          gpsLED = COLORS.GREEN;
+          gpsLED = BEE_COLORS.BLUE;
           lastSuccessfulLock = Date.now();
           if (await isPrivateLocation(gpsSample.latitude, gpsSample.longitude)) {
             lastTimeCheckWasPrivate = true;
-            cameraLED = COLORS.PINK;
+            gpsLED = BEE_COLORS.RED;
           } else {
             lastTimeCheckWasPrivate = false;
           }
@@ -183,7 +190,7 @@ export const HeartBeatService: IService = {
               ? Math.abs(Date.now() - lastSuccessfulLock)
               : 70000;
             if (gpsLostPeriod > DIM_GPS_LIGHT_DELAY && !lastTimeCheckWasPrivate) {
-              gpsLED = COLORS.DIM;
+              gpsLED = BEE_COLORS.WHITE;
             }
           }
         }

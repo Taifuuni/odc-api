@@ -19,6 +19,7 @@ import {
 } from 'sqlite/stats';
 import {
   BASE_URL,
+  getIPAddressForLTE,
   isLTEHealthy,
   isLTEServiceEnabled,
   promiseExec,
@@ -560,6 +561,7 @@ export async function getLTEDebugInfo() {
     lteRestartAttempts,
     lastSuccessfulPing,
     cookieSet: (await cookieStorage.getItem(COOKIE_KEY)) !== undefined,
+    ipAddressForLTEInterface: getIPAddressForLTE() || 'unknown',
   };
 }
 
@@ -592,6 +594,11 @@ export const GetFrameKmsService: IService = {
         init = true;
       }
 
+      const interfaceIPAddress = getIPAddressForLTE();
+      if (!interfaceIPAddress) {
+        console.log('LTE - No IP address for LTE interface');
+      }
+
       if (forceLTEUploadsDisabled) {
         console.log('LTE - too many framekm errors, falling back to Wi-Fi');
         isLTEUploadEnabled = false;
@@ -604,7 +611,6 @@ export const GetFrameKmsService: IService = {
       //     isLTEUploadEnabled = false;
       //     return;
       // }
-
       if (!(await isLTEHealthy())) {
         console.log('LTE - Could not ping hivemapper');
         if (lastSuccessfulPing.getTime() < Date.now() - 2 * 60 * 1000) {
