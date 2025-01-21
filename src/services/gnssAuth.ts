@@ -98,7 +98,7 @@ export const callApi = async <T>({
 const lastAuth = new Date(Date.now() - 6 * 60 * 1000);
 const authenticateWithHivemapper = async (cookie: string) => {
   if (Date.now() - lastAuth.getTime() < 5 * 60 * 1000) {
-    console.log('Beekeeper Auth - Skipping authentication with Hivemapper');
+    console.log('GNSS Auth - Skipping authentication with Hivemapper');
     return true;
   }
 
@@ -135,7 +135,7 @@ export async function getGnssAuthCredentials() {
   }
 
   if (gnssAuth.length === 0) {
-    console.log('Beekeeper - No gnss auth data found');
+    console.log('GNSS Auth - No gnss auth data found');
     return;
   }
 
@@ -145,7 +145,7 @@ export async function getGnssAuthCredentials() {
     gnssAuth[0].session_id === null ||
     gnssAuth[0].signature === null
   ) {
-    console.log('Beekeeper - Missing gnss auth data fields');
+    console.log('GNSS Auth - Missing gnss auth data fields');
     return;
   }
 
@@ -172,12 +172,12 @@ export const beekeeperPluginEnabled = async () => {
 };
 
 let busy = false;
-export const BeekeeperAuthService: IService = {
+export const GnssAuthService: IService = {
   execute: async () => {
     if (!busy) {
       try {
         if (!await beekeeperPluginEnabled()) {
-          console.log('Beekeeper Auth - Beekeeper plugin not enabled');
+          console.log('GNSS Auth - Beekeeper plugin not enabled');
           return;
         }
 
@@ -185,7 +185,7 @@ export const BeekeeperAuthService: IService = {
         console.log('Old cookie is:', oldCookie);
         if (oldCookie && (await authenticateWithHivemapper(oldCookie))) {
           console.log(
-            'Beekeeper Auth - Already authenticated with Hivemapper, cookie still works',
+            'GNSS Auth - Already authenticated with Hivemapper, cookie still works',
           );
           return;
         }
@@ -193,16 +193,16 @@ export const BeekeeperAuthService: IService = {
         const gnssAuthCredentials = await getGnssAuthCredentials();
 
         if (!gnssAuthCredentials) {
-          console.log('Beekeeper Auth - No gnss auth credentials found');
+          console.log('GNSS Auth - No gnss auth credentials found');
           return;
         } else {
-          console.log('Beekeeper Auth - Fetching device session token');
+          console.log('GNSS Auth - Fetching device session token');
 
           let gnssAuthJson = {};
           try {
             gnssAuthJson = JSON.stringify(gnssAuthCredentials);
           } catch (error) {
-            console.error('Beekeeper Auth - Error parsing gnssAuthCredentials');
+            console.error('GNSS Auth - Error parsing gnssAuthCredentials');
             return;
           }
 
@@ -215,7 +215,7 @@ export const BeekeeperAuthService: IService = {
 
           if (!result || !result.includes || !result.includes('connect.sid')) {
             console.log(
-              'Beekeeper Auth - Error fetching device session token',
+              'GNSS Auth - Error fetching device session token',
               result,
             );
             return;
@@ -223,7 +223,7 @@ export const BeekeeperAuthService: IService = {
 
           if (!(await authenticateWithHivemapper(result))) {
             console.log(
-              'Beekeeper auth - Failed to authenticate with Hivemapper',
+              'GNSS Auth - Failed to authenticate with Hivemapper',
             );
             return;
           }

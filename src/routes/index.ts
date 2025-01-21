@@ -60,7 +60,7 @@ import {
   LTE_UPLOADS_LAST_HOUR,
   LTE_UPLOADS_TODAY,
 } from 'sqlite/stats';
-import { beekeeperPluginEnabled } from 'services/beekeeperAuth';
+import { beekeeperPluginEnabled } from 'services/gnssAuth';
 
 const router = Router();
 let isAppConnected = false;
