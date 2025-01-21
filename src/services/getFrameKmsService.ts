@@ -157,6 +157,10 @@ export async function passCookieToStorage(cookie: string) {
   await cookieStorage.setItem(COOKIE_KEY, cookie);
 }
 
+export async function getAuthCookie() {
+  return await cookieStorage.getItem(COOKIE_KEY);
+}
+
 // List of rejection errors. If the request fails with one of these errors, the framekm will be deleted.
 const FRAMEKM_UPLOAD_REJECTIONS_TTL = 60 * 60 * 1000; // 1 hour
 let frameKmUploadRejections: string[] = [];
@@ -209,7 +213,7 @@ async function postFrameKmRequest(framekm_name: string) {
     );
   }
   const framekmVersion = metadata.bundle.version || FRAMEKM_VERSION;
-  const url = `${BASE_URL}/framekm/request/${framekmVersion}`;
+  const url = `${BASE_URL}/api/framekm/request/${framekmVersion}`;
 
   const data = {
     metadata: {
@@ -525,7 +529,7 @@ async function checkForNewFrameKms() {
 }
 
 async function commitFrameKm(id: string, multiParts: Part[]) {
-  const commitUrl = `${BASE_URL}/framekm/commit/${id}`;
+  const commitUrl = `${BASE_URL}/api/framekm/commit/${id}`;
   const cookie = await cookieStorage.getItem(COOKIE_KEY);
   const commitResponse = await fetch(commitUrl, {
     method: 'PUT',

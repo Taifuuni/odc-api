@@ -5,18 +5,15 @@ import { getAllPluginsForState, PluginState } from 'sqlite/plugins';
 import { getConfig, setConfig } from 'sqlite/config';
 import { readFileSync } from 'fs';
 import fetch from 'node-fetch';
+import { BASE_URL } from 'util/lte';
+import { getAuthCookie, passCookieToStorage } from './getFrameKmsService';
 
-const BACKEND_COOKIE_KEY = 'connect.sid'; // Same as regular auth, we're replacing that cookie
 
-export enum ApiHosts {
-  HIVEMAPPER_API = 'https://hivemapper.com',
-  // HIVEMAPPER_API = 'http://192.168.0.196:10000',
-}
 interface IApiOptions {
   headers?: Record<string, string>;
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   endpoint: string;
-  host?: ApiHosts;
+  host?: string;
   maxRetries?: number;
   retryDelay?: number;
   body?: any;
@@ -30,7 +27,7 @@ const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 export const callApi = async <T>({
   endpoint,
   method,
-  host = ApiHosts.HIVEMAPPER_API,
+  host = BASE_URL,
   maxRetries = MAX_RETRIES,
   retryDelay = DELAY,
   ...customConfig
@@ -70,7 +67,7 @@ export const callApi = async <T>({
       if (contentType && contentType.includes('application/json')) {
         const respJson = await response.json();
         console.log('FROM API response json:', respJson);
-        const setCookie = response.headers.raw()['set-cookie'][0].split(';')[0];
+        const setCookie = response.headers.raw()['set-cookie'][0].split(';')[0].replace("\"", "");
         console.log('Cookie is set!');
         return setCookie as unknown as T;
       } else {
@@ -81,7 +78,7 @@ export const callApi = async <T>({
       console.log(`FROM API attempt ${attempt + 1} failed:`, error);
       lastError = error;
 
-      if (host === ApiHosts.HIVEMAPPER_API && error?.status === 403) {
+      if (host === BASE_URL && error?.status === 403) {
         throw error;
       }
 
@@ -103,7 +100,7 @@ const authenticateWithHivemapper = async (cookie: string) => {
   }
 
   const fetchRes = await fetch(
-    'https://hivemapper.com:8443/companion/session',
+    `${BASE_URL}:8443/api/companion/session`,
     {
       method: 'GET',
       headers: {
@@ -181,8 +178,7 @@ export const GnssAuthService: IService = {
           return;
         }
 
-        const oldCookie = await getConfig(BACKEND_COOKIE_KEY);
-        console.log('Old cookie is:', oldCookie);
+        const oldCookie = await getAuthCookie();
         if (oldCookie && (await authenticateWithHivemapper(oldCookie))) {
           console.log(
             'GNSS Auth - Already authenticated with Hivemapper, cookie still works',
@@ -209,7 +205,7 @@ export const GnssAuthService: IService = {
           const result: any = await callApi({
             endpoint: '/api/auth/gnss',
             method: 'POST',
-            host: ApiHosts.HIVEMAPPER_API,
+            host: BASE_URL,
             body: gnssAuthJson,
           });
 
@@ -228,7 +224,7 @@ export const GnssAuthService: IService = {
             return;
           }
 
-          await setConfig(BACKEND_COOKIE_KEY, result);
+          await passCookieToStorage(result);
         }
       } finally {
         busy = false;

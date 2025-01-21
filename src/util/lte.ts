@@ -7,7 +7,7 @@ import { getUtcTimestampString } from 'util/index';
 import fetch from 'node-fetch';
 import * as os from 'os';
 
-export const BASE_URL = 'https://hivemapper.com/api';
+export const BASE_URL = 'https://hivemapper.com';
 
 export const promiseExec = promisify(exec);
 export async function isLTEServiceEnabled() {
