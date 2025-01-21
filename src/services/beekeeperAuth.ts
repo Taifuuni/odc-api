@@ -235,5 +235,5 @@ export const BeekeeperAuthService: IService = {
       }
     }
   },
-  delay: 1000,
+  interval: 15000,
 };
