@@ -571,7 +571,7 @@ let cookieStorage: SqlStorage;
 let init = false;
 let busy = false;
 let lastFrameKmsCheck = 0;
-let lastSuccessfulPing = new Date();
+let lastSuccessfulPing = new Date(Date.now() + 2 * 60 * 60); // allow some extra time on boot to ping
 let numFrameKmErrorsInARow = 0;
 let forceLTEUploadsDisabled = false;
 let lteRestartAttempts = 0;
@@ -620,7 +620,7 @@ export const GetFrameKmsService: IService = {
             if (timeout <= 0) {
               console.log('Restarting lte');
               lteRestartAttempts++;
-              if (lteRestartAttempts >= 5) {
+              if (lteRestartAttempts >= 2) {
                 console.log(
                   'Too many lte restart attempts, disabling LTE uploads',
                 );
