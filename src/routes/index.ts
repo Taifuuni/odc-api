@@ -1,7 +1,11 @@
 import { Request, Response, Router } from 'express';
 import { mkdir, readFileSync, stat, Stats, writeFile, writeFileSync } from 'fs';
 import { getConfig, setConfig } from 'sqlite/config';
-import { getLTEDebugInfo, getLTEUploadStatus } from 'services/getFrameKmsService';
+import {
+  getAuthCookie,
+  getLTEDebugInfo,
+  getLTEUploadStatus,
+} from 'services/getFrameKmsService';
 import { exec, execSync, spawn } from 'child_process';
 import fetch from 'node-fetch';
 
@@ -61,6 +65,7 @@ import {
   LTE_UPLOADS_TODAY,
 } from 'sqlite/stats';
 import { beekeeperPluginEnabled } from 'services/gnssAuth';
+import { BASE_URL } from 'util/lte';
 
 const router = Router();
 let isAppConnected = false;
@@ -321,7 +326,7 @@ router.get('/auth', async (req: Request, res: Response) => {
 
   // authenticate with cookie
   const fetchRes = await fetch(
-    'https://hivemapper.com:8443/companion/session',
+    `${BASE_URL}:8443/companion/session`,
     {
       method: 'GET',
       headers: {
@@ -339,6 +344,47 @@ router.get('/auth', async (req: Request, res: Response) => {
   }
 
   res.status(401).json({ error: 'Unauthorized' });
+});
+
+router.get('/lte-debug-check-auth', async (req: Request, res: Response) => {
+  const cookie = await getAuthCookie();
+  const result = {
+    cookieSet: !!cookie,
+    authenticated: false,
+    username: 'unknown',
+    status: '',
+  };
+  if (!cookie) {
+    result.status = 'Could not find auth cookie'
+    res.json(result);
+    return;
+  }
+
+  try {
+    const fetchRes = await fetch(
+      `${BASE_URL}:8443/companion/session`,
+      {
+        method: 'GET',
+        headers: {
+          Cookie: cookie,
+        },
+      },
+    );
+
+    if (fetchRes.status === 200) {
+      const fetchJson = await fetchRes.json();
+      result.username = fetchJson?.username || 'unknown';
+      result.authenticated = true;
+      result.status = 'Connected to Hivemapper and authenticated';
+    } else {
+      result.status = 'Connected to Hivemapper but not authenticated';
+    }
+  } catch (e) {
+    console.log('Unexpected error when checking auth:', e);
+    result.status = 'Failed to connect to Hivemapper, check LTE connection';
+  }
+
+  res.json(result);
 });
 
 router.post('/lte-apn-config', async (req: Request, res: Response) => {
