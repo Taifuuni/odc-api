@@ -127,6 +127,9 @@ class FirmwareManager {
   }
 
   public installFirmware(firmwareFile: string) {
+    if(this.currentStatus === InstallStatus.Installing) {
+      return { output: 'received install command' };
+    }
     try {
       this.updateStatus(
         InstallStatus.Installing,
