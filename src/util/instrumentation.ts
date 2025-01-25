@@ -61,6 +61,7 @@ const VALID_DASHCAM_EVENTS = new Set([
   'DashcamUSBState',
   'DashcamLTEUploadEvent',
   'DashcamLTEConnectivityEvent',
+  'DashcamLTEFirmwareUpdateEvent',
 ]);
 
 export class InstrumentationClass {

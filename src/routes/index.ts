@@ -66,6 +66,7 @@ import {
 } from 'sqlite/stats';
 import { beekeeperPluginEnabled } from 'services/gnssAuth';
 import { BASE_URL } from 'util/lte';
+import { getLTEFirmwareUpdateStatus } from 'services/lteFirmwareUpdateService';
 
 const router = Router();
 let isAppConnected = false;
@@ -405,6 +406,10 @@ router.get('/lte-upload-state', async (req: Request, res: Response) => {
 
 router.get('/lte-debug-info', async (req: Request, res: Response) => {
   res.json(await getLTEDebugInfo());
+});
+
+router.get('/lte-debug-fw-update-status', async (req: Request, res: Response) => {
+  res.json(await getLTEFirmwareUpdateStatus());
 });
 
 export default router;

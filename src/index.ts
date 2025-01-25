@@ -28,6 +28,7 @@ import { GetFrameKmsService } from 'services/getFrameKmsService';
 import { closeDb } from 'sqlite';
 import { PluginService } from 'services/pluginService';
 import { GnssAuthService } from 'services/gnssAuth';
+import { LTEFirmwareUpdateService } from 'services/lteFirmwareUpdateService';
 
 export async function initAppServer(): Promise<Application> {
   const app: Application = express();
@@ -109,6 +110,7 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(GetFrameKmsService);
     serviceRunner.add(PluginService);
     serviceRunner.add(GnssAuthService);
+    serviceRunner.add(LTEFirmwareUpdateService);
 
     // Execute motion model
     MotionModelController();

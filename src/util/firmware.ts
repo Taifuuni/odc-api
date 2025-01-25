@@ -4,17 +4,20 @@ import { CameraType } from 'types';
 
 const HDC_ROOT = '/mnt/data/';
 const HDCS_ROOT = '/data/';
+export const LTE_ROOT = '/data/lte-firmware/'
 const MENDER_PATH = HDCS_ROOT + 'core.mender';
 const FIP_PATH = HDCS_ROOT + 'fip.bin';
+const MENDER_PATH_LTE = LTE_ROOT + 'core.mender';
+const FIP_PATH_LTE = LTE_ROOT + 'fip.bin';
 
-enum InstallStatus {
+export enum InstallStatus {
   Idle = 'Idle',
   Installing = 'Installing',
   Failed = 'Failed',
   Completed = 'Completed',
 }
 
-interface InstallProgress {
+export interface InstallProgress {
   status: InstallStatus;
   message: string;
   error?: string;
@@ -126,7 +129,7 @@ class FirmwareManager {
     });
   }
 
-  public installFirmware(firmwareFile: string) {
+  public installFirmware(firmwareFile: string, isLte = false) {
     if(this.currentStatus === InstallStatus.Installing) {
       return { output: 'received install command' };
     }
@@ -155,22 +158,26 @@ class FirmwareManager {
           InstallStatus.Installing,
           'Cleaning up existing files...',
         );
+        const menderPath = isLte ? MENDER_PATH_LTE : MENDER_PATH;
+        const fipPath = isLte ? FIP_PATH_LTE : FIP_PATH;
         try {
-          execSync(`test -f ${MENDER_PATH} && rm ${MENDER_PATH}`, {
+          execSync(`test -f ${menderPath} && rm ${menderPath}`, {
             encoding: 'utf-8',
           });
         } catch (error: unknown) {
           console.log('Mender file is not present, continuing...');
         }
         try {
-          execSync(`test -f ${FIP_PATH} && rm ${FIP_PATH}`, {
+          execSync(`test -f ${fipPath} && rm ${fipPath}`, {
             encoding: 'utf-8',
           });
         } catch (error: unknown) {
           console.log('Fip file is not present, continuing...');
         }
+
+        const firmwarePath = isLte ? LTE_ROOT : HDCS_ROOT;
         this.runSpawn(
-          `tar -xzf /data/${firmwareFile} -C /data && os-update --install ${MENDER_PATH} && movisoc-fwu -a ${FIP_PATH}`,
+          `tar -xzf ${firmwarePath}${firmwareFile} -C ${firmwarePath} && os-update --install ${menderPath} && movisoc-fwu -a ${fipPath}`,
         );
         return { output: 'received install command' };
       } else {
