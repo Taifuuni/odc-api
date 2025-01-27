@@ -20,6 +20,7 @@ import { fetchLastNGnssAuthRecords } from 'sqlite/gnss_auth';
 import {
   fetchLastNNavPvtRecords,
   fetchLastNValidNavPvtRecords,
+  fetchLastValidNavPvtRecordsAfter,
   fetchNavPvtRecordsSince,
 } from 'sqlite/nav_pvt';
 
@@ -64,6 +65,25 @@ router.get('/validNavPvt/:n', async (req, res) => {
   const { n } = req.params;
   try {
     const rows = await fetchLastNValidNavPvtRecords(Number(n));
+    res.send(rows);
+  } catch (error) {
+    res.status(500).send({ error });
+  }
+});
+
+router.post('/navPvtForSession', async (req, res) => {
+  const { lat, lon, gnssSessionId } = req.body;
+  if (!lat || !lon || !gnssSessionId) {
+    return res.status(400).send({
+      error: 'lat, lon, and gnssSessionId are required for nav pvt session',
+    });
+  }
+  try {
+    const rows = await fetchLastValidNavPvtRecordsAfter(
+      lat,
+      lon,
+      gnssSessionId,
+    );
     res.send(rows);
   } catch (error) {
     res.status(500).send({ error });
