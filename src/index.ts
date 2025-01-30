@@ -29,6 +29,7 @@ import { closeDb } from 'sqlite';
 import { PluginService } from 'services/pluginService';
 import { GnssAuthService } from 'services/gnssAuth';
 import { LTEFirmwareUpdateService } from 'services/lteFirmwareUpdateService';
+import { LTEInstrumentationUploadService } from 'services/lteInstrumentationUploadService';
 
 export async function initAppServer(): Promise<Application> {
   const app: Application = express();
@@ -111,6 +112,7 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(PluginService);
     serviceRunner.add(GnssAuthService);
     serviceRunner.add(LTEFirmwareUpdateService);
+    serviceRunner.add(LTEInstrumentationUploadService);
 
     // Execute motion model
     MotionModelController();

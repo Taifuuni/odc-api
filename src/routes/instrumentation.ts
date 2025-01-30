@@ -1,4 +1,5 @@
 import { Request, Response, Router } from 'express';
+import { isUploadingInstrumentationViaLTEEnabled } from 'services/lteInstrumentationUploadService';
 import { Instrumentation } from 'util/instrumentation';
 
 const router = Router();
@@ -6,6 +7,10 @@ const router = Router();
 const MAX_EVENTS_COUNT = 30000;
 
 router.get('/', async (req: Request, res: Response) => {
+  if (await isUploadingInstrumentationViaLTEEnabled()) {
+    res.json({ events: [] });
+  }
+
   try {
     const events = await Instrumentation.getEvents(MAX_EVENTS_COUNT);
     res.json({ events });
