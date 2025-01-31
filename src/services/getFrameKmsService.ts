@@ -562,7 +562,6 @@ export async function getLTEDebugInfo() {
     forceLTEUploadsDisabled,
     isLTEHealthy: await isLTEHealthy(),
     numFrameKmErrorsInARow,
-    lteRestartAttempts,
     lastSuccessfulPing,
     cookieSet: (await cookieStorage.getItem(COOKIE_KEY)) !== undefined,
     ipAddressForLTEInterface: getIPAddressForLTE() || 'unknown',
@@ -575,10 +574,9 @@ let cookieStorage: SqlStorage;
 let init = false;
 let busy = false;
 let lastFrameKmsCheck = 0;
-let lastSuccessfulPing = new Date(Date.now() + 2 * 60 * 60); // allow some extra time on boot to ping
+let lastSuccessfulPing = new Date();
 let numFrameKmErrorsInARow = 0;
 let forceLTEUploadsDisabled = false;
-let lteRestartAttempts = 0;
 export const GetFrameKmsService: IService = {
   execute: async () => {
     if (busy) {
@@ -609,54 +607,15 @@ export const GetFrameKmsService: IService = {
         return;
       }
 
-      // Temporarily disabled due to issues observed in the field
-      // if (!await isLTEServiceEnabled()) {
-      //     console.log('LTE - Service not enabled');
-      //     isLTEUploadEnabled = false;
-      //     return;
-      // }
       if (!(await isLTEHealthy())) {
-        console.log('LTE - Could not ping hivemapper');
-        if (lastSuccessfulPing.getTime() < Date.now() - 2 * 60 * 1000) {
-          console.log('Too long since last successful ping, restarting lte');
-          let timeout = 0;
-          do {
-            if (timeout <= 0) {
-              console.log('Restarting lte');
-              lteRestartAttempts++;
-              if (lteRestartAttempts >= 2) {
-                console.log(
-                  'Too many lte restart attempts, disabling LTE uploads',
-                );
-                isLTEUploadEnabled = false;
-
-                Instrumentation.add({
-                  event: 'DashcamLTEConnectivityEvent',
-                  message: JSON.stringify({
-                    status: 'ERROR',
-                    error: 'Too many lte restart attempts',
-                  }),
-                });
-              }
-              await promiseExec('systemctl stop lte');
-              try {
-                await promiseExec('python3 /usr/bin/lte-init.py --reset');
-              } catch (e) {
-                // do nothing
-              }
-              await promiseExec('sleep 30');
-              await promiseExec('systemctl start lte');
-              timeout = 180;
-            }
-            console.log('Waiting for lte to work...');
-            await new Promise(resolve => setTimeout(resolve, 1000));
-            timeout--;
-          } while (!(await isLTEHealthy()));
+        if (Date.now() - lastSuccessfulPing.getTime() > 5 * 60 * 1000) {
+          console.log('Too long since last successful ping, disabling lte uploads');
+          isLTEUploadEnabled = false;
         }
+        await new Promise(resolve => setTimeout(resolve, 10000));
         return;
       }
 
-      lteRestartAttempts = 0;
       lastSuccessfulPing = new Date();
       isLTEUploadEnabled = true;
 
