@@ -110,7 +110,7 @@ const authenticateWithHivemapper = async (cookie: string) => {
   );
   if (fetchRes.status === 200) {
     console.log('Authenticated with Hivemapper');
-    const fetchJson = await fetchRes.json();
+    const fetchJson: any = await fetchRes.json();
     console.log('Username is', fetchJson?.username || 'unknown');
     lastAuth.setTime(Date.now());
     return true;

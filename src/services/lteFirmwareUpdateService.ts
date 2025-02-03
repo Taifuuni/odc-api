@@ -1,42 +1,49 @@
 import { IService } from '../types';
-import fs from 'fs';
+import fs, { WriteStream } from 'fs';
 import { compare } from 'compare-versions';
 import crypto from 'crypto';
 import fetch from 'node-fetch';
 import { isLTEHealthy, promiseExec } from 'util/lte';
-import FirmwareManager, { InstallProgress, InstallStatus, LTE_ROOT } from 'util/firmware';
+import FirmwareManager, {
+  InstallProgress,
+  InstallStatus,
+  LTE_ROOT,
+} from 'util/firmware';
 import { BASE_URL } from 'util/lte';
 import { API_VERSION } from 'config';
 import { Instrumentation } from 'util/instrumentation';
+import { AbortController } from 'abort-controller';
 
 interface LTEFirmwareUpdateStatus {
-    currentFirmware: string;
-    updateAvailable: boolean;
-    updateFirmware: string;
-    contentLength: number;
-    bytesDownloaded: number;
-    percentageDownloaded: number;
-    updateDownloaded: boolean;
-    failedDownloadAttempts: number;
-    updateInstalled: boolean;
-    progress?: InstallProgress;
-    downloadError?: string;
+  currentFirmware: string;
+  updateAvailable: boolean;
+  updateFirmware: string;
+  contentLength: number;
+  bytesDownloaded: number;
+  chunkBytesDownloaded: number;
+  percentageDownloaded: number;
+  updateDownloaded: boolean;
+  failedDownloadAttempts: number;
+  updateInstalled: boolean;
+  progress?: InstallProgress;
+  downloadError?: string;
 }
 
 const lteFirmwareUpdateStatus: LTEFirmwareUpdateStatus = {
-    currentFirmware: 'unknown',
-    updateAvailable: false,
-    contentLength: 0,
-    bytesDownloaded: 0,
-    percentageDownloaded: 0,
-    failedDownloadAttempts: 0,
-    updateFirmware: 'unknown',
-    updateDownloaded: false,
-    updateInstalled: false,
+  currentFirmware: 'unknown',
+  updateAvailable: false,
+  contentLength: 0,
+  bytesDownloaded: 0,
+  chunkBytesDownloaded: 0,
+  percentageDownloaded: 0,
+  failedDownloadAttempts: 0,
+  updateFirmware: 'unknown',
+  updateDownloaded: false,
+  updateInstalled: false,
 };
 
 export function getLTEFirmwareUpdateStatus() {
-    return lteFirmwareUpdateStatus;
+  return lteFirmwareUpdateStatus;
 }
 
 async function checkForUpdates() {
@@ -45,7 +52,7 @@ async function checkForUpdates() {
     throw new Error('Failed to get min firmware version');
   }
 
-  const data = await result.json();
+  const data: any = await result.json();
   if (!data.minFirmwareBee) {
     throw new Error('No firmware version returned');
   }
@@ -70,14 +77,18 @@ function firmwareNameFromUrl(url: string) {
 }
 
 async function updateIsNewer(url: string) {
-    const urlVersion = versionFromUrl(url);
-    if (compare(urlVersion, API_VERSION, '>')) {
-        return true;
-    }
-    return false;
+  const urlVersion = versionFromUrl(url);
+  if (compare(urlVersion, API_VERSION, '>')) {
+    return true;
+  }
+  return false;
 }
 
-async function firmwareDownloadedAndValid(url: string, contentLength: number, md5sum: string) {
+async function firmwareDownloadedAndValid(
+  url: string,
+  contentLength: number,
+  md5sum: string,
+) {
   const firmwarePath = `${LTE_ROOT}${firmwareNameFromUrl(url)}`;
   if (!fs.existsSync(firmwarePath)) {
     console.log('Firmware does not exist');
@@ -92,7 +103,9 @@ async function firmwareDownloadedAndValid(url: string, contentLength: number, md
   if (md5sum) {
     const checksum = await calculateFileMD5(firmwarePath);
     if (checksum !== md5sum) {
-      console.log(`Warning: Firmware MD5 does not match, expected ${md5sum}, got ${checksum}`);
+      console.log(
+        `Warning: Firmware MD5 does not match, expected ${md5sum}, got ${checksum}`,
+      );
       return false;
     }
   } else {
@@ -121,63 +134,172 @@ function calculateFileMD5(filePath: string) {
   });
 }
 
-async function downloadUpdate(url: string) {
-  const firmwarePath = `${LTE_ROOT}${firmwareNameFromUrl(url)}`;
-  const writer = fs.createWriteStream(firmwarePath);
-  const response = await fetch(url);
-
-  lteFirmwareUpdateStatus.bytesDownloaded = 0;
-
-  if (!response.ok) {
-    throw new Error(`HTTP error! status: ${response.status}`);
-  }
-  if (!response.headers.has('content-length')) {
-      throw new Error('No content length in response');
-  }
-  const contentLength = parseInt(response.headers.get('content-length') || '0');
-  
-
-  response.body.pipe(writer);
+async function createDownloadHandler(
+  controller: AbortController,
+  writer: WriteStream,
+  contentLength: number,
+) {
   return new Promise((resolve, reject) => {
+    const resetTimeout = (
+      timeoutId: NodeJS.Timeout | null,
+      controller: AbortController,
+    ): NodeJS.Timeout => {
+      if (timeoutId !== null) clearTimeout(timeoutId);
+      return setTimeout(() => {
+        console.error('Idle timeout reached, aborting fetch.');
+        controller.abort();
+      }, 60 * 1000);
+    };
+    let timeoutId = resetTimeout(null, controller);
     let lastUpdate = Date.now();
+
     writer.on('finish', () => {
-      lteFirmwareUpdateStatus.bytesDownloaded = writer.bytesWritten;
       writer.close();
+      clearTimeout(timeoutId);
+      lteFirmwareUpdateStatus.bytesDownloaded += lteFirmwareUpdateStatus.chunkBytesDownloaded;
       resolve('done');
     });
     writer.on('error', err => {
+      clearTimeout(timeoutId);
       reject(err);
     });
     writer.on('drain', () => {
-        lteFirmwareUpdateStatus.bytesDownloaded = writer.bytesWritten;
-        const percentage = Math.round((writer.bytesWritten / contentLength) * 100)
-        lteFirmwareUpdateStatus.percentageDownloaded = percentage;
+      const totalBytesDownloaded = lteFirmwareUpdateStatus.bytesDownloaded + writer.bytesWritten;
+      const percentage = Math.round(
+        ((totalBytesDownloaded) / contentLength) * 100,
+      );
+      lteFirmwareUpdateStatus.percentageDownloaded = percentage;
+      lteFirmwareUpdateStatus.chunkBytesDownloaded = writer.bytesWritten;
+      timeoutId = resetTimeout(timeoutId, controller);
 
-        if (Date.now() - lastUpdate > 5000) {
-            lastUpdate = Date.now();
-            console.log(`Downloaded ${writer.bytesWritten} of ${contentLength} (${percentage}%)`);
-        }
+      if (Date.now() - lastUpdate > 500) {
+        lastUpdate = Date.now();
+        console.log(
+          `Downloaded ${totalBytesDownloaded} of ${contentLength} (${percentage}%)`,
+        );
+      }
+    });
+    controller.signal.addEventListener('abort', () => {
+      writer.destroy(new Error('Download aborted.'));
+      reject(new Error('Download aborted'));
     });
   });
 }
 
+async function downloadChunk(
+  url: string,
+  chunkPath: string,
+  headers: Record<string, string>,
+  contentLength: number,
+) {
+  const writer = fs.createWriteStream(chunkPath);
+  const controller = new AbortController();
+
+  const response = await fetch(url, {
+    headers,
+    signal: controller.signal,
+  });
+
+  if (!response.ok) {
+    throw new Error(`HTTP error! status: ${response.status}`);
+  }
+
+  if (!response.body) {
+    throw new Error('No body in response');
+  }
+
+  response.body.pipe(writer);
+  await createDownloadHandler(controller, writer, contentLength);
+}
+
+async function downloadChunks(
+  url: string,
+  firmwarePath: string,
+  chunkData: any,
+  contentLength: number,
+) {
+  lteFirmwareUpdateStatus.bytesDownloaded = 0;
+  
+  let i = 0;
+  while (i < chunkData.chunks.length) {
+    const chunk = chunkData.chunks[i];
+    const chunkPath = `${LTE_ROOT}chunk-${i}`;
+
+    if (fs.existsSync(chunkPath)) {
+      const md5sum = await calculateFileMD5(chunkPath);
+      if (md5sum === chunk.md5) {
+        console.log(`Chunk ${i} already downloaded and valid, skipping`);
+        lteFirmwareUpdateStatus.bytesDownloaded += chunk.end - chunk.start;
+        i++;
+        continue;
+      }
+    }
+
+    await downloadChunk(
+      url,
+      chunkPath,
+      {
+        Range: `bytes=${chunk.start}-${chunk.end - 1}`,
+      },
+      contentLength,
+    );
+    console.log('heeerererere');
+
+    const downloadedChecksum = await calculateFileMD5(chunkPath);
+    if (downloadedChecksum !== chunk.md5) {
+      throw new Error(
+        `Checksum mismatch for chunk ${i}, expected ${chunk.md5}, got ${downloadedChecksum}`,
+      );
+    }
+
+    i++;
+  }
+
+  // If we reached this point, we successfully downloaded all chunks
+  // Now we need to consolidate them into a single file
+
+  const chunkPaths = chunkData.chunks.map((_: any, i: number) => `${LTE_ROOT}chunk-${i}`);
+  await promiseExec(`cat ${chunkPaths.join(' ')} > ${firmwarePath}`);
+
+  // Done, md5sum check will be done before installing
+}
+
+async function downloadUpdate(url: string, contentLength: number, md5sum: string) {
+  const firmwarePath = `${LTE_ROOT}${firmwareNameFromUrl(url)}`;
+  const chunkJSONUrl = url.replace('.raucb', '.json');
+  const chunkJSON = await fetch(chunkJSONUrl);
+
+  let chunkData: any = {};
+  if (chunkJSON.ok) {
+    console.log('Chunk data found, downloading in chunks');
+    chunkData = await chunkJSON.json();
+  } else {
+    console.log('No chunk data found, downloading in one shot');
+    chunkData = { chunks: [{ start: 0, end: contentLength, md5: md5sum }] };
+  }
+  return downloadChunks(url, firmwarePath, chunkData, contentLength);
+}
+
 async function getContentLengthAndMd5Hash(url: string) {
-    // do a head request to get the content length
-    const response = await fetch(url, { method: 'HEAD' });
-    if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
-    }
-    if (!response.headers.has('content-length')) {
-        throw new Error('No content length in response');
-    }
-    const contentLength = parseInt(response.headers.get('content-length') || '0', 10);
+  // do a head request to get the content length
+  const response = await fetch(url, { method: 'HEAD' });
+  if (!response.ok) {
+    throw new Error(`HTTP error! status: ${response.status}`);
+  }
+  if (!response.headers.has('content-length')) {
+    throw new Error('No content length in response');
+  }
+  const contentLength = parseInt(
+    response.headers.get('content-length') || '0',
+    10,
+  );
 
-    if (!response.headers.has('x-amz-meta-md5-hash')) {
-        console.log("warning: no md5 header in response");
-    }
-    const md5sum = response.headers.get('x-amz-meta-md5-hash') || '';
+  if (!response.headers.has('x-amz-meta-md5-hash')) {
+    console.log('warning: no md5 header in response');
+  }
+  const md5sum = response.headers.get('x-amz-meta-md5-hash') || '';
 
-    return { contentLength, md5sum };
+  return { contentLength, md5sum };
 }
 
 let busy = false;
@@ -189,7 +311,7 @@ export const LTEFirmwareUpdateService: IService = {
     try {
       busy = true;
 
-      if (lteFirmwareUpdateStatus.failedDownloadAttempts > 5) {
+      if (lteFirmwareUpdateStatus.failedDownloadAttempts > 10) {
         console.log('Too many failed firmware download attempts, aborting');
         return;
       }
@@ -214,7 +336,7 @@ export const LTEFirmwareUpdateService: IService = {
         if (!(await firmwareDownloadedAndValid(url, contentLength, md5sum))) {
           console.log('New firmware available, downloading');
           try {
-            await downloadUpdate(url);
+            await downloadUpdate(url, contentLength, md5sum);
           } catch (e: unknown) {
             console.log('Error downloading firmware', e);
             lteFirmwareUpdateStatus.downloadError = String(e);
@@ -233,7 +355,10 @@ export const LTEFirmwareUpdateService: IService = {
         lteFirmwareUpdateStatus.failedDownloadAttempts = 0;
         lteFirmwareUpdateStatus.updateDownloaded = true;
         console.log('Firmware downloaded and valid, installing');
-        FirmwareManager.getInstance().installFirmware(firmwareNameFromUrl(url), true);
+        FirmwareManager.getInstance().installFirmware(
+          firmwareNameFromUrl(url),
+          true,
+        );
 
         let progress = FirmwareManager.getInstance().getProgress();
         while (progress.status === InstallStatus.Installing) {
@@ -244,21 +369,23 @@ export const LTEFirmwareUpdateService: IService = {
         }
 
         if (progress.status === InstallStatus.Failed) {
-            console.log('Firmware update failed');
-            return;
+          console.log('Firmware update failed');
+          return;
         }
         console.log('Firmware update complete, rebooting in 5 seconds');
         lteFirmwareUpdateStatus.updateInstalled = true;
         await new Promise(resolve => setTimeout(resolve, 5000));
         await promiseExec('reboot');
       } else {
-        console.log(`No new firmware available, latest already installed ${API_VERSION}`);
+        console.log(
+          `No new firmware available, latest already installed ${API_VERSION}`,
+        );
       }
     } catch (e: unknown) {
       console.log('Error with fw update', e);
     } finally {
-        busy = false;
-        console.log('LTE firmware update check complete');
+      busy = false;
+      console.log('LTE firmware update check complete');
     }
   },
   interval: 5 * 60 * 1000,

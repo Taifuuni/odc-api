@@ -338,7 +338,7 @@ router.get('/auth', async (req: Request, res: Response) => {
   if (fetchRes.status === 200) {
     console.log('Authenticated with Hivemapper');
     await passCookieToStorage(cookie);
-    const fetchJson = await fetchRes.json();
+    const fetchJson: any = await fetchRes.json();
     console.log('Username is', fetchJson?.username || 'unknown');
     res.json(fetchJson);
     return;
@@ -373,7 +373,7 @@ router.get('/lte-debug-check-auth', async (req: Request, res: Response) => {
     );
 
     if (fetchRes.status === 200) {
-      const fetchJson = await fetchRes.json();
+      const fetchJson: any = await fetchRes.json();
       result.username = fetchJson?.username || 'unknown';
       result.authenticated = true;
       result.status = 'Connected to Hivemapper and authenticated';

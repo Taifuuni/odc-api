@@ -187,7 +187,7 @@ async function getFrameKmUploadRejections() {
         `getFrameKmUploadRejections status: ${response.status}, statusText: ${response.statusText}`,
       );
     }
-    const responseJson = await response.json();
+    const responseJson: any = await response.json();
     frameKmUploadRejections = responseJson.frameKmUploadRejections || [];
     frameKmUploadRejectionsLastFetch = Date.now();
     console.log('LTE - Framekm upload rejections', frameKmUploadRejections);
@@ -250,7 +250,7 @@ async function postFrameKmRequest(framekm_name: string) {
     );
   }
 
-  const responseJson = await response.json();
+  const responseJson: any = await response.json();
   console.log('framekm request response received');
   if (responseJson.err) {
     throw new FrameKmRequestError(
@@ -548,7 +548,7 @@ async function commitFrameKm(id: string, multiParts: Part[]) {
     );
   }
 
-  const respJson = await commitResponse.json();
+  const respJson: any = await commitResponse.json();
   console.log('commit response', respJson);
   if (respJson.error && respJson.error !== '{}') {
     throw new Error(`commitFrameKm error: ${respJson.error}`);
