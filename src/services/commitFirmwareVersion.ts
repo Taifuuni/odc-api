@@ -1,5 +1,5 @@
-import { exec } from 'child_process';
-import { CAMERA_TYPE, WIFI_INTERFACE } from 'config';
+import { exec, execSync } from 'child_process';
+import { CAMERA_TYPE, CMD, WIFI_INTERFACE } from 'config';
 import { setConfig } from 'sqlite/config';
 import { CameraType, IService } from 'types';
 import { execAsync, sleep } from 'util/index';
@@ -14,14 +14,18 @@ export const CommitFirmwareVersion: IService = {
         const upgradeAvailable = await checkFirmwareUpgrade();
         if (upgradeAvailable) {
           // Run health checks
-          console.log('Firmware upgrade is available. Proceeding with a health check');
+          console.log(
+            'Firmware upgrade is available. Proceeding with a health check',
+          );
           let healthChecksPassed = await runHealthChecks();
           if (!healthChecksPassed) {
             console.log('Health checks failed. Retrying in 10 seconds');
             await sleep(10000);
             healthChecksPassed = await runHealthChecks();
             if (!healthChecksPassed) {
-              console.log('Health checks failed again. Last attempt before giving up on this firmware version');
+              console.log(
+                'Health checks failed again. Last attempt before giving up on this firmware version',
+              );
               await sleep(10000);
               healthChecksPassed = await runHealthChecks();
             }
@@ -39,6 +43,10 @@ export const CommitFirmwareVersion: IService = {
               } else {
                 console.log('Firmware successfully committed.');
                 setConfig('isInitialised', false);
+                //delete all firmware files after successful install to save space. This deletes all raucb files via app and LTE downloads
+                execSync(CMD.DELETE_FIRMWARE_FILES, {
+                  encoding: 'utf-8',
+                });
                 Instrumentation.add({
                   event: 'DashcamCommitSuccess',
                   message: JSON.stringify({ stdout }),
@@ -70,14 +78,17 @@ async function checkFirmwareUpgrade() {
 }
 
 async function runHealthChecks() {
-
-  let lastCheckedService = ''
+  let lastCheckedService = '';
   try {
     // Check network interface operstate
     lastCheckedService = 'wifi';
-    const operstate = await execAsync(`cat /sys/class/net/${WIFI_INTERFACE}/operstate`);
+    const operstate = await execAsync(
+      `cat /sys/class/net/${WIFI_INTERFACE}/operstate`,
+    );
     if (operstate.trim() !== 'up') {
-      console.log('Watch out: Wifi interface is NOT healthy. Health check failed')
+      console.log(
+        'Watch out: Wifi interface is NOT healthy. Health check failed',
+      );
       return false;
     }
 
@@ -95,7 +106,9 @@ async function runHealthChecks() {
 
     return true; // All checks passed
   } catch (error) {
-    console.log(`Health check failed cause ${lastCheckedService} was not active.`)
+    console.log(
+      `Health check failed cause ${lastCheckedService} was not active.`,
+    );
     return false; // Health check failed
   }
 }

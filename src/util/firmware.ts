@@ -1,14 +1,12 @@
 import { spawn, execSync } from 'child_process';
-import { CAMERA_TYPE } from 'config';
+import { APP_FIRMWARE_ROOT, CAMERA_TYPE, LTE_FIRMWARE_ROOT } from 'config';
 import { CameraType } from 'types';
 
 const HDC_ROOT = '/mnt/data/';
-const HDCS_ROOT = '/data/';
-export const LTE_ROOT = '/data/lte-firmware/'
-const MENDER_PATH = HDCS_ROOT + 'core.mender';
-const FIP_PATH = HDCS_ROOT + 'fip.bin';
-const MENDER_PATH_LTE = LTE_ROOT + 'core.mender';
-const FIP_PATH_LTE = LTE_ROOT + 'fip.bin';
+const MENDER_PATH = APP_FIRMWARE_ROOT + 'core.mender';
+const FIP_PATH = APP_FIRMWARE_ROOT + 'fip.bin';
+const MENDER_PATH_LTE = LTE_FIRMWARE_ROOT + '/core.mender';
+const FIP_PATH_LTE = LTE_FIRMWARE_ROOT + '/fip.bin';
 
 export enum InstallStatus {
   Idle = 'Idle',
@@ -175,7 +173,7 @@ class FirmwareManager {
           console.log('Fip file is not present, continuing...');
         }
 
-        const firmwarePath = isLte ? LTE_ROOT : HDCS_ROOT;
+        const firmwarePath = isLte ? LTE_FIRMWARE_ROOT : APP_FIRMWARE_ROOT;
         this.runSpawn(
           `tar -xzf ${firmwarePath}${firmwareFile} -C ${firmwarePath} && os-update --install ${menderPath} && movisoc-fwu -a ${fipPath}`,
         );

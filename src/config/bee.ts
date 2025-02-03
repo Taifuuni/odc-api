@@ -1,7 +1,7 @@
 import { exec, execSync } from 'child_process';
 import { Request, Response } from 'express';
 import { writeFile } from 'fs';
-import { CameraType } from 'types'
+import { CameraType } from 'types';
 
 export const PORT = 5000;
 export const WS_PORT = 5001;
@@ -11,7 +11,8 @@ export const TMP_PUBLIC_FOLDER = '/tmp/recording';
 export const FRAMES_ROOT_FOLDER = '/tmp/recording/pics';
 export const FRAMEKM_ROOT_FOLDER = '/data/recording/framekm';
 export const ML_METADATA_ROOT_FOLDER = '/data/recording/ml_metadata';
-export const UNPROCESSED_FRAMEKM_ROOT_FOLDER = '/data/recording/unprocessed_framekm';
+export const UNPROCESSED_FRAMEKM_ROOT_FOLDER =
+  '/data/recording/unprocessed_framekm';
 export const DB_PATH = '/data/recording/data-logger.v2.0.0.db';
 export const CONFIG_PATH = '/opt/dashcam/bin/config.json';
 export const RAW_DATA_ROOT_FOLDER = '/data/raw';
@@ -21,7 +22,8 @@ export const GPS_ROOT_FOLDER = '/data/recording/gps';
 export const CSV_CACHE_FOLDER = '/data/recording/csv';
 export const QUARANTINE_METADATA_FOLDER = '/data/recording/quarantine';
 export const METADATA_ROOT_FOLDER = '/data/recording/metadata';
-export const UNPROCESSED_METADATA_ROOT_FOLDER = '/data/recording/unprocessed_metadata';
+export const UNPROCESSED_METADATA_ROOT_FOLDER =
+  '/data/recording/unprocessed_metadata';
 export const GPS_LATEST_SAMPLE =
   __dirname + '/../../../data/recording/gps/latest.log';
 export const IMU_ROOT_FOLDER = '/data/recording/imu';
@@ -75,6 +77,8 @@ export const GPS_MGA_OFFLINE_HASH = '/data/mgaoffline.hash';
 export const DATA_LOGGER_SERVICE = 'hivemapper-data-logger';
 export const FOLDER_PURGER_SERVICE = 'hivemapper-folder-purger';
 export const MOTION_MODEL_QUERY_WINDOW_SIZE = 8000;
+export const LTE_FIRMWARE_ROOT = '/data/lte-firmware';
+export const APP_FIRMWARE_ROOT = '/data';
 
 export const CAMERA_TYPE: CameraType = CameraType.Bee;
 
@@ -86,7 +90,9 @@ export const CMD = {
   STOP_PREVIEW: 'systemctl stop camera-preview',
   READ_DEVICE_INFO:
     '/opt/dashcam/bin/eeprom_access.py -r -f /tmp/dump.bin -o 0 -l 30',
-    DEVICE_SSID: 'cat /sys/firmware/devicetree/base/serial-number',
+  DEVICE_SSID: 'cat /sys/firmware/devicetree/base/serial-number',
+  DELETE_FIRMWARE_FILES:
+    `rm -rf ${LTE_FIRMWARE_ROOT}/*.raucb && rm -rf ${APP_FIRMWARE_ROOT}/*.raucb`,
 };
 
 export const configureOnBoot = async (req: Request, res: Response) => {

@@ -22,7 +22,8 @@ export const METADATA_ROOT_FOLDER = '/mnt/data/metadata';
 export const QUARANTINE_METADATA_FOLDER = '/mnt/data/quarantine';
 export const CSV_CACHE_FOLDER = '/mnt/data/csv';
 export const ML_METADATA_ROOT_FOLDER = '/mnt/data/ml_metadata';
-export const UNPROCESSED_METADATA_ROOT_FOLDER = '/mnt/data/unprocessed_metadata';
+export const UNPROCESSED_METADATA_ROOT_FOLDER =
+  '/mnt/data/unprocessed_metadata';
 export const ML_SCRIPT_PATH = '/opt/dashcam/bin/ml/privacy.py';
 export const DEFAULT_MODEL_PATH = '/opt/dashcam/bin/ml';
 export const GPS_LATEST_SAMPLE = '/mnt/data/gps/latest.log';
@@ -68,6 +69,8 @@ export const CAMERA_BRIDGE_CONFIG_FILE_OVERRIDE =
   '/mnt/data/camera_bridge_config.json';
 export const CAMERA_BRIDGE_CONFIG_FILE_HASH =
   '/mnt/data/camera_bridge_config.hash';
+export const LTE_FIRMWARE_ROOT = '/data/lte-firmware';
+export const APP_FIRMWARE_ROOT = '/data';
 
 export const CMD = {
   RESTART_CAMERA: 'systemctl restart camera-bridge',
@@ -76,6 +79,7 @@ export const CMD = {
   READ_DEVICE_INFO:
     '/opt/dashcam/bin/eeprom_access.py -r -f /tmp/dump.bin -o 0 -ba 0 -l 30',
   DEVICE_SSID: 'cat /sys/firmware/devicetree/base/serial-number',
+  DELETE_FIRMWARE_FILES: `rm -rf ${LTE_FIRMWARE_ROOT}/*.raucb && rm -rf ${APP_FIRMWARE_ROOT}/*.raucb`,
 };
 
 export const configureOnBoot = async (req: Request, res: Response) => {

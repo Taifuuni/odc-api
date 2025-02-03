@@ -4,13 +4,9 @@ import { compare } from 'compare-versions';
 import crypto from 'crypto';
 import fetch from 'node-fetch';
 import { isLTEHealthy, promiseExec } from 'util/lte';
-import FirmwareManager, {
-  InstallProgress,
-  InstallStatus,
-  LTE_ROOT,
-} from 'util/firmware';
+import FirmwareManager, { InstallProgress, InstallStatus } from 'util/firmware';
 import { BASE_URL } from 'util/lte';
-import { API_VERSION } from 'config';
+import { API_VERSION, LTE_FIRMWARE_ROOT } from 'config';
 import { Instrumentation } from 'util/instrumentation';
 import { AbortController } from 'abort-controller';
 
@@ -89,7 +85,7 @@ async function firmwareDownloadedAndValid(
   contentLength: number,
   md5sum: string,
 ) {
-  const firmwarePath = `${LTE_ROOT}${firmwareNameFromUrl(url)}`;
+  const firmwarePath = `${LTE_FIRMWARE_ROOT}${firmwareNameFromUrl(url)}`;
   if (!fs.existsSync(firmwarePath)) {
     console.log('Firmware does not exist');
     return false;
@@ -156,7 +152,8 @@ async function createDownloadHandler(
     writer.on('finish', () => {
       writer.close();
       clearTimeout(timeoutId);
-      lteFirmwareUpdateStatus.bytesDownloaded += lteFirmwareUpdateStatus.chunkBytesDownloaded;
+      lteFirmwareUpdateStatus.bytesDownloaded +=
+        lteFirmwareUpdateStatus.chunkBytesDownloaded;
       resolve('done');
     });
     writer.on('error', err => {
@@ -164,9 +161,10 @@ async function createDownloadHandler(
       reject(err);
     });
     writer.on('drain', () => {
-      const totalBytesDownloaded = lteFirmwareUpdateStatus.bytesDownloaded + writer.bytesWritten;
+      const totalBytesDownloaded =
+        lteFirmwareUpdateStatus.bytesDownloaded + writer.bytesWritten;
       const percentage = Math.round(
-        ((totalBytesDownloaded) / contentLength) * 100,
+        (totalBytesDownloaded / contentLength) * 100,
       );
       lteFirmwareUpdateStatus.percentageDownloaded = percentage;
       lteFirmwareUpdateStatus.chunkBytesDownloaded = writer.bytesWritten;
@@ -219,11 +217,11 @@ async function downloadChunks(
   contentLength: number,
 ) {
   lteFirmwareUpdateStatus.bytesDownloaded = 0;
-  
+
   let i = 0;
   while (i < chunkData.chunks.length) {
     const chunk = chunkData.chunks[i];
-    const chunkPath = `${LTE_ROOT}chunk-${i}`;
+    const chunkPath = `${LTE_FIRMWARE_ROOT}chunk-${i}`;
 
     if (fs.existsSync(chunkPath)) {
       const md5sum = await calculateFileMD5(chunkPath);
@@ -258,18 +256,24 @@ async function downloadChunks(
   // If we reached this point, we successfully downloaded all chunks
   // Now we need to consolidate them into a single file
 
-  const chunkPaths = chunkData.chunks.map((_: any, i: number) => `${LTE_ROOT}chunk-${i}`);
+  const chunkPaths = chunkData.chunks.map(
+    (_: any, i: number) => `${LTE_FIRMWARE_ROOT}chunk-${i}`,
+  );
   await promiseExec(`cat ${chunkPaths.join(' ')} > ${firmwarePath}`);
 
   // Done, md5sum check will be done before installing
 }
 
-async function downloadUpdate(url: string, contentLength: number, md5sum: string) {
+async function downloadUpdate(
+  url: string,
+  contentLength: number,
+  md5sum: string,
+) {
   if (!url.endsWith('.raucb')) {
     throw new Error('Invalid firmware file extension');
   }
 
-  const firmwarePath = `${LTE_ROOT}${firmwareNameFromUrl(url)}`;
+  const firmwarePath = `${LTE_FIRMWARE_ROOT}${firmwareNameFromUrl(url)}`;
   const chunkJSONUrl = url.replace('.raucb', '.json');
   const chunkJSON = await fetch(chunkJSONUrl);
 
@@ -327,8 +331,8 @@ export const LTEFirmwareUpdateService: IService = {
 
       console.log('Checking for LTE firmware updates');
       lteFirmwareUpdateStatus.currentFirmware = API_VERSION;
-      if (!fs.existsSync(LTE_ROOT)) {
-        fs.mkdirSync(LTE_ROOT);
+      if (!fs.existsSync(LTE_FIRMWARE_ROOT)) {
+        fs.mkdirSync(LTE_FIRMWARE_ROOT);
       }
 
       const { url } = await checkForUpdates();
