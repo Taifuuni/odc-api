@@ -265,6 +265,10 @@ async function downloadChunks(
 }
 
 async function downloadUpdate(url: string, contentLength: number, md5sum: string) {
+  if (!url.endsWith('.raucb')) {
+    throw new Error('Invalid firmware file extension');
+  }
+
   const firmwarePath = `${LTE_ROOT}${firmwareNameFromUrl(url)}`;
   const chunkJSONUrl = url.replace('.raucb', '.json');
   const chunkJSON = await fetch(chunkJSONUrl);
