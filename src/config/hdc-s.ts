@@ -75,8 +75,8 @@ export const GPS_MGA_OFFLINE_FILE = '/data/mgaoffline.ubx';
 export const GPS_MGA_OFFLINE_HASH = '/data/mgaoffline.hash';
 export const DATA_LOGGER_SERVICE = 'hivemapper-data-logger';
 export const FOLDER_PURGER_SERVICE = 'hivemapper-folder-purger';
-export const LTE_FIRMWARE_ROOT = '/data/lte-firmware';
-export const APP_FIRMWARE_ROOT = '/data';
+export const LTE_FIRMWARE_ROOT = '/data/lte-firmware/';
+export const APP_FIRMWARE_ROOT = '/data/';
 
 export const CAMERA_TYPE: CameraType = CameraType.HdcS;
 
@@ -90,7 +90,7 @@ export const CMD = {
     '/opt/dashcam/bin/eeprom_access.py -r -f /tmp/dump.bin -o 0 -l 30',
   DEVICE_SSID: 'cat /sys/firmware/devicetree/base/serial-number',
     DELETE_FIRMWARE_FILES:
-      `rm -rf ${LTE_FIRMWARE_ROOT}/*.raucb && rm -rf ${APP_FIRMWARE_ROOT}/*.raucb`,
+      `rm -rf ${LTE_FIRMWARE_ROOT}*.raucb && rm -rf ${APP_FIRMWARE_ROOT}*.raucb`,
 };
 
 export const configureOnBoot = async (req: Request, res: Response) => {
