@@ -149,7 +149,7 @@ export const updateStats = async (fileSizeInMB: number) => {
     const newUploadsLastHour = uploadsLastHour
       ? uploadsLastHour + fileSizeInMB
       : fileSizeInMB;
-    await setStats(LTE_UPLOADS_LAST_HOUR + hour, newUploadsLastHour);
+    await setStats(LTE_UPLOADS_LAST_HOUR + dateToday + '-' + hour, newUploadsLastHour);
 
     //Update Daily Uploads
     const uploadsToday = await getStats(LTE_UPLOADS_TODAY + dateToday);
