@@ -1,5 +1,6 @@
 import {
   FRAMEKM_ROOT_FOLDER,
+  FRAMEKM_SHORT_ROOT_FOLDER,
   FRAMEKM_VERSION,
   METADATA_ROOT_FOLDER,
   WEBSERVER_LOG_PATH,
@@ -219,6 +220,7 @@ async function postFrameKmRequest(framekm_name: string) {
     metadata: {
       numFrames: metadata.bundle.numFrames,
       numBytes: metadata.bundle.size,
+      numBytesShort: metadata.bundle.numBytesShort,
       deviceType: metadata.bundle.deviceType,
       loraDeviceId: metadata.bundle.loraDeviceId,
       quality: metadata.bundle.quality,
@@ -262,6 +264,15 @@ async function postFrameKmRequest(framekm_name: string) {
   return responseJson;
 }
 
+async function cleanup(framekm: string) {
+  await unlinkIfExists(path.join(FRAMEKM_ROOT_FOLDER, framekm));
+  await unlinkIfExists(path.join(FRAMEKM_SHORT_ROOT_FOLDER, framekm));
+  await unlinkIfExists(
+    path.join(METADATA_ROOT_FOLDER, framekm) + '.json',
+  );
+  await fkmStorage.del(framekm);
+}
+
 async function processFrameKms(requestRejectionMessages: string[]) {
   const framekms = await fkmStorage.keys();
   if (framekms.length === 0) {
@@ -280,6 +291,7 @@ async function processFrameKms(requestRejectionMessages: string[]) {
           status: LteFkmStatus.REQUEST_SUCCESS,
           signedContentUrls: res.signedContentUrls,
           id: res.id,
+          type: res.type,
         };
         await fkmStorage.setItem(framekm, JSON.stringify(nextState));
         Instrumentation.add({
@@ -289,23 +301,25 @@ async function processFrameKms(requestRejectionMessages: string[]) {
             status: LteFkmStatus.REQUEST_SUCCESS,
             signedContentUrls: res.signedContentUrls.length,
             id: res.id,
+            type: res.type,
           }),
         });
       } else if (status === LteFkmStatus.REQUEST_SUCCESS) {
         console.log(`Uploading ${framekm}`);
-        const { signedContentUrls, id } = JSON.parse(
+        const { signedContentUrls, id, type } = JSON.parse(
           await fkmStorage.getItem(framekm),
         );
         const multiparts = await uploadFrameKmToS3(
           signedContentUrls,
           id,
-          path.join(FRAMEKM_ROOT_FOLDER, framekm),
+          path.join(type === 'short' ? FRAMEKM_SHORT_ROOT_FOLDER : FRAMEKM_ROOT_FOLDER, framekm),
           framekm,
           DEFAULT_PART_SIZE,
         );
         const nextState = {
           status: LteFkmStatus.UPLOAD_SUCCESS,
           id,
+          type,
           multiparts,
         };
         await fkmStorage.setItem(framekm, JSON.stringify(nextState));
@@ -315,16 +329,17 @@ async function processFrameKms(requestRejectionMessages: string[]) {
             framekm,
             status: LteFkmStatus.UPLOAD_SUCCESS,
             id,
+            type,
             multiparts: multiparts.length,
           }),
         });
       } else if (status === LteFkmStatus.UPLOAD_SUCCESS) {
         console.log(`Committing ${framekm}`);
-        const { id, multiparts } = JSON.parse(
+        const { id, type, multiparts } = JSON.parse(
           await fkmStorage.getItem(framekm),
         );
         await commitFrameKm(id, multiparts);
-        const fkm_path = path.join(FRAMEKM_ROOT_FOLDER, framekm);
+        const fkm_path = path.join(type === 'short' ? FRAMEKM_SHORT_ROOT_FOLDER : FRAMEKM_ROOT_FOLDER, framekm);
         const stats = statSync(fkm_path);
         const fileSizeInMB = stats.size / (1024 * 1024);
         await updateStats(fileSizeInMB);
@@ -339,11 +354,7 @@ async function processFrameKms(requestRejectionMessages: string[]) {
         });
       } else if (status === LteFkmStatus.COMMIT_SUCCESS) {
         console.log(`Done ${framekm}`);
-        await unlinkIfExists(path.join(FRAMEKM_ROOT_FOLDER, framekm));
-        await unlinkIfExists(
-          path.join(METADATA_ROOT_FOLDER, framekm) + '.json',
-        );
-        await fkmStorage.del(framekm);
+        await cleanup(framekm);
       }
       numFrameKmErrorsInARow = 0;
     } catch (e) {
@@ -362,11 +373,7 @@ async function processFrameKms(requestRejectionMessages: string[]) {
           console.log(
             `Framekm file ${framekm} not found, deleting leftover framekm data`,
           );
-          await unlinkIfExists(path.join(FRAMEKM_ROOT_FOLDER, framekm));
-          await unlinkIfExists(
-            path.join(METADATA_ROOT_FOLDER, framekm) + '.json',
-          );
-          await fkmStorage.del(framekm);
+          await cleanup(framekm);
 
           Instrumentation.add({
             event: 'DashcamLTEUploadEvent',
@@ -395,11 +402,7 @@ async function processFrameKms(requestRejectionMessages: string[]) {
             'for reason',
             e.errorString,
           );
-          await unlinkIfExists(path.join(FRAMEKM_ROOT_FOLDER, framekm));
-          await unlinkIfExists(
-            path.join(METADATA_ROOT_FOLDER, framekm) + '.json',
-          );
-          await fkmStorage.del(framekm);
+          await cleanup(framekm);
 
           Instrumentation.add({
             event: 'DashcamLTEUploadEvent',

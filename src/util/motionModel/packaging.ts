@@ -2,6 +2,7 @@ import {
   API_VERSION,
   CAMERA_TYPE,
   FRAMEKM_ROOT_FOLDER,
+  FRAMEKM_SHORT_ROOT_FOLDER,
   FRAMEKM_VERSION,
   METADATA_ROOT_FOLDER,
   UNPROCESSED_FRAMEKM_ROOT_FOLDER,
@@ -116,6 +117,33 @@ export const packFrameKm = async (frameKm: FrameKM) => {
 
     const exifByFrame = prepareExifPerFrame(privacyDetectionsByFrame, landmarksByFrame, landmarkAttributesByFrame);
 
+    const framesOfInterest: { [key: string]: boolean } = {}
+    for (let i = 0; i < frameKm.length; i++) {
+      const frame = frameKm[i];
+      const exif = exifByFrame[frame.image_name];
+      if (exif?.['landmarkDetections']) {
+        // mark previous and next frames to be frames of interest too
+        // so there're min 3 observations for every landmark
+        if (i > 0) {
+          framesOfInterest[frameKm[i - 1].image_name] = true;
+          frameKm[i - 1].hasImage = true;
+        }
+        framesOfInterest[frame.image_name] = true;
+        frame.hasImage = true;
+        if (i < frameKm.length - 1) {
+          framesOfInterest[frameKm[i + 1].image_name] = true;
+          frameKm[i + 1].hasImage = true;
+        }
+      }
+    }
+    // Make sure we selected at least 3 frames of interest
+    if (!Object.keys(framesOfInterest).length) {
+      frameKm.slice(0, 3).forEach((frame) => {
+        framesOfInterest[frame.image_name] = true;
+        frame.hasImage = true;
+      });
+    }
+
     const start = getLatestGnssTime();
     // console.log('Images to pack:', frameKm.length, frameKm.map((item: FrameKmRecord) => item.image_name || ''));
     let bytesMap = await promiseWithTimeout(
@@ -125,7 +153,8 @@ export const packFrameKm = async (frameKm: FrameKM) => {
         frameKm,
         0,
         framesFolder,
-        exifByFrame
+        exifByFrame,
+        framesOfInterest
       ),
       30000,
     );
@@ -153,6 +182,9 @@ export const packFrameKm = async (frameKm: FrameKM) => {
         const prevFrameKmName = finalBundleName;
         finalBundleName = frameKmName + '_' + numFrames + '_0';
         renameSync(FRAMEKM_ROOT_FOLDER + '/' + prevFrameKmName, FRAMEKM_ROOT_FOLDER + '/' + finalBundleName);
+        if (existsSync(FRAMEKM_SHORT_ROOT_FOLDER + '/' + prevFrameKmName)) {
+          renameSync(FRAMEKM_SHORT_ROOT_FOLDER + '/' + prevFrameKmName, FRAMEKM_SHORT_ROOT_FOLDER + '/' + finalBundleName);
+        }
       }
       totalBytes = (Object.values(bytesMap) as number[]).reduce(
         (acc: number, curr: number | undefined) => acc + (Number(curr) || 0),
@@ -248,6 +280,10 @@ export const packFrameKm = async (frameKm: FrameKM) => {
       // delete bundle if was created
       if (existsSync(FRAMEKM_ROOT_FOLDER + '/' + finalBundleName)) {
         rmSync(FRAMEKM_ROOT_FOLDER + '/' + finalBundleName)
+      }
+      // delete short version of bundle if was created
+      if (existsSync(FRAMEKM_SHORT_ROOT_FOLDER + '/' + finalBundleName)) {
+        rmSync(FRAMEKM_SHORT_ROOT_FOLDER + '/' + finalBundleName)
       }
     } catch (e: unknown) {
       // ignore
@@ -485,6 +521,7 @@ export const packMetadata = async (
   landmarks: MergedLandmark[],
 ): Promise<FramesMetadata[]> => {
   let numBytes = 0;
+  let numBytesShort = 0;
   const validatedFrames: FramesMetadata[] = [];
   let privacyModelHash = undefined;
 
@@ -516,13 +553,17 @@ export const packMetadata = async (
         acc_z: m.acc_z,
         gyro_x: m.gyro_x,
         gyro_y: m.gyro_y,
-        gyro_z: m.gyro_z
+        gyro_z: m.gyro_z,
+        hasImage: m.hasImage,
       };
       validatedFrames.push(frame);
       prevFrame = { ...m };
 
       privacyModelHash = m.ml_model_hash || undefined;
       numBytes += bytes;
+      if (m.hasImage) {
+        numBytesShort += bytes;
+      }
     }
   }
   if (numBytes && validatedFrames.length > 2) {
@@ -550,6 +591,7 @@ export const packMetadata = async (
         name,
         numFrames: validatedFrames.length,
         size: numBytes,
+        numBytesShort,
         deviceType: CAMERA_TYPE,
         quality: getQuality(),
         firmwareVersion: API_VERSION,

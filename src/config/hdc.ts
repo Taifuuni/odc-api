@@ -9,6 +9,7 @@ export const PUBLIC_FOLDER = '/mnt/data';
 export const TMP_PUBLIC_FOLDER = '/tmp/recording';
 export const FRAMES_ROOT_FOLDER = '/tmp/recording/pic';
 export const FRAMEKM_ROOT_FOLDER = '/mnt/data/framekm';
+export const FRAMEKM_SHORT_ROOT_FOLDER = '/mnt/data/framekm_short';
 export const UNPROCESSED_FRAMEKM_ROOT_FOLDER = '/mnt/data/unprocessed_framekm';
 export const RAW_DATA_ROOT_FOLDER = '/mnt/data/raw';
 export const STREAM_REQUEST_FOLDER = '/mnt/data/request';

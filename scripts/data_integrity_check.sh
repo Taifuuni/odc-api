@@ -1,7 +1,7 @@
 #!/bin/bash
 
-if [ "$#" -ne 4 ]; then
-    echo "Usage: $0 framekm_folder metadata_folder log_file_path events_file_path"
+if [ "$#" -ne 5 ]; then
+    echo "Usage: $0 framekm_folder metadata_folder log_file_path events_file_path framekm_short_folder"
     exit 1
 fi
 
@@ -9,8 +9,11 @@ folder1="$1"
 folder2="$2"
 log_file_path="$3"
 events_file_path="$4"
-max_lines=30000 # approximately 2MB of logs
+framekm_short_folder="$5"
+max_lines=100000 # approximately 2MB of logs
 min_file_size=$((100 * 1024)) # 100KB
+max_file_size=$((7 * 1024 * 1024))  # 7 MB
+min_file_size_short=$((20 * 1024)) # 20KB
 
 # Remove all empty files from folder2
 find "$folder2" -type f -empty -exec rm -f {} +
@@ -35,7 +38,26 @@ find "$folder1" -type f | while read -r file; do
     fi
 done
 
-# Check and truncate the log file if it's larger than 2 MB / 30000 lines
+# Repeat steps for files in short framekm folder
+find "$framekm_short_folder" -type f -size -${min_file_size_short}c | while read -r file; do
+    base_name=$(basename "$file")
+    json_file="${folder2}/${base_name}.json"
+    
+    echo "Removing: $file and $json_file"
+    rm -f "$file" "$json_file"
+done
+
+find "$framekm_short_folder" -type f | while read -r file; do
+    base_name=$(basename "$file")
+    json_file="${folder2}/${base_name}.json"
+    
+    if [[ ! -s "$json_file" ]]; then
+        echo "Removing: $file"
+        rm -f "$file"
+    fi
+done
+
+# Check and truncate the log file if it's larger than 7 MB / 100000 lines
 if [ -e "$log_file_path" ]; then
     file_size=$(wc -c < "$log_file_path")
     if [ "$file_size" -gt "$max_file_size" ]; then

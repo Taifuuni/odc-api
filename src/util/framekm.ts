@@ -2,6 +2,7 @@ import { map } from 'async';
 import {
   CSV_CACHE_FOLDER,
   FRAMEKM_ROOT_FOLDER,
+  FRAMEKM_SHORT_ROOT_FOLDER,
   FRAMES_ROOT_FOLDER,
   METADATA_ROOT_FOLDER,
 } from 'config';
@@ -92,10 +93,12 @@ export const concatFrames = async (
   retryCount = 0,
   frameRootFolder = FRAMES_ROOT_FOLDER,
   exifPerFrame: ExifPerFrame = {},
+  framesOfInterest: { [key: string]: boolean } = {},
 ): Promise<BytesMap> => {
   // 0. MAKE DIR FOR CHUNKS, IF NOT DONE YET
   try {
     await promises.mkdir(FRAMEKM_ROOT_FOLDER, { recursive: true });
+    await promises.mkdir(FRAMEKM_SHORT_ROOT_FOLDER, { recursive: true });
   } catch (e: unknown) {
     console.error(e);
   }
@@ -162,6 +165,7 @@ export const concatFrames = async (
     }
 
     const outputFilePath = FRAMEKM_ROOT_FOLDER + '/' + framekmName;
+    const outputShortFilePath = FRAMEKM_SHORT_ROOT_FOLDER + '/' + framekmName;
 
     const framesWithValidatedDistance = [];
     let prevFrame = null;
@@ -191,6 +195,22 @@ export const concatFrames = async (
         bytesMap[file.name] = file.size;
         totalBytes += file.size;
         await sleep(20); // sleep to avoid blocking the event loop and ODC hanging
+      }
+      if (Object.keys(framesOfInterest).length > 0) {
+        /**
+         * Writing a short version of FrameKM 
+         * that will contain frames of interest only
+         */
+        writeFileSync(outputShortFilePath, '');
+        for (const file of validFrames) {
+          const filePath = frameRootFolder + '/' + file.name;
+          if (framesOfInterest[file.name]) {
+            const writeStream = createWriteStream(outputShortFilePath, { flags: 'a' });
+            const readStream = createReadStream(filePath);
+            await asyncPipeline(readStream, writeStream);
+            await sleep(20);
+          }
+        }
       }
       await sleep(200);
 

@@ -102,6 +102,7 @@ export type FrameKmRecord = {
     satellites_used: number;
     dilution: number;
     created_at?: number;
+    hasImage?: boolean;
     ml_model_hash?: string;
     ml_detections?: string;
     ml_read_time?: number;

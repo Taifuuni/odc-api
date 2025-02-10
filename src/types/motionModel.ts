@@ -155,6 +155,7 @@ export type FramesMetadata = GnssMetadata & {
   gyro_x: number;
   gyro_y: number;
   gyro_z: number;
+  hasImage?: boolean;
 };
 // detections: class, box (4 numbers), confidence
 export type DetectionsData = [string, number, number, number, number, number]; 
@@ -217,6 +218,7 @@ export type MotionModelCursor = {
 export type DiskUsage = {
   gps?: number;
   frameKm?: number;
+  frameKmShort?: number;
   imu?: number;
   metadata?: number;
   ml?: number;

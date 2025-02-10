@@ -1,5 +1,5 @@
 import { spawn } from 'child_process';
-import { FRAMEKM_ROOT_FOLDER, FRAMES_ROOT_FOLDER, GPS_ROOT_FOLDER, IMU_ROOT_FOLDER, METADATA_ROOT_FOLDER, PUBLIC_FOLDER, UNPROCESSED_FRAMEKM_ROOT_FOLDER } from 'config';
+import { FRAMEKM_ROOT_FOLDER, FRAMEKM_SHORT_ROOT_FOLDER, FRAMES_ROOT_FOLDER, GPS_ROOT_FOLDER, IMU_ROOT_FOLDER, METADATA_ROOT_FOLDER, PUBLIC_FOLDER, UNPROCESSED_FRAMEKM_ROOT_FOLDER } from 'config';
 
 import { IService } from '../types';
 import { DiskUsage } from 'types/motionModel';
@@ -49,6 +49,9 @@ export const LogDiskUsageService: IService = {
 
           if (usage[FRAMEKM_ROOT_FOLDER]) {
             diskUsage.frameKm = usage[FRAMEKM_ROOT_FOLDER];
+          }
+          if (usage[FRAMEKM_SHORT_ROOT_FOLDER]) {
+            diskUsage.frameKmShort = usage[FRAMEKM_SHORT_ROOT_FOLDER];
           }
           if (usage[GPS_ROOT_FOLDER]) {
             diskUsage.gps = usage[GPS_ROOT_FOLDER];

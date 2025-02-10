@@ -3,6 +3,7 @@ import {
   DATA_INTEGRITY_SCRIPT,
   EVENTS_LOG_PATH,
   FRAMEKM_ROOT_FOLDER,
+  FRAMEKM_SHORT_ROOT_FOLDER,
   METADATA_ROOT_FOLDER,
   UNPROCESSED_FRAMEKM_ROOT_FOLDER,
   WEBSERVER_LOG_PATH,
@@ -73,6 +74,7 @@ export const IntegrityCheckService: IService = {
           METADATA_ROOT_FOLDER,
           WEBSERVER_LOG_PATH,
           EVENTS_LOG_PATH,
+          FRAMEKM_SHORT_ROOT_FOLDER
         ]);
 
         cleanupScript.stdout.on('data', data => {

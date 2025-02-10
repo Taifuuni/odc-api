@@ -8,6 +8,7 @@ export const PUBLIC_FOLDER = '../end-to-end-test/mnt/data';
 export const TMP_PUBLIC_FOLDER = '../end-to-end-test/tmp/recording';
 export const FRAMES_ROOT_FOLDER = '../end-to-end-test/tmp/recording/pic';
 export const FRAMEKM_ROOT_FOLDER = '../end-to-end-test/mnt/data/framekm';
+export const FRAMEKM_SHORT_ROOT_FOLDER = '../end-to-end-test/mnt/data/framekm_short';
 export const UNPROCESSED_FRAMEKM_ROOT_FOLDER = '../end-to-end-test/mnt/data/unprocessed_framekm';
 export const RAW_DATA_ROOT_FOLDER = '../end-to-end-test/mnt/data/raw';
 export const STREAM_REQUEST_FOLDER = '../end-to-end-test/mnt/data/request';

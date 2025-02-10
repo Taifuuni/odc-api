@@ -1,4 +1,4 @@
-import { FRAMEKM_ROOT_FOLDER, STREAM_REQUEST_FOLDER, UNPROCESSED_FRAMEKM_ROOT_FOLDER } from '../config';
+import { FRAMEKM_ROOT_FOLDER, FRAMEKM_SHORT_ROOT_FOLDER, STREAM_REQUEST_FOLDER, UNPROCESSED_FRAMEKM_ROOT_FOLDER } from '../config';
 import { Request, Response, Router } from 'express';
 import {
   createReadStream,
@@ -204,6 +204,10 @@ router.delete('/:name', async (req: Request, res: Response) => {
     if (existsSync(FRAMEKM_ROOT_FOLDER + '/' + name)) {
       rmSync(FRAMEKM_ROOT_FOLDER + '/' + name);
     }
+    if (existsSync(FRAMEKM_SHORT_ROOT_FOLDER + '/' + name)) {
+      rmSync(FRAMEKM_SHORT_ROOT_FOLDER + '/' + name);
+    }
+    
     res.json({
       deleted: true,
     });
