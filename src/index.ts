@@ -30,6 +30,7 @@ import { PluginService } from 'services/pluginService';
 import { GnssAuthService } from 'services/gnssAuth';
 import { LTEFirmwareUpdateService } from 'services/lteFirmwareUpdateService';
 import { LTEInstrumentationUploadService } from 'services/lteInstrumentationUploadService';
+import { connectToRedisServer } from 'util/redis';
 
 export async function initAppServer(): Promise<Application> {
   const app: Application = express();
@@ -92,6 +93,12 @@ export async function initAppServer(): Promise<Application> {
     startSystemTimer();
   } catch (e: unknown) {
     console.log('Error initiating system variables');
+  }
+
+  try {
+    await connectToRedisServer();
+  } catch (e: unknown) {
+    console.log('Error connecting to Redis:', e);
   }
 
   try {
