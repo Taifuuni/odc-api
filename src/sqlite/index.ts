@@ -263,6 +263,7 @@ export const initialise = async (db: Database): Promise<void> => {
     await createDeviceInfoTable(db);
     await createStatsTable(db);
     await createPluginsTable(db);
+    await createModelZooTable(db);
     await loadPluginsToDb(db, allPlugins);
     console.log('LOG: Tables created');
     const anonymousId = generate();
@@ -406,6 +407,25 @@ const createLTEUploadTable = async (db?: Database): Promise<void> => {
     throw error;
   }
 };
+
+const createModelZooTable = async(db?: Database): Promise<void> => {
+  const createTableSQL = `
+    CREATE TABLE IF NOT EXISTS model_zoo (
+      model_id TEXT PRIMARY KEY NOT NULL,
+      current_hash TEXT,
+      uploaded_hash TEXT
+    );
+  `;
+  try {
+    await runSchemaAsync(createTableSQL, db);
+  } catch (error) {
+    console.error(
+      'Error during initialization of the model zoo table:',
+      error,
+    );
+    throw error;
+  }
+}
 
 export const createConfigurationTable = async (
   db?: Database,

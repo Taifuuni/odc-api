@@ -53,6 +53,7 @@ export const CACHED_RES_CONFIG = '/mnt/data/res.conf';
 export const WIFI_INTERFACE = 'wlp1s0';
 export const IMAGER_BRIDGE_PATH = '/opt/dashcam/bin/bridge.sh';
 export const UPLOAD_PATH = '/mnt/data/';
+export const ZOO_PATH = '/mnt/data/zoo-uploaded/';
 export const NETWORK_BOOT_CONFIG_PATH = '/mnt/data/wifi.cfg';
 export const DEVICE_INFO_LOG_FILE = '/tmp/dump.bin';
 export const CRON_CONFIG = '/mnt/data/cron_config';
