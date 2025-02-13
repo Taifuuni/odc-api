@@ -4,6 +4,8 @@ import { promiseWithTimeout } from "util/index";
 import {promises as dns} from 'dns';
 import { promises as fs, existsSync } from 'fs';
 import { getUtcTimestampString } from 'util/index';
+import { getValueFromRedis, RedisLTEKeys } from 'util/redis';
+
 import fetch from 'node-fetch';
 import * as os from 'os';
 
@@ -119,3 +121,21 @@ export async function uploadLogIfIntervalPassed(filePath: string, intervalMs: nu
     }
     return false;
 }
+
+export const getLTEServiceStatus = async () => {
+    const operator = await getValueFromRedis(RedisLTEKeys.OPERATOR);
+    const apn = await getValueFromRedis(RedisLTEKeys.APN);
+    const protocol = await getValueFromRedis(RedisLTEKeys.PROTOCOL);
+    const pin_status = await getValueFromRedis(RedisLTEKeys.PIN_STATUS);
+    const iccid = await getValueFromRedis(RedisLTEKeys.ICCID);
+    const imeisv = await getValueFromRedis(RedisLTEKeys.IMEISV);
+  
+    return {
+      operator,
+      apn,
+      protocol,
+      pin_status,
+      iccid,
+      imeisv,
+    };
+  };

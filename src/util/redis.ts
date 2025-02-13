@@ -2,6 +2,17 @@
 
 import { createClient } from 'redis';
 
+// All keys are recorded in 
+// https://www.notion.so/IPC-Over-redis-WIP-1984aae4836080d1813ff4884d260015
+export enum RedisLTEKeys {
+  OPERATOR = 'LTE_INIT_OPERATOR',
+  APN = 'LTE_INIT_APN',
+  PROTOCOL = 'LTE_INIT_PROTOCOL',
+  PIN_STATUS = 'LTE_INIT_PIN_STATUS',
+  ICCID = 'LTE_INIT_ICCID',
+  IMEISV = 'LTE_INIT_IMEISV',
+}
+
 // Defaults to localhost with port 6379
 const client = createClient();
 
