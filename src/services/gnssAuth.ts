@@ -92,6 +92,11 @@ export const callApi = async <T>({
   throw lastError;
 };
 
+let forceGnssAuth = true; // Should always get a new cookie on boot if beekeeper enabled 
+export const forceGnssLogin = async () => {
+  forceGnssAuth = true;
+}
+
 const lastAuth = new Date(Date.now() - 6 * 60 * 1000);
 const authenticateWithHivemapper = async (cookie: string) => {
   if (Date.now() - lastAuth.getTime() < 5 * 60 * 1000) {
@@ -203,7 +208,9 @@ export const GnssAuthService: IService = {
         }
 
         const oldCookie = await getAuthCookie();
-        if (oldCookie && (await authenticateWithHivemapper(oldCookie))) {
+        if (forceGnssAuth) {
+          console.log('GNSS Auth - Forcing GNSS Auth by skipping old cookie check');
+        } else if (oldCookie && (await authenticateWithHivemapper(oldCookie))) {
           console.log(
             'GNSS Auth - Already authenticated with Hivemapper, cookie still works',
           );
@@ -257,6 +264,12 @@ export const GnssAuthService: IService = {
           }
 
           await passCookieToStorage(result);
+          
+          // Note: There is a race condition where forceGnssAuth may have been externally set to true
+          //       in the middle of running this function, and we would be setting it back to false here. 
+          //       This should be fine, because if we just got a fresh cookie, we don't need 
+          //       to force getting a new one.
+          forceGnssAuth = false; 
         }
       } finally {
         busy = false;

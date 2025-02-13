@@ -1,3 +1,4 @@
+import { forceGnssLogin } from 'services/gnssAuth';
 import { startPlugin, stopPlugin } from 'services/pluginService';
 import { getAsync, runAsync } from 'sqlite';
 
@@ -16,6 +17,7 @@ export const setPluginState = async (
       return true;
     }
     await runAsync(insertSQL, [plugin, state ?? PluginState.DISABLED]);
+    forceGnssLogin();
     switch (state) {
       case PluginState.ENABLED:
         await startPlugin(plugin);
