@@ -108,14 +108,25 @@ const authenticateWithHivemapper = async (cookie: string) => {
       },
     },
   );
-  if (fetchRes.status === 200) {
-    console.log('Authenticated with Hivemapper');
-    const fetchJson: any = await fetchRes.json();
-    console.log('Username is', fetchJson?.username || 'unknown');
-    lastAuth.setTime(Date.now());
-    return true;
+
+  if (fetchRes.status !== 200) {
+    console.error(
+      'GNSS Auth - Error fetching session from Hivemapper:',
+      fetchRes.statusText,
+    );
+    return false;
   }
-  return false;
+
+  const fetchJson: any = await fetchRes.json();
+  if (fetchJson?.loginProvider !== 'gnss') {
+    console.log('GNSS Auth - Invalid login provider:', fetchJson?.loginProvider);
+    return false;
+  }
+
+  console.log('Authenticated with Hivemapper');
+  console.log('Username is', fetchJson?.username || 'unknown');
+  lastAuth.setTime(Date.now());
+  return true;
 };
 
 export async function getGnssAuthCredentials() {
