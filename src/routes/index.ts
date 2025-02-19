@@ -42,6 +42,7 @@ import aiEventsRouter from './aiEvents';
 import instrumentationRouter from './instrumentation';
 import dataloggerRouter from './datalogger';
 import firmwareRouter from './firmware';
+import gnssConciseRouter from './gnssConcise';
 import modelZooRouter from './zoo';
 import { setMostRecentPing } from 'services/heartBeat';
 import { getLatestGnssTime, getLockTime, isTimeSet } from 'util/lock';
@@ -97,6 +98,7 @@ router.use('/datalogger', dataloggerRouter);
 router.use('/firmware', firmwareRouter);
 router.use('/plugin', pluginRouter);
 router.use('/aiEvents', aiEventsRouter);
+router.use('/gnssConcise', gnssConciseRouter);
 router.use('/zoo', modelZooRouter);
 
 router.get('/init', configureOnBoot);

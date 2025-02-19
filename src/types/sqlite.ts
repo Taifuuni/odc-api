@@ -1,57 +1,57 @@
 export interface ImuRecord {
-    id: number;
-    time: number;
-    system_time: number;
-    acc_x: number;
-    acc_y: number;
-    acc_z: number;
-    gyro_x: number;
-    gyro_y: number;
-    gyro_z: number;
-    temperature: number;
-    session: string;
+  id: number;
+  time: number;
+  system_time: number;
+  acc_x: number;
+  acc_y: number;
+  acc_z: number;
+  gyro_x: number;
+  gyro_y: number;
+  gyro_z: number;
+  temperature: number;
+  session: string;
 }
 
 export interface GnssRecord {
-    time: number;
-    system_time: number;
-    actual_system_time: number;
-    fix: string;
-    ttff: number;
-    latitude: number;
-    longitude: number;
-    altitude: number;
-    speed: number;
-    heading: number;
-    dilution: number;
-    satellites_seen: number;
-    satellites_used: number;
-    eph: number;
-    cno?: number;
-    horizontal_accuracy: number;
-    vertical_accuracy: number;
-    heading_accuracy: number;
-    speed_accuracy: number;
-    hdop: number;
-    vdop: number;
-    xdop: number;
-    ydop: number;
-    tdop: number;
-    pdop: number;
-    gdop: number;
-    rf_jamming_state: string;
-    rf_ant_status: string;
-    rf_ant_power: string;
-    rf_post_status: number;
-    rf_noise_per_ms: number;
-    rf_agc_cnt: number;
-    rf_jam_ind: number;
-    rf_ofs_i: number;
-    rf_mag_i: number;
-    rf_ofs_q: number;
-    gga: string;
-    rxm_measx: string;
-    session: string;
+  time: number;
+  system_time: number;
+  actual_system_time: number;
+  fix: string;
+  ttff: number;
+  latitude: number;
+  longitude: number;
+  altitude: number;
+  speed: number;
+  heading: number;
+  dilution: number;
+  satellites_seen: number;
+  satellites_used: number;
+  eph: number;
+  cno?: number;
+  horizontal_accuracy: number;
+  vertical_accuracy: number;
+  heading_accuracy: number;
+  speed_accuracy: number;
+  hdop: number;
+  vdop: number;
+  xdop: number;
+  ydop: number;
+  tdop: number;
+  pdop: number;
+  gdop: number;
+  rf_jamming_state: string;
+  rf_ant_status: string;
+  rf_ant_power: string;
+  rf_post_status: number;
+  rf_noise_per_ms: number;
+  rf_agc_cnt: number;
+  rf_jam_ind: number;
+  rf_ofs_i: number;
+  rf_mag_i: number;
+  rf_ofs_q: number;
+  gga: string;
+  rxm_measx: string;
+  session: string;
 }
 
 export interface GnssAuthRecord {
@@ -72,107 +72,112 @@ export interface MagnetometerRecord {
 }
 
 export type FrameKmRecord = {
-    fkm_id?: number;
-    image_name: string;
-    image_path?: string;
-    dx?: number;
-    acc_x: number;
-    acc_y: number;
-    acc_z: number;
-    gyro_x: number;
-    gyro_y: number;
-    gyro_z: number;
-    xdop: number;
-    ydop: number;
-    tdop: number;
-    vdop: number;
-    pdop: number;
-    gdop: number;
-    hdop: number;
-    eph: number;
-    cno?: number;
-    clock?: number;
-    latitude: number;
-    longitude: number;
-    altitude: number;
-    speed: number;
-    heading?: number;
-    time: number;
-    system_time: number;
-    satellites_used: number;
-    dilution: number;
-    created_at?: number;
-    hasImage?: boolean;
-    ml_model_hash?: string;
-    ml_detections?: string;
-    ml_read_time?: number;
-    ml_write_time?: number;
-    ml_blur_time?: number;
-    ml_inference_time?: number;
-    ml_processed_at?: number;
-    ml_downscale_time?: number;
-    ml_upscale_time?: number;
-    ml_mask_time?: number;
-    ml_composite_time?: number;
-    ml_load_time?: number;
-    ml_transpose_time?: number;
-    ml_letterbox_time?: number;
-    ml_grid?: number;
-    frame_idx?: number;
-    postponed?: number;
-    orientation?: number;
-    error?: string;
+  fkm_id?: number;
+  image_name: string;
+  image_path?: string;
+  dx?: number;
+  acc_x: number;
+  acc_y: number;
+  acc_z: number;
+  gyro_x: number;
+  gyro_y: number;
+  gyro_z: number;
+  xdop: number;
+  ydop: number;
+  tdop: number;
+  vdop: number;
+  pdop: number;
+  gdop: number;
+  hdop: number;
+  eph: number;
+  cno?: number;
+  clock?: number;
+  latitude: number;
+  longitude: number;
+  altitude: number;
+  speed: number;
+  heading?: number;
+  time: number;
+  system_time: number;
+  satellites_used: number;
+  dilution: number;
+  created_at?: number;
+  hasImage?: boolean;
+  ml_model_hash?: string;
+  ml_detections?: string;
+  ml_read_time?: number;
+  ml_write_time?: number;
+  ml_blur_time?: number;
+  ml_inference_time?: number;
+  ml_processed_at?: number;
+  ml_downscale_time?: number;
+  ml_upscale_time?: number;
+  ml_mask_time?: number;
+  ml_composite_time?: number;
+  ml_load_time?: number;
+  ml_transpose_time?: number;
+  ml_letterbox_time?: number;
+  ml_grid?: number;
+  frame_idx?: number;
+  postponed?: number;
+  orientation?: number;
+  error?: string;
+};
+
+export type ErrorRecord = {
+  system_time: number;
+  service_name: string;
+  message: string;
+};
+
+export type FrameKM = FrameKmRecord[];
+
+export type SensorRecord = (GnssRecord | ImuRecord | MagnetometerRecord) & {
+  sensor: string;
+};
+
+export interface SensorQueryResponse {
+  metadata: {
+    device_id: string;
+    dashcam: string;
   };
+  sensordata: SensorRecord[];
+}
 
-  export type ErrorRecord = {
-    system_time: number;
-    service_name: string;
-    message: string;
-  }
+export interface GnssConciseRecord {
+  id: number;
+  system_time: string;
+  utc_time: string;
+  fix: string;
+  latitude: number;
+  longitude: number;
+  altitude: number;
+  speed: number;
+  heading: number;
+  satellites_seen: number;
+  satellites_used: number;
+  eph: number;
+  hdop: number;
+  vdop: number;
+  xdop: number;
+  ydop: number;
+  tdop: number;
+  pdop: number;
+  gdop: number;
+  rf_jam_ind: number;
+  session: string;
+  cno: number;
+  time_resolved: number;
+  gnss_fix_ok: number;
+}
 
-  export type FrameKM = FrameKmRecord[];
-
-  export type SensorRecord = (GnssRecord | ImuRecord | MagnetometerRecord) & {sensor: string};
-
-  export interface SensorQueryResponse {
-    metadata : {
-      device_id: string;
-      dashcam: string;
-    },
-    sensordata: SensorRecord[];
-  }
-
-  export interface NavPvtRecord {
-    system_time: string;
-    session: string;
-    itow_ms: number;
-    valid_date: number;
-    valid_time: number;
-    fully_resolved: number;
-    valid_mag: number;
-    fix_type: number;
-    gnss_fix_ok: number;
-    diff_soln: number;
-    psm_state: number;
-    head_veh_valid: number;
-    carr_soln: number;
-    num_sv: number;
-    lon_deg: number;
-    lat_deg: number;
-    height_m: number;
-    hmsl_m: number;
-    h_acc_m: number;
-    v_acc_n: number;
-    vel_n_m_s: number;
-    vel_e_m_s: number;
-    vel_d_m_s: number;
-    g_speed_m_s: number;
-    head_mot_deg: number;
-    s_acc_m_s: number;
-    head_acc_deg:number;
-    pdop: number;
-    invalid_llh: number;
-    last_correction_age: number;
-    auth_time: number;
-    nma_fix_status: number;
-  }
+export interface AIEventRecord {
+  id: number;
+  system_time: string;
+  gps_millis: number;
+  session: string;
+  event_type: string;
+  message: string;
+  lat_deg: number;
+  lon_deg: number;
+}
