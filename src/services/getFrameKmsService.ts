@@ -571,10 +571,17 @@ export async function getLTEDebugInfo() {
   };
 }
 
+export async function initializeLTEStorage() {
+  fkmStorage = new SqlStorage('lte_upload');
+  await fkmStorage.init();
+
+  cookieStorage = new SqlStorage('config');
+  await cookieStorage.init();
+}
+
 export let fkmStorage: SqlStorage;
 let cookieStorage: SqlStorage;
 
-let init = false;
 let busy = false;
 let lastFrameKmsCheck = 0;
 let lastSuccessfulPing = new Date();
@@ -589,15 +596,6 @@ export const GetFrameKmsService: IService = {
     lastFrameKmsCheck++;
     try {
       busy = true;
-      if (!init) {
-        fkmStorage = new SqlStorage('lte_upload');
-        await fkmStorage.init();
-
-        cookieStorage = new SqlStorage('config');
-        await cookieStorage.init();
-
-        init = true;
-      }
 
       const interfaceIPAddress = getIPAddressForLTE();
       if (!interfaceIPAddress) {

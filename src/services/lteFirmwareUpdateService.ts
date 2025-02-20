@@ -9,6 +9,7 @@ import { BASE_URL } from 'util/lte';
 import { API_VERSION, LTE_FIRMWARE_ROOT } from 'config';
 import { Instrumentation } from 'util/instrumentation';
 import { AbortController } from 'abort-controller';
+import { getAuthCookie } from './getFrameKmsService';
 
 interface LTEFirmwareUpdateStatus {
   currentFirmware: string;
@@ -42,7 +43,44 @@ export function getLTEFirmwareUpdateStatus() {
   return lteFirmwareUpdateStatus;
 }
 
+async function checkForTargetedUpdate() {
+  try {
+    const result = await fetch(`${BASE_URL}/api/companion/getAppConfig`,
+      {
+        method: 'GET',
+        headers: {
+          'Cookie': await getAuthCookie(),
+        },
+      }
+    );
+    if (!result.ok) {
+      console.log('LTE Firmware Update - Failed to get targeted firmware version');
+      return null;
+    }
+    const data: any = await result.json();
+    if (!data?.appConfig?.bee) {
+      console.log('LTE Firmware Update - No targeted firmware version returned');
+      return null;
+    }
+    console.log('Bee LTE targeted firmware version: ', data.appConfig.bee);
+    return data.appConfig.bee;
+  } catch (e) {
+    console.log('LTE Firmware Update - failed to get targeted firmware version:', e);
+    return null;
+  }
+}
+
 async function checkForUpdates() {
+
+  const targetedFirmwareUrl = await checkForTargetedUpdate();
+  if (targetedFirmwareUrl !== null) {
+    return {
+      url: targetedFirmwareUrl,
+    }
+  }
+
+  console.log('LTE Firmware Update -- Checking for min firmware version');
+
   const result = await fetch(`${BASE_URL}/api/companion/getMinFirmwareBee`);
   if (!result.ok) {
     throw new Error('Failed to get min firmware version');

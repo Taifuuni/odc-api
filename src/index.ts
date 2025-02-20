@@ -24,7 +24,7 @@ import { FrameKmPackagingController } from 'util/motionModel/packFrameKms';
 import { UsbStateCheckService } from 'services/usbStateCheck';
 import Bonjour from 'bonjour';
 import { closeWebSocketServer, createWebSocketServer } from 'websockets';
-import { GetFrameKmsService } from 'services/getFrameKmsService';
+import { GetFrameKmsService, initializeLTEStorage } from 'services/getFrameKmsService';
 import { closeDb } from 'sqlite';
 import { PluginService } from 'services/pluginService';
 import { GnssAuthService } from 'services/gnssAuth';
@@ -99,6 +99,12 @@ export async function initAppServer(): Promise<Application> {
     await connectToRedisServer();
   } catch (e: unknown) {
     console.log('Error connecting to Redis:', e);
+  }
+
+  try {
+    await initializeLTEStorage();
+  } catch (e: unknown) {
+    console.log('Error initializing storage:', e);
   }
 
   try {
