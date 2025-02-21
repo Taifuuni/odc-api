@@ -3,16 +3,16 @@ import { fetchAiEventsSince } from 'sqlite/aiEvents';
 const router = Router();
 
 router.get('/getEvents', async (req, res) => {
-  const { timestamp, sessionId } = req.query;
+  const { timestamp } = req.query;
 
   try {
-    if (!timestamp || !sessionId) {
+    if (!timestamp) {
       return res
         .status(400)
-        .send({ error: 'Timestamp or session is missing' });
+        .send({ error: 'Timestamp query parameter is required.' });
     }
 
-    const rows = await fetchAiEventsSince(timestamp as string, sessionId as string);
+    const rows = await fetchAiEventsSince(timestamp as string);
     res.send(rows);
   } catch (error) {
     res.status(500).send({ error });

@@ -1,14 +1,13 @@
 import { getFusionDb } from "sqlite";
-import { AIEventRecord } from "types/sqlite";
+import { NavPvtRecord } from "types/sqlite";
 
 export const fetchAiEventsSince = async (
   timestamp: string,
-  sessionId: string
-): Promise<AIEventRecord[]> => {
-  const query = `SELECT * FROM ai_events WHERE system_time >= ? AND session = ? ORDER BY id`;
+): Promise<NavPvtRecord[]> => {
+  const query = `SELECT * FROM ai_events WHERE system_time >= ? ORDER BY id`;
   const db = await getFusionDb();
   return new Promise((resolve, reject) => {
-    db.all(query, [timestamp, sessionId], (err: unknown, rows: AIEventRecord[]) => {
+    db.all(query, [timestamp], (err: unknown, rows: NavPvtRecord[]) => {
       if (err) {
         console.log(err);
         reject([]);
