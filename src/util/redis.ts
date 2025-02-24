@@ -11,6 +11,7 @@ export enum RedisLTEKeys {
   PIN_STATUS = 'LTE_INIT_PIN_STATUS',
   ICCID = 'LTE_INIT_ICCID',
   IMEISV = 'LTE_INIT_IMEISV',
+  IMEI = 'LTE_INIT_IMEI',
 }
 
 // Defaults to localhost with port 6379

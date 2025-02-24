@@ -129,6 +129,7 @@ export const getLTEServiceStatus = async () => {
     const pin_status = await getValueFromRedis(RedisLTEKeys.PIN_STATUS);
     const iccid = await getValueFromRedis(RedisLTEKeys.ICCID);
     const imeisv = await getValueFromRedis(RedisLTEKeys.IMEISV);
+    const imei = await getValueFromRedis(RedisLTEKeys.IMEI);
   
     return {
       operator,
@@ -137,5 +138,6 @@ export const getLTEServiceStatus = async () => {
       pin_status,
       iccid,
       imeisv,
+      imei,
     };
   };
