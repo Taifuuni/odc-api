@@ -1,5 +1,5 @@
 import { Request, Response, Router } from "express";
-import { PluginState, setPluginState,  } from "sqlite/plugins";
+import { getPluginState, PluginState, setPluginState } from "sqlite/plugins";
 
 const router = Router();
 
@@ -19,6 +19,24 @@ router.post('/disablePlugin', async (req: Request, res: Response) => {
     status: result ? 'success' : 'error',
   });
 
+});
+
+router.get('/getPluginState/:plugin', async (req: Request, res: Response) => {
+  const plugin = req.params.plugin;
+  const state = await getPluginState(plugin);
+
+  if (!state) {
+    res.status(400).json({
+      status: 'error',
+      message: 'Plugin not found',
+    });
+    return;
+  }
+
+  res.json({
+    name: plugin,
+    state: state,
+  });
 });
 
 export default router;
