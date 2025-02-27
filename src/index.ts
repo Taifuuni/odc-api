@@ -31,6 +31,7 @@ import { GnssAuthService } from 'services/gnssAuth';
 import { LTEFirmwareUpdateService } from 'services/lteFirmwareUpdateService';
 import { LTEInstrumentationUploadService } from 'services/lteInstrumentationUploadService';
 import { connectToRedisServer } from 'util/redis';
+import { LogSystemctlStatus } from 'services/logSystemctlStatus';
 
 export async function initAppServer(): Promise<Application> {
   const app: Application = express();
@@ -126,6 +127,7 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(GnssAuthService);
     serviceRunner.add(LTEFirmwareUpdateService);
     serviceRunner.add(LTEInstrumentationUploadService);
+    serviceRunner.add(LogSystemctlStatus);
 
     // Execute motion model
     MotionModelController();
