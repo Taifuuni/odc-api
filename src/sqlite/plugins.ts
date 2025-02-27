@@ -11,9 +11,12 @@ export const setPluginState = async (
   state: PluginState,
 ): Promise<boolean> => {
   const insertSQL = `INSERT OR REPLACE INTO plugins (plugin, state) VALUES (?, ?)`;
+  console.log('setPluginState: ', plugin, state);
   try {
     const currentPluginStateIfPresent = await getPluginState(plugin);
+    console.log('setPluginState: current plugin state: ', currentPluginStateIfPresent, 'new state: ', state);
     if (currentPluginStateIfPresent && currentPluginStateIfPresent === state) {
+      console.log('Plugin already in the desired state');
       return true;
     }
     await runAsync(insertSQL, [plugin, state ?? PluginState.DISABLED]);

@@ -193,6 +193,7 @@ export const getFleetHash = async () => {
 
 export const beekeeperPluginEnabled = async () => {
   const pluginEnabled = await getAllPluginsForState(PluginState.ENABLED) || [];
+  console.log('Enabled plugins:', pluginEnabled);
   return pluginEnabled.includes('beekeeper-plugin');
 };
 
@@ -202,7 +203,9 @@ export const GnssAuthService: IService = {
     if (!busy) {
       try {
         busy = true;
-        if (!(await beekeeperPluginEnabled())) {
+        const beekeeperEnabled = await beekeeperPluginEnabled();
+        console.log('GNSS Auth - Beekeeper enabled:', beekeeperEnabled);
+        if (!beekeeperEnabled) {
           console.log('GNSS Auth - Beekeeper plugin not enabled');
           return;
         }

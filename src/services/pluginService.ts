@@ -11,8 +11,10 @@ export const allPlugins = ['beekeeper-plugin'];
 
 export const startPlugin = async (plugin: string) => {
   if (!plugin) {
+    console.log('startPlugin - plugin not provided');
     return;
   }
+  console.log('startPlugin - plugin:', plugin);
   try {
     await execSync(ENABLE_PLUGIN + plugin, {
       encoding: 'utf-8',
@@ -27,8 +29,11 @@ export const startPlugin = async (plugin: string) => {
 
 export const stopPlugin = async (plugin: string) => {
   if (!plugin) {
+    console.log('stopPlugin - plugin not provided');
     return;
   }
+
+  console.log('stopPlugin - plugin:', plugin);
   try {
     await execSync(STOP_PLUGIN + plugin, {
       encoding: 'utf-8',
