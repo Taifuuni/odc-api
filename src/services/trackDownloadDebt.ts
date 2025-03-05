@@ -1,14 +1,12 @@
 import { exec, spawn } from 'child_process';
-import { FRAMEKM_CLEANUP_SCRIPT, FRAMEKM_ROOT_FOLDER, METADATA_ROOT_FOLDER, PUBLIC_FOLDER } from 'config';
-import { getOldestFileDateInDirectory } from 'util/index';
+import { FRAMEKM_CLEANUP_SCRIPT, FRAMEKM_ROOT_FOLDER, FRAMEKM_SHORT_ROOT_FOLDER, METADATA_ROOT_FOLDER, PUBLIC_FOLDER } from 'config';
 import { Instrumentation } from 'util/instrumentation';
-import { DEFAULT_TIME, getLatestGnssTime, isTimeSet } from 'util/lock';
 import { IService } from '../types';
 import { isIntegrityCheckDone } from './integrityCheck';
-import { getConfig } from 'sqlite/config';
 import { deleteFrameKm, getFirstRecord, getFrameKmsCount } from 'sqlite/framekm';
 
-const HIGHWATER_MARK_GB = 22;
+const SPACE_LEFT_WATERMARK_GB = 2;
+const SPACE_LEFT_WARNING_GB = SPACE_LEFT_WATERMARK_GB + 3;
 
 let isAppConnectionRequired = false;
 export const isCameraRunningOutOfSpace = () => {
@@ -23,34 +21,35 @@ export const setIsAppConnectionRequired = (
 
 let firedYellowLightEvent = false;
 let firedCleanupEvent = false;
-let firedOldFileEvent = false;
 
-export const TrackDownloadDebt: IService = {
+export const TrackDownloadDebtService: IService = {
   execute: async () => {
     try {
-      exec(`du -sb ${PUBLIC_FOLDER}`, async (error, stdout) => {
+      // Get available free space (in bytes) from the filesystem containing PUBLIC_FOLDER.
+      exec(`df --output=avail -B1 /data`, async (error, stdout) => {
         if (!error) {
-          const total = Number(stdout.split('\t')[0]);
-          console.log('FrameKM occupied ' + total + ' bytes');
+          const freeSpaceStr = stdout.split('\n')[1]?.trim();
+          const freeSpace = freeSpaceStr ? Number(freeSpaceStr) : 0;
+          console.log('Free space: ' + freeSpace + ' bytes');
           Instrumentation.add({
-            event: 'DashcamDiskUsage',
-            size: Number(total) || 0,
+            event: 'DashcamDiskFreeSpace',
+            size: freeSpace,
           });
-
-          // App connection is required if user collected a lot of data, it is time to start purging it from dashcam
-          if (total && total > (HIGHWATER_MARK_GB - 4) * 1024 * 1024 * 1024) {
+          
+          const freeThresholdBytes = SPACE_LEFT_WATERMARK_GB * 1024 * 1024 * 1024;
+          const warningThresholdBytes = SPACE_LEFT_WARNING_GB * 1024 * 1024 * 1024;
+          
+          // If free space is below warning threshold, mark that an app connection is required.
+          if (freeSpace < warningThresholdBytes) {
             isAppConnectionRequired = true;
             if (!firedYellowLightEvent) {
               firedYellowLightEvent = true;
               Instrumentation.add({
                 event: 'DashcamShowedOutOfSpaceWarning',
-                size: total,
+                size: freeSpace,
               });
             }
-            if (
-              total > HIGHWATER_MARK_GB * 1024 * 1024 * 1024 &&
-              isIntegrityCheckDone()
-            ) {
+            if (freeSpace < freeThresholdBytes && isIntegrityCheckDone()) {
               try {
                 const countFrameKms = await getFrameKmsCount(false);
                 if (countFrameKms > 300) {
@@ -63,7 +62,7 @@ export const TrackDownloadDebt: IService = {
                   }
                   Instrumentation.add({
                     event: 'DashcamFreeUpSpace',
-                    message: JSON.stringify({ total, count: countFrameKms }),
+                    message: JSON.stringify({ freeSpace, count: countFrameKms }),
                   });
                 }
               } catch (error: unknown) {
@@ -74,11 +73,16 @@ export const TrackDownloadDebt: IService = {
                   FRAMEKM_CLEANUP_SCRIPT,
                   FRAMEKM_ROOT_FOLDER,
                   METADATA_ROOT_FOLDER,
-                  String(HIGHWATER_MARK_GB),
+                  FRAMEKM_SHORT_ROOT_FOLDER,
+                  String(SPACE_LEFT_WATERMARK_GB),
                 ]);
 
                 cleanupScript.stdout.on('data', data => {
                   console.log(data.toString());
+                });
+
+                cleanupScript.stderr.on('data', data => {
+                  console.log('stderr: ' + data.toString());
                 });
 
                 cleanupScript.on('error', err => {
@@ -86,7 +90,7 @@ export const TrackDownloadDebt: IService = {
                     firedCleanupEvent = true;
                     Instrumentation.add({
                       event: 'DashcamRemovedOldFiles',
-                      size: total,
+                      size: freeSpace,
                       message: 'Failed executing script',
                     });
                   }
@@ -98,11 +102,11 @@ export const TrackDownloadDebt: IService = {
                     firedCleanupEvent = true;
                     Instrumentation.add({
                       event: 'DashcamRemovedOldFiles',
-                      size: total,
+                      size: freeSpace,
                       message: 'Successfully executed',
                     });
                   }
-                  console.log(`cleanup script exited with code ${code}`);
+                  console.log(`Cleanup script exited with code ${code}`);
                 });
               } catch (error: unknown) {
                 console.log(error);
@@ -110,40 +114,6 @@ export const TrackDownloadDebt: IService = {
             }
           } else {
             isAppConnectionRequired = false;
-            
-            if (!isTimeSet()) {
-              console.log('Time is not set yet, will check the oldest file timestamp later');
-              return;
-            }
-            // App connection is also required if user has some very old files that are closed to expiration date
-            const oldestFileTs = await getOldestFileDateInDirectory(
-              FRAMEKM_ROOT_FOLDER,
-            );
-            const now = getLatestGnssTime();
-            const diff = now - oldestFileTs;
-            console.log(
-              'The oldest file date: ' + new Date(oldestFileTs),
-              diff,
-            );
-
-            const MaxPendingTime = await getConfig('MaxPendingTime');
-
-            const isFileTooOld =
-              now > DEFAULT_TIME &&
-              oldestFileTs > DEFAULT_TIME &&
-              diff > MaxPendingTime - 1000 * 60 * 60 * 24;
-            if (isFileTooOld && !firedOldFileEvent) {
-              firedOldFileEvent = true;
-              Instrumentation.add({
-                event: 'DashcamShowedOldFilesWarning',
-                size: total,
-                message: JSON.stringify({
-                  diff,
-                  now,
-                  oldestFileTs,
-                }),
-              });
-            }
           }
         }
       });

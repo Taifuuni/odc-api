@@ -49,6 +49,7 @@ const VALID_DASHCAM_EVENTS = new Set([
   'DashcamCommitSuccess',
   'DashcamCommitFailed',
   'DashcamReboot',
+  'DashcamDiskFreeSpace',
   'DashcamScheduledFrameKmToReprocess',
   'DashcamFirmwareUploaded',
   'DashcamFastSpeedCollection',

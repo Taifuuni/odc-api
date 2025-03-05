@@ -17,6 +17,7 @@ import { LogDbFileSize } from 'services/logDbFileSize';
 import { CommitFirmwareVersion } from 'services/commitFirmwareVersion';
 import { setSessionId, startSystemTimer } from 'util/index';
 import { initUbxSessionAndSignatures } from 'ubx/session';
+import { TrackDownloadDebtService } from 'services/trackDownloadDebt';
 import console_stamp from 'console-stamp';
 import { Instrumentation } from 'util/instrumentation';
 import { MotionModelController } from 'util/motionModel/motionModelController';
@@ -115,7 +116,7 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(DeviceInfoService);
     serviceRunner.add(InitIMUCalibrationService);
     serviceRunner.add(InitCronService);
-    // serviceRunner.add(TrackDownloadDebt);
+    serviceRunner.add(TrackDownloadDebtService);
     serviceRunner.add(LoadPrivacyService);
     serviceRunner.add(UsbStateCheckService);
     serviceRunner.add(SetSwappinessService);

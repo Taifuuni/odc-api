@@ -187,6 +187,7 @@ export type Landmark = {
   confidence: number;
   speed_label: number;
   speed_label_conf: number;
+  rowid?: number;
 };
 
 export type MapFeature = {
@@ -199,6 +200,7 @@ export type MapFeature = {
   height: number;
   class_id: number;
   class_label: string;
+  rowid?: number;
 };
 
 export type MergedLandmark = Landmark & {

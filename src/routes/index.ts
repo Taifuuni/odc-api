@@ -39,6 +39,7 @@ import networkRouter from './network';
 import previewRouter from './preview';
 import pluginRouter from './plugin';
 import aiEventsRouter from './aiEvents';
+import landmarksRouter from './landmarks';
 import instrumentationRouter from './instrumentation';
 import dataloggerRouter from './datalogger';
 import firmwareRouter from './firmware';
@@ -100,6 +101,7 @@ router.use('/plugin', pluginRouter);
 router.use('/aiEvents', aiEventsRouter);
 router.use('/gnssConcise', gnssConciseRouter);
 router.use('/zoo', modelZooRouter);
+router.use('/landmarks', landmarksRouter);
 
 router.get('/init', configureOnBoot);
 

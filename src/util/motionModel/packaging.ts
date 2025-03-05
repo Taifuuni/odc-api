@@ -136,12 +136,10 @@ export const packFrameKm = async (frameKm: FrameKM) => {
         }
       }
     }
-    // Make sure we selected at least 3 frames of interest
-    if (!Object.keys(framesOfInterest).length) {
-      frameKm.slice(0, 3).forEach((frame) => {
-        framesOfInterest[frame.image_name] = true;
-        frame.hasImage = true;
-      });
+    // Make sure we selected at least 1 frame of interest
+    if (!Object.keys(framesOfInterest).length && frameKm.length) {
+      framesOfInterest[frameKm[0].image_name] = true;
+      frameKm[0].hasImage = true;
     }
 
     const start = getLatestGnssTime();
