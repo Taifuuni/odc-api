@@ -22,14 +22,13 @@ export async function isLTEServiceEnabled() {
 }
 
 export async function isLTEHealthy() {
+    let result = false;
     try {
-        await promiseWithTimeout(dns.resolve('hivemapper.com'), 10000);
-    } catch(e: any) {
-        console.log('LTE health check failed');
-        return false;
+        result = (await getValueFromRedis(RedisLTEKeys.LTE_HEALTHY)) === 'True';
+    } catch (e) {
+        console.log('Error getting LTE health status', e);
     }
-
-    return true;
+    return result;
 }
 
 export function getIPAddressForLTE() {
