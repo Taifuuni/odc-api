@@ -110,9 +110,9 @@ function firmwareNameFromUrl(url: string) {
   return urlParts[urlParts.length - 1];
 }
 
-async function updateIsNewer(url: string) {
+async function updateIsValid(url: string) {
   const urlVersion = versionFromUrl(url);
-  if (compare(urlVersion, API_VERSION, '>')) {
+  if (!compare(urlVersion, API_VERSION, '=')) {
     return true;
   }
   return false;
@@ -375,7 +375,7 @@ export const LTEFirmwareUpdateService: IService = {
 
       const { url } = await checkForUpdates();
       lteFirmwareUpdateStatus.updateFirmware = url;
-      if (await updateIsNewer(url)) {
+      if (await updateIsValid(url)) {
         lteFirmwareUpdateStatus.updateAvailable = true;
         const { contentLength, md5sum } = await getContentLengthAndMd5Hash(url);
         lteFirmwareUpdateStatus.contentLength = contentLength;
