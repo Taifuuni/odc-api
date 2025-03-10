@@ -144,12 +144,15 @@ export const updateStats = async (fileSizeInMB: number) => {
     //Update Hourly Uploads
     const hour = parseInt(localDateTime.split('T')[1].split(':')[0], 10);
     const uploadsLastHour = await getStats(
-      LTE_UPLOADS_LAST_HOUR + hour.toString(),
+      LTE_UPLOADS_LAST_HOUR + dateToday + '-' + hour.toString(),
     );
     const newUploadsLastHour = uploadsLastHour
       ? uploadsLastHour + fileSizeInMB
       : fileSizeInMB;
-    await setStats(LTE_UPLOADS_LAST_HOUR + dateToday + '-' + hour, newUploadsLastHour);
+    await setStats(
+      LTE_UPLOADS_LAST_HOUR + dateToday + '-' + hour,
+      newUploadsLastHour,
+    );
 
     //Update Daily Uploads
     const uploadsToday = await getStats(LTE_UPLOADS_TODAY + dateToday);
