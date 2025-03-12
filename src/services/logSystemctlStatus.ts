@@ -14,6 +14,7 @@ export const LogSystemctlStatus: IService = {
             'beekeeper-plugin',
             'depthai_gate',
             'hivemapper-folder-purger',
+            'cpu-mem-logger',
           ];
       const stdout = await execAsync(`systemctl status ${services.join(' ')} --no-pager --lines=0 | grep '\\sLoaded: ' -C 1 || true`);
       console.log('Service statuses: \n', stdout);

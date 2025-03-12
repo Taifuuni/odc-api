@@ -48,6 +48,7 @@ export const DEFAULT_MODEL_PATH = '/opt/odc-api/python';
 export const MOTION_MODEL_CONFIG = '/data/mm_config.json';
 export const PRIVACY_ZONES_CONFIG = '/data/ppz.json';
 export const WEBSERVER_LOG_PATH = '/data/recording/odc-api.log';
+export const CPU_MEM_LOG_PATH = '/data/recording/cpu-mem-logger.log';
 export const EVENTS_LOG_PATH = '/data/events.log';
 export const LED_CONFIG_PATH = __dirname + '/../../../tmp/led.json';
 export const IMU_CALIBRATOR_PATH = '/opt/dashcam/bin/imucalibrator';
