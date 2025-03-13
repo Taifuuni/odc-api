@@ -395,8 +395,8 @@ export const addFramesToFrameKm = async (
           fkm_id, image_name, image_path, dx, acc_x, acc_y, acc_z, gyro_x, gyro_y, gyro_z,
           latitude, longitude, altitude, speed, 
           hdop, gdop, pdop, tdop, vdop, xdop, ydop, orientation,
-          time, system_time, satellites_used, dilution, eph, cno, heading, clock, landmarks_processed, frame_idx, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+          time, system_time, satellites_used, dilution, eph, cno, pos_confidence, heading, clock, landmarks_processed, frame_idx, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
       `;
 
       for (let i = 0; i < rows.length; i++) {
@@ -507,6 +507,7 @@ export const addFramesToFrameKm = async (
             row.dilution,
             row.eph,
             row.cno,
+            row.pos_confidence,
             row.heading,
             row.clock || 0,
             CAMERA_TYPE === CameraType.Bee ? 0 : 1,

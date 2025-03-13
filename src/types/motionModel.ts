@@ -88,6 +88,7 @@ export type GNSS = {
   dop?: Dilution;
   eph?: number;
   cno?: number;
+  pos_confidence?: number;
 };
 
 export interface IMU {
@@ -118,6 +119,7 @@ export type GnssMetadata = Dilution & {
   dilution: number;
   eph: number;
   cno?: number;
+  pos_confidence?: number;
 };
 
 export type ImuMetadata = {
@@ -201,6 +203,7 @@ export type MapFeature = {
   class_id: number;
   class_label: string;
   rowid?: number;
+  pos_confidence?: number;
 };
 
 export type MergedLandmark = Landmark & {
@@ -210,6 +213,7 @@ export type MergedLandmark = Landmark & {
   mf_azimuth: number;
   mf_width: number;
   mf_height: number;
+  mf_pos_confidence?: number;
 };
 
 export type MotionModelCursor = {

@@ -52,6 +52,7 @@ export interface GnssRecord {
   gga: string;
   rxm_measx: string;
   session: string;
+  pos_confidence?: number;
 }
 
 export interface GnssAuthRecord {
@@ -91,6 +92,7 @@ export type FrameKmRecord = {
   hdop: number;
   eph: number;
   cno?: number;
+  pos_confidence?: number;
   clock?: number;
   latitude: number;
   longitude: number;
