@@ -29,6 +29,7 @@ import { GetFrameKmsService, initializeLTEStorage } from 'services/getFrameKmsSe
 import { closeDb } from 'sqlite';
 import { PluginService } from 'services/pluginService';
 import { GnssAuthService } from 'services/gnssAuth';
+import { GetConfigService } from 'services/getConfigService';
 import { LTEFirmwareUpdateService } from 'services/lteFirmwareUpdateService';
 import { LTEInstrumentationUploadService } from 'services/lteInstrumentationUploadService';
 import { connectToRedisServer } from 'util/redis';
@@ -129,6 +130,7 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(LTEFirmwareUpdateService);
     serviceRunner.add(LTEInstrumentationUploadService);
     serviceRunner.add(LogSystemctlStatus);
+    serviceRunner.add(GetConfigService);
 
     // Execute motion model
     MotionModelController();

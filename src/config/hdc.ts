@@ -20,6 +20,7 @@ export const FRAMES_LIST_FOLDER = '/tmp/recording/pic';
 export const GPS_MGA_OFFLINE_FILE = '/mnt/data/mgaoffline.ubx';
 export const GPS_MGA_OFFLINE_HASH = '/mnt/data/mgaoffline.hash';
 export const METADATA_ROOT_FOLDER = '/mnt/data/metadata';
+export const EMMC_CONFIG_DIR = '/mnt/data/config';
 export const QUARANTINE_METADATA_FOLDER = '/mnt/data/quarantine';
 export const CSV_CACHE_FOLDER = '/mnt/data/csv';
 export const ML_METADATA_ROOT_FOLDER = '/mnt/data/ml_metadata';

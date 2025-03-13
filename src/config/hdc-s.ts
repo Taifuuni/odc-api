@@ -19,6 +19,7 @@ export const FRAMES_LIST_FOLDER = '/tmp/recording/pics';
 export const CSV_CACHE_FOLDER = '/data/recording/csv';
 export const QUARANTINE_METADATA_FOLDER = '/data/recording/quarantine';
 export const RAW_DATA_ROOT_FOLDER = '/data/raw';
+export const EMMC_CONFIG_DIR = '/data/config';
 export const STREAM_REQUEST_FOLDER =
   __dirname + '/../../../data/recording/request';
 export const GPS_ROOT_FOLDER = '/data/recording/gps';
