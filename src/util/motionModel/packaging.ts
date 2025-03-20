@@ -358,12 +358,11 @@ export const getLandmarksMetadataByFrame = async (landmarks: MergedLandmark[], f
       if (!landmarkAttributesByFrame[landmark.image_name]) {
         landmarkAttributesByFrame[landmark.image_name] = {};
       }
-      if (landmark.mf_pos_confidence) {
-        if (!landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id]) {
-          landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id] = {};
-        }
-        landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id].pos_confidence = +landmark.mf_pos_confidence.toFixed(4);
+      if (!landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id]) {
+        landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id] = {};
       }
+      landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id].pos_confidence = landmark.mf_pos_confidence ? +landmark.mf_pos_confidence.toFixed(4) : 0;
+      
       if (landmark.speed_label !== -1) {
         if (!landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id]) {
           landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id] = {};
