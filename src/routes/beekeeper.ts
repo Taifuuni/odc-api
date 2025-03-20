@@ -1,10 +1,11 @@
 import { Router, Request, Response } from 'express';
 import { getUserInfo } from 'services/getFrameKmsService';
+import { setInfoEndpointWasUsed } from 'util/framekm';
 
 const router = Router();
 
 router.get('/info', async (req: Request, res: Response) => {
-    // Set cookie
+    setInfoEndpointWasUsed(true);
     const userInfo = JSON.parse(await getUserInfo() || '{}')
     const cookie = userInfo.cookie;
     if (cookie) {

@@ -38,6 +38,7 @@ import { getLatestGnssTime } from './lock';
 import { ICameraFile } from 'types';
 import { distance } from 'util/geomath';
 import { getIsLTEUploadEnabled } from 'services/getFrameKmsService';
+import { beekeeperPluginEnabled } from 'services/gnssAuth';
 
 export const MAX_PER_FRAME_BYTES = 2 * 1000 * 1000;
 export const MIN_PER_FRAME_BYTES = 25 * 1000;
@@ -327,9 +328,16 @@ export const getNumFramesFromChunkName = (name: string) => {
   }
 };
 
+let infoEndpointWasUsed = false;
+export function setInfoEndpointWasUsed(value: boolean) {
+    infoEndpointWasUsed = value;
+}
+
 export const getMetadataFiles = async (): Promise<ICameraFile[]> => {
   try {
-    if (getIsLTEUploadEnabled()) {
+    // New app versions support beekeeper uploads. We will know if it's a new app if
+    // the beekeeper/info endpoint was used
+    if (getIsLTEUploadEnabled() || (await beekeeperPluginEnabled() && !infoEndpointWasUsed)) {
       return [];
     }
 
