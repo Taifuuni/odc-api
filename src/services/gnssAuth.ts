@@ -6,7 +6,7 @@ import { getConfig, setConfig } from 'sqlite/config';
 import { readFileSync } from 'fs';
 import fetch from 'node-fetch';
 import { BASE_URL } from 'util/lte';
-import { getAuthCookie, passCookieToStorage } from './getFrameKmsService';
+import { getAuthCookie, passCookieToStorage, passUserInfoToStorage } from './getFrameKmsService';
 
 
 interface IApiOptions {
@@ -130,6 +130,11 @@ const authenticateWithHivemapper = async (cookie: string) => {
 
   console.log('Authenticated with Hivemapper');
   console.log('Username is', fetchJson?.username || 'unknown');
+
+  await passUserInfoToStorage(JSON.stringify({
+    cookie,
+    sessionResponse: fetchJson,
+  }));
   lastAuth.setTime(Date.now());
   return true;
 };

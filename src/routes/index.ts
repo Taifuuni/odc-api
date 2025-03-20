@@ -45,6 +45,7 @@ import dataloggerRouter from './datalogger';
 import firmwareRouter from './firmware';
 import gnssConciseRouter from './gnssConcise';
 import modelZooRouter from './zoo';
+import beekeeperRouter from './beekeeper';
 import { setMostRecentPing } from 'services/heartBeat';
 import { getLatestGnssTime, getLockTime, isTimeSet } from 'util/lock';
 import {
@@ -102,6 +103,7 @@ router.use('/aiEvents', aiEventsRouter);
 router.use('/gnssConcise', gnssConciseRouter);
 router.use('/zoo', modelZooRouter);
 router.use('/landmarks', landmarksRouter);
+router.use('/beekeeper', beekeeperRouter)
 
 router.get('/init', configureOnBoot);
 
