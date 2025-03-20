@@ -1,13 +1,11 @@
 import { IService } from '../types';
-import { getDeviceInfo } from './deviceInfo';
 import { getAsync, getSensorDb } from 'sqlite';
 import { getAllPluginsForState, PluginState } from 'sqlite/plugins';
-import { getConfig, setConfig } from 'sqlite/config';
 import { readFileSync } from 'fs';
 import fetch from 'node-fetch';
-import { BASE_URL } from 'util/lte';
+import { BASE_URL, getAgent } from 'util/lte';
 import { getAuthCookie, passCookieToStorage, passUserInfoToStorage } from './getFrameKmsService';
-
+import { callHmApi } from 'util/api';
 
 interface IApiOptions {
   headers?: Record<string, string>;
@@ -24,6 +22,7 @@ const DELAY = 300; // ms
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
+// TODO: reuse callHmApi
 export const callApi = async <T>({
   endpoint,
   method,
@@ -33,7 +32,7 @@ export const callApi = async <T>({
   ...customConfig
 }: IApiOptions): Promise<T> => {
   let lastError: any;
-
+  
   const config = {
     ...customConfig,
     method,
@@ -41,6 +40,7 @@ export const callApi = async <T>({
       'Content-Type': 'application/json',
       ...(customConfig.headers as Record<string, string>),
     },
+    agent: getAgent(),
   };
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -104,8 +104,8 @@ const authenticateWithHivemapper = async (cookie: string) => {
     return true;
   }
 
-  const fetchRes = await fetch(
-    `${BASE_URL}:8443/api/companion/session`,
+  const fetchRes = await callHmApi(
+    '/companion/session',
     {
       method: 'GET',
       headers: {

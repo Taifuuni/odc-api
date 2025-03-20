@@ -51,14 +51,16 @@ const INTEGRITY_CHECK_RESULT = {
   OK: '',
 }
 
+const frameKmPackingErrorCounts = new Map<string, number>();
+
 export const packFrameKm = async (frameKm: FrameKM) => {
   console.log('Ready to pack ' + frameKm.length + ' frames');
   if (!frameKm.length) {
     return;
   }
   
-  let finalBundleName;
-  let frameKmName;
+  let finalBundleName: string | undefined;
+  let frameKmName: string | undefined;
   const deviceId = await getAnonymousID();
   try {
     const frameKmId = frameKm[0].fkm_id;
@@ -69,7 +71,7 @@ export const packFrameKm = async (frameKm: FrameKM) => {
       String(frameKmId),
     );
 
-    // We don't pack such a short framekms
+    // We don't pack such short framekms
     if (frameKm.length < 3) {
       console.log('SHORT FRAMEKM THROWN AWAY', frameKm.length);
       if (frameKm.length) {
@@ -78,7 +80,11 @@ export const packFrameKm = async (frameKm: FrameKM) => {
       return;
     }
 
-    const { isDashcamMLEnabled, isBrokenImageFixForHdcsEnabled, isDebugLogEnabled } = await getConfig(['isDashcamMLEnabled', 'isBrokenImageFixForHdcsEnabled', 'isDebugLogEnabled']);
+    const { isDashcamMLEnabled, isBrokenImageFixForHdcsEnabled, isDebugLogEnabled } = await getConfig([
+      'isDashcamMLEnabled',
+      'isBrokenImageFixForHdcsEnabled',
+      'isDebugLogEnabled'
+    ]);
     const frameWithError = frameKm.find((f) => f.error);
     const framesWithMissedML = frameKm.find((f) => !f.ml_model_hash);
     const errorFrame = frameWithError || framesWithMissedML;
@@ -105,16 +111,15 @@ export const packFrameKm = async (frameKm: FrameKM) => {
     if (landmarks?.length && isDebugLogEnabled) {
       // add map features to instrumentation, only if debug logs are enabled
       const mapFeatures = await fetchMapFeaturesByFrameKmId(frameKm[0].fkm_id || 0);
-      for (let mapFeature of mapFeatures) {
-        Instrumentation.add({
-          event: 'DashcamMapFeature',
-          message: JSON.stringify(mapFeature),
-        });
-      }
+      // for (let mapFeature of mapFeatures) {
+      //   Instrumentation.add({
+      //     event: 'DashcamMapFeature',
+      //     message: JSON.stringify(mapFeature),
+      //   });
+      // }
       console.log('DashcamMapFeature-s added of length:', mapFeatures.length);
     }
     const { landmarksByFrame, landmarkAttributesByFrame } = await getLandmarksMetadataByFrame(landmarks, frameNameSet);
-
     const exifByFrame = prepareExifPerFrame(privacyDetectionsByFrame, landmarksByFrame, landmarkAttributesByFrame);
 
     const framesOfInterest: { [key: string]: boolean } = {}
@@ -123,7 +128,6 @@ export const packFrameKm = async (frameKm: FrameKM) => {
       const exif = exifByFrame[frame.image_name];
       if (exif?.['landmarkDetections']) {
         // mark previous and next frames to be frames of interest too
-        // so there're min 3 observations for every landmark
         if (i > 0) {
           framesOfInterest[frameKm[i - 1].image_name] = true;
           frameKm[i - 1].hasImage = true;
@@ -136,14 +140,12 @@ export const packFrameKm = async (frameKm: FrameKM) => {
         }
       }
     }
-    // Make sure we selected at least 1 frame of interest
     if (!Object.keys(framesOfInterest).length && frameKm.length) {
       framesOfInterest[frameKm[0].image_name] = true;
       frameKm[0].hasImage = true;
     }
 
     const start = getLatestGnssTime();
-    // console.log('Images to pack:', frameKm.length, frameKm.map((item: FrameKmRecord) => item.image_name || ''));
     let bytesMap = await promiseWithTimeout(
       concatFrames(
         frameKm.map((item: FrameKmRecord) => item.image_name || ''),
@@ -156,7 +158,6 @@ export const packFrameKm = async (frameKm: FrameKM) => {
       ),
       30000,
     );
-    // in case if FrameKM was partially packed cause of the gap between frames
     let lastPackedClock = 0;
     if (bytesMap?.lastPackedClock) {
       lastPackedClock = bytesMap.lastPackedClock;
@@ -201,9 +202,7 @@ export const packFrameKm = async (frameKm: FrameKM) => {
         });
         if (numFrames > 10 && CAMERA_TYPE === CameraType.HdcS) {
           const frameKmCount = await getFrameKmsCount();
-          // clear the image cache
           await clearAll();
-          // restart camera-bridge
           exec('systemctl stop camera-bridge');
           repairCameraBridge({ reason: 'broken images', numFrames, totalBytes, frameKmCount });
         }
@@ -259,32 +258,43 @@ export const packFrameKm = async (frameKm: FrameKM) => {
       }
     }
     await deleteFrameKm(frameKm[0].fkm_id, lastPackedClock);
-    
+    // On successful pack, reset error count
+    frameKmPackingErrorCounts.delete(String(frameKm[0].fkm_id));
   } catch (error: unknown) {
+    // In the catch block, record the failure for this FrameKM.
+    const frameId = frameKm[0].fkm_id;
+    const currentCount = frameKmPackingErrorCounts.get(String(frameId)) || 0;
+    frameKmPackingErrorCounts.set(String(frameId), currentCount + 1);
+
+    Instrumentation.add({
+      event: 'DashcamFailedPackingFrameKm',
+      message: JSON.stringify({
+        name: finalBundleName || frameKmName,
+        reason: error || 'Motion Model Error',
+        deviceId,
+        failCount: frameKmPackingErrorCounts.get(String(frameId)),
+      }),
+    });
+    
+    // If failed 3 times, delete the FrameKM.
+    if (frameKmPackingErrorCounts.get(String(frameId))! >= 3) {
+      console.log(`FrameKM ${frameId} failed packing ${frameKmPackingErrorCounts.get(String(frameId))} times. Deleting framekm.`);
+      await deleteFrameKm(frameId);
+    }
+    
     try {
-      Instrumentation.add({
-        event: 'DashcamFailedPackingFrameKm',
-        message: JSON.stringify({
-          name: finalBundleName || frameKmName,
-          reason: error || 'Motion Model Error',
-          deviceId,
-          error,
-        }),
-      });
-      // delete metadata json if was created
-      if (existsSync(METADATA_ROOT_FOLDER + '/' + finalBundleName + '.json')) {
+      // Clean up any partially created files
+      if (finalBundleName && existsSync(METADATA_ROOT_FOLDER + '/' + finalBundleName + '.json')) {
         rmSync(METADATA_ROOT_FOLDER + '/' + finalBundleName + '.json');
       }
-      // delete bundle if was created
-      if (existsSync(FRAMEKM_ROOT_FOLDER + '/' + finalBundleName)) {
-        rmSync(FRAMEKM_ROOT_FOLDER + '/' + finalBundleName)
+      if (finalBundleName && existsSync(FRAMEKM_ROOT_FOLDER + '/' + finalBundleName)) {
+        rmSync(FRAMEKM_ROOT_FOLDER + '/' + finalBundleName);
       }
-      // delete short version of bundle if was created
-      if (existsSync(FRAMEKM_SHORT_ROOT_FOLDER + '/' + finalBundleName)) {
-        rmSync(FRAMEKM_SHORT_ROOT_FOLDER + '/' + finalBundleName)
+      if (finalBundleName && existsSync(FRAMEKM_SHORT_ROOT_FOLDER + '/' + finalBundleName)) {
+        rmSync(FRAMEKM_SHORT_ROOT_FOLDER + '/' + finalBundleName);
       }
     } catch (e: unknown) {
-      // ignore
+      // ignore any errors during cleanup
     }
     console.log(error);
   }

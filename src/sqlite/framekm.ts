@@ -5,7 +5,6 @@ import { join } from 'path';
 import { CAMERA_TYPE, FRAMES_ROOT_FOLDER, UNPROCESSED_FRAMEKM_ROOT_FOLDER } from 'config';
 import { existsSync, promises } from 'fs';
 import { isPrivateLocation } from 'util/privacy';
-import { insertErrorLog } from './error';
 import { getConfig, getCutoffIndex, getDX } from './config';
 import { CameraType } from 'types';
 import { fetchLastLandmark } from './landmarks';
@@ -428,10 +427,6 @@ export const addFramesToFrameKm = async (
             if (row.dx !== last.dx) {
               fkm_id++;
             } else if (distanceBetweenFrames > DX * cutoffIndex && !forceFrameKmSwitch) {
-              insertErrorLog(
-                'Distance between frames is more than allowed: ' +
-                  distanceBetweenFrames,
-              );
               console.log('Distance between frames is more than allowed: ' + distanceBetweenFrames);
               fkm_id++;
             }

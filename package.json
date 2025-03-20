@@ -58,6 +58,7 @@
     "glob": "^11.0.0",
     "gm": "^1.25.0",
     "hex-array": "^1.0.0",
+    "https": "^1.0.0",
     "image-size": "^1.0.2",
     "json2csv": "^6.0.0-alpha.2",
     "jsonrepair": "^3.0.3",

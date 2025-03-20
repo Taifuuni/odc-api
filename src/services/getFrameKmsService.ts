@@ -11,6 +11,7 @@ import fetch, { FetchError } from 'node-fetch';
 import path from 'path';
 import { getAsync, getDb, runAsync } from 'sqlite';
 import { Database } from 'sqlite3';
+import https from 'https';
 import { IService } from '../types';
 import {
   LAST_KNOWN_LAT,
@@ -19,7 +20,7 @@ import {
   updateStats,
 } from 'sqlite/stats';
 import {
-  BASE_URL,
+  getAgent,
   getIPAddressForLTE,
   isLTEHealthy,
   isLTEServiceEnabled,
@@ -29,8 +30,10 @@ import {
 } from 'util/lte';
 import { Instrumentation } from 'util/instrumentation';
 import { statSync } from 'fs';
+import { callHmApi } from 'util/api';
 
-const DEFAULT_PART_SIZE = 8 * 1000 * 1000; // 8MB
+const DEFAULT_PART_SIZE = 6 * 1000 * 1000; // 6MB, smaller for less timeouts
+const LEGACY_PART_SIZE = 8 * 1000 * 1000; // 8MB, for backward compatibility with already initialised framekms
 const NUM_ERRORS_TO_SWITCH_TO_WIFI = 500;
 const COOKIE_KEY = 'connect.sid';
 const USER_INFO = 'userInfo';
@@ -58,6 +61,7 @@ class FrameKmUploadError extends Error {
 interface Part {
   ETag: string;
   PartNumber: number;
+  size: number;
 }
 
 class SqlStorage {
@@ -185,12 +189,8 @@ async function getFrameKmUploadRejections() {
     console.log(
       'LTE - Framekm upload rejections empty or expired, attempting fetch',
     );
-    const cookie = await cookieStorage.getItem(COOKIE_KEY);
-    const response = await fetch(`${BASE_URL}/api/companion/globalconfig`, {
-      method: 'GET',
-      headers: {
-        Cookie: cookie,
-      },
+    const response = await callHmApi('/companion/globalconfig', {
+      method: 'GET'
     });
     if (!response.ok) {
       throw new Error(
@@ -223,7 +223,7 @@ async function postFrameKmRequest(framekm_name: string) {
     );
   }
   const framekmVersion = metadata.bundle.version || FRAMEKM_VERSION;
-  const url = `${BASE_URL}/api/framekm/request/${framekmVersion}`;
+  const url = `/framekm/request/${framekmVersion}`;
 
   const data = {
     metadata: {
@@ -245,12 +245,10 @@ async function postFrameKmRequest(framekm_name: string) {
     partSize: DEFAULT_PART_SIZE,
   };
 
-  const cookie = await cookieStorage.getItem(COOKIE_KEY);
-  const response = await fetch(url, {
+  const response = await callHmApi(url, {
     method: 'POST',
     headers: {
-      'Content-Type': 'application/json',
-      Cookie: cookie,
+      'Content-Type': 'application/json'
     },
     body: JSON.stringify(data),
   });
@@ -282,51 +280,64 @@ async function cleanup(framekm: string) {
   await fkmStorage.del(framekm);
 }
 
+const unexpectedFrameKmErrorCounts = new Map<string, number>();
+
 async function processFrameKms(requestRejectionMessages: string[]) {
   const framekms = await fkmStorage.keys();
   if (framekms.length === 0) {
-    console.log('No framekms to process');
     return;
   }
 
   for (const framekm of framekms) {
+    if ((unexpectedFrameKmErrorCounts.get(framekm) || 0) >= 5) {
+      // Prevent retrying of the same FrameKM unknown error too often. 5 times is enough.
+      continue;
+    }
     try {
-      const { status } = JSON.parse(await fkmStorage.getItem(framekm));
+      let { status } = JSON.parse(await fkmStorage.getItem(framekm));
       console.log(`Processing ${framekm} with status ${status}`);
       if (status === LteFkmStatus.INIT) {
         console.log(`Requesting ${framekm}`);
         const res = await postFrameKmRequest(framekm);
+        status = LteFkmStatus.REQUEST_SUCCESS;
         const nextState = {
-          status: LteFkmStatus.REQUEST_SUCCESS,
+          status,
           signedContentUrls: res.signedContentUrls,
           id: res.id,
           type: res.type,
         };
+        console.log(`Going to proceed with upload of ${res.type === 'short' ? 'short' : 'full'} framekm`);
         await fkmStorage.setItem(framekm, JSON.stringify(nextState));
         Instrumentation.add({
           event: 'DashcamLTEUploadEvent',
           message: JSON.stringify({
             framekm,
-            status: LteFkmStatus.REQUEST_SUCCESS,
+            status,
             signedContentUrls: res.signedContentUrls.length,
             id: res.id,
             type: res.type,
           }),
         });
-      } else if (status === LteFkmStatus.REQUEST_SUCCESS) {
+      } 
+      if (status === LteFkmStatus.REQUEST_SUCCESS) {
         console.log(`Uploading ${framekm}`);
         const { signedContentUrls, id, type } = JSON.parse(
           await fkmStorage.getItem(framekm),
         );
+        const startTime = Date.now();
         const multiparts = await uploadFrameKmToS3(
           signedContentUrls,
           id,
-          path.join(type === 'short' ? FRAMEKM_SHORT_ROOT_FOLDER : FRAMEKM_ROOT_FOLDER, framekm),
+          path.join(
+            type === 'short' ? FRAMEKM_SHORT_ROOT_FOLDER : FRAMEKM_ROOT_FOLDER,
+            framekm
+          ),
           framekm,
           DEFAULT_PART_SIZE,
         );
+        status = LteFkmStatus.UPLOAD_SUCCESS;
         const nextState = {
-          status: LteFkmStatus.UPLOAD_SUCCESS,
+          status,
           id,
           type,
           multiparts,
@@ -336,40 +347,54 @@ async function processFrameKms(requestRejectionMessages: string[]) {
           event: 'DashcamLTEUploadEvent',
           message: JSON.stringify({
             framekm,
-            status: LteFkmStatus.UPLOAD_SUCCESS,
+            status,
             id,
             type,
             multiparts: multiparts.length,
           }),
         });
-      } else if (status === LteFkmStatus.UPLOAD_SUCCESS) {
+        const uploadTime = Date.now() - startTime;
+        const size = multiparts.reduce((acc, part) => acc + (part?.size || 0), 0);
+        Instrumentation.add({
+          event: 'DashcamUploadPerformance',
+          size,
+          message: JSON.stringify({
+            framekm,
+            uploadTime,
+          }),
+        });
+      } 
+      if (status === LteFkmStatus.UPLOAD_SUCCESS) {
         console.log(`Committing ${framekm}`);
         const { id, type, multiparts } = JSON.parse(
           await fkmStorage.getItem(framekm),
         );
         await commitFrameKm(id, multiparts);
-        const fkm_path = path.join(type === 'short' ? FRAMEKM_SHORT_ROOT_FOLDER : FRAMEKM_ROOT_FOLDER, framekm);
+        const fkm_path = path.join(
+          type === 'short' ? FRAMEKM_SHORT_ROOT_FOLDER : FRAMEKM_ROOT_FOLDER,
+          framekm
+        );
         const stats = statSync(fkm_path);
         const fileSizeInMB = stats.size / (1024 * 1024);
         await updateStats(fileSizeInMB);
-        const nextState = { status: LteFkmStatus.COMMIT_SUCCESS };
+        status = LteFkmStatus.COMMIT_SUCCESS;
+        const nextState = { status };
         await fkmStorage.setItem(framekm, JSON.stringify(nextState));
         Instrumentation.add({
           event: 'DashcamLTEUploadEvent',
           message: JSON.stringify({
             framekm,
-            status: LteFkmStatus.COMMIT_SUCCESS,
+            status,
           }),
         });
-      } else if (status === LteFkmStatus.COMMIT_SUCCESS) {
+      } 
+      if (status === LteFkmStatus.COMMIT_SUCCESS) {
         console.log(`Done ${framekm}`);
         await cleanup(framekm);
       }
-      numFrameKmErrorsInARow = 0;
+      unexpectedFrameKmErrorCounts.set(framekm, 0);
     } catch (e) {
       console.log('Frame ', framekm, 'failed');
-      // FetchErrors indicate something is wrong with the network, so we should stop processing
-      // and try to recover LTE in the main loop
       if (e instanceof FetchError) {
         console.log('FetchError', e.message);
         throw e;
@@ -383,7 +408,6 @@ async function processFrameKms(requestRejectionMessages: string[]) {
             `Framekm file ${framekm} not found, deleting leftover framekm data`,
           );
           await cleanup(framekm);
-
           Instrumentation.add({
             event: 'DashcamLTEUploadEvent',
             message: JSON.stringify({
@@ -412,7 +436,6 @@ async function processFrameKms(requestRejectionMessages: string[]) {
             e.errorString,
           );
           await cleanup(framekm);
-
           Instrumentation.add({
             event: 'DashcamLTEUploadEvent',
             message: JSON.stringify({
@@ -431,8 +454,7 @@ async function processFrameKms(requestRejectionMessages: string[]) {
             'Token possibly expired, resetting framekm entry to initial state',
             framekm,
           );
-          fkmStorage.del(framekm);
-
+          await fkmStorage.del(framekm);
           Instrumentation.add({
             event: 'DashcamLTEUploadEvent',
             message: JSON.stringify({
@@ -444,10 +466,19 @@ async function processFrameKms(requestRejectionMessages: string[]) {
         }
       } else {
         console.log('Unexpected Error', e);
+        const currentCount = unexpectedFrameKmErrorCounts.get(framekm) || 0;
+        unexpectedFrameKmErrorCounts.set(framekm, currentCount + 1);
+        console.log(
+          `Framekm ${framekm} has ${unexpectedFrameKmErrorCounts.get(framekm)} unexpected error(s) so far.`
+        );
+        if (unexpectedFrameKmErrorCounts.get(framekm)! >= 5) {
+          console.log(
+            `Framekm ${framekm} has reached 5 unexpected errors. Skipping further retries this session.`
+          );
+        }
       }
 
       numFrameKmErrorsInARow++;
-
       if (numFrameKmErrorsInARow >= NUM_ERRORS_TO_SWITCH_TO_WIFI) {
         console.log('Too many framekm errors in a row, stopping processing');
         forceLTEUploadsDisabled = true;
@@ -470,6 +501,7 @@ async function uploadPartToS3(url: string, part: Buffer): Promise<string> {
       'Content-Type': 'application/octet-stream',
     },
     body: part,
+    agent: getAgent(),
   });
 
   if (!response.ok) {
@@ -486,7 +518,6 @@ async function uploadPartToS3(url: string, part: Buffer): Promise<string> {
     throw new FrameKmUploadError('ETag is null', response.status);
   }
   console.log('response etag', ETag);
-  console.log('upload part response', response);
 
   return ETag;
 }
@@ -501,10 +532,13 @@ async function uploadFrameKmToS3(
   const contents = await fs.readFile(filepath);
 
   const multiparts: Part[] = [];
+  if (partSize * signedContentUrls.length < contents.length) {
+    partSize = LEGACY_PART_SIZE; // support for framekms that were collected and initialised before 5.2.37 update
+  }
   for (let i = 0; i < signedContentUrls.length; i++) {
     const part = contents.slice(i * partSize, (i + 1) * partSize);
     const ETag = await uploadPartToS3(signedContentUrls[i], part);
-    multiparts.push({ ETag, PartNumber: i + 1 });
+    multiparts.push({ ETag, PartNumber: i + 1, size: part.length });
   }
   return multiparts;
 }
@@ -541,16 +575,14 @@ async function checkForNewFrameKms() {
 }
 
 async function commitFrameKm(id: string, multiParts: Part[]) {
-  const commitUrl = `${BASE_URL}/api/framekm/commit/${id}`;
-  const cookie = await cookieStorage.getItem(COOKIE_KEY);
-  const commitResponse = await fetch(commitUrl, {
+  const parts = multiParts.map(p => { return { ETag: p.ETag, PartNumber: p.PartNumber }; });
+  const commitResponse = await callHmApi(`/framekm/commit/${id}`, {
     method: 'PUT',
     headers: {
-      'Content-Type': 'application/json',
-      Cookie: cookie,
+      'Content-Type': 'application/json'
     },
     body: JSON.stringify({
-      parts: multiParts,
+      parts,
     }),
   });
 
@@ -637,8 +669,7 @@ export const GetFrameKmsService: IService = {
 
       await uploadLogIfIntervalPassed(
         WEBSERVER_LOG_PATH,
-        ODC_API_LOG_INTERVAL_MS,
-        cookie,
+        ODC_API_LOG_INTERVAL_MS
       );
 
       const requestRejectionMessages = await getFrameKmUploadRejections();
@@ -657,5 +688,5 @@ export const GetFrameKmsService: IService = {
       busy = false;
     }
   },
-  interval: 1000, // every 1 seconds
+  interval: 5000, // every 5 seconds, ignores execution if already in progress
 };

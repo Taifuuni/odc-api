@@ -3,13 +3,12 @@ import fs, { WriteStream } from 'fs';
 import { compare } from 'compare-versions';
 import crypto from 'crypto';
 import fetch from 'node-fetch';
-import { isLTEHealthy, promiseExec } from 'util/lte';
+import { getAgent, isLTEHealthy, promiseExec } from 'util/lte';
 import FirmwareManager, { InstallProgress, InstallStatus } from 'util/firmware';
-import { BASE_URL } from 'util/lte';
 import { API_VERSION, LTE_FIRMWARE_ROOT } from 'config';
 import { Instrumentation } from 'util/instrumentation';
 import { AbortController } from 'abort-controller';
-import { getAuthCookie } from './getFrameKmsService';
+import { callHmApi } from 'util/api';
 
 interface LTEFirmwareUpdateStatus {
   currentFirmware: string;
@@ -45,12 +44,9 @@ export function getLTEFirmwareUpdateStatus() {
 
 async function checkForTargetedUpdate() {
   try {
-    const result = await fetch(`${BASE_URL}/api/companion/getAppConfig`,
+    const result = await callHmApi('/companion/getAppConfig',
       {
         method: 'GET',
-        headers: {
-          'Cookie': await getAuthCookie(),
-        },
       }
     );
     if (!result.ok) {
@@ -81,7 +77,7 @@ async function checkForUpdates() {
 
   console.log('LTE Firmware Update -- Checking for min firmware version');
 
-  const result = await fetch(`${BASE_URL}/api/companion/getMinFirmwareBee`);
+  const result = await callHmApi('/companion/getMinFirmwareBee');
   if (!result.ok) {
     throw new Error('Failed to get min firmware version');
   }
@@ -214,6 +210,13 @@ async function createDownloadHandler(
           `Downloaded ${totalBytesDownloaded} of ${contentLength} (${percentage}%)`,
         );
       }
+
+      let progress = FirmwareManager.getInstance().getProgress();
+      if (progress.status === InstallStatus.Installing) {
+        console.log('Firmware update in progress, aborting download');
+        clearTimeout(timeoutId);
+        controller.abort();
+      }
     });
     controller.signal.addEventListener('abort', () => {
       writer.destroy(new Error('Download aborted.'));
@@ -234,6 +237,7 @@ async function downloadChunk(
   const response = await fetch(url, {
     headers,
     signal: controller.signal,
+    agent: getAgent(),
   });
 
   if (!response.ok) {
@@ -279,7 +283,6 @@ async function downloadChunks(
       },
       contentLength,
     );
-    console.log('heeerererere');
 
     const downloadedChecksum = await calculateFileMD5(chunkPath);
     if (downloadedChecksum !== chunk.md5) {
@@ -313,7 +316,7 @@ async function downloadUpdate(
 
   const firmwarePath = `${LTE_FIRMWARE_ROOT}${firmwareNameFromUrl(url)}`;
   const chunkJSONUrl = url.replace('.raucb', '.json');
-  const chunkJSON = await fetch(chunkJSONUrl);
+  const chunkJSON = await fetch(chunkJSONUrl, { agent: getAgent() });
 
   let chunkData: any = {};
   if (chunkJSON.ok) {
@@ -328,7 +331,7 @@ async function downloadUpdate(
 
 async function getContentLengthAndMd5Hash(url: string) {
   // do a head request to get the content length
-  const response = await fetch(url, { method: 'HEAD' });
+  const response = await fetch(url, { method: 'HEAD', agent: getAgent() });
   if (!response.ok) {
     throw new Error(`HTTP error! status: ${response.status}`);
   }
@@ -373,6 +376,12 @@ export const LTEFirmwareUpdateService: IService = {
         fs.mkdirSync(LTE_FIRMWARE_ROOT);
       }
 
+      let progress = FirmwareManager.getInstance().getProgress();
+      if (progress.status === InstallStatus.Installing) {
+        console.log('Firmware update in progress, skipping check');
+        return;
+      }
+
       const { url } = await checkForUpdates();
       lteFirmwareUpdateStatus.updateFirmware = url;
       if (await updateIsValid(url)) {
@@ -408,7 +417,7 @@ export const LTEFirmwareUpdateService: IService = {
 
         let progress = FirmwareManager.getInstance().getProgress();
         while (progress.status === InstallStatus.Installing) {
-          await new Promise(resolve => setTimeout(resolve, 1000));
+          await new Promise(resolve => setTimeout(resolve, 5000));
           progress = FirmwareManager.getInstance().getProgress();
           lteFirmwareUpdateStatus.progress = progress;
           console.log('Firmware update progress:', progress);
@@ -416,6 +425,7 @@ export const LTEFirmwareUpdateService: IService = {
 
         if (progress.status === InstallStatus.Failed) {
           console.log('Firmware update failed');
+          busy = false;
           return;
         }
         console.log('Firmware update complete, rebooting in 5 seconds');

@@ -6,6 +6,7 @@ import { Instrumentation } from 'util/instrumentation';
 import { getAnonymousID } from 'sqlite/deviceInfo';
 import { getDeviceInfo } from './deviceInfo';
 import { getAuthCookie } from './getFrameKmsService';
+import { callHmApi } from 'util/api';
 
 const DEFAULT_HIGHWATER = 20;
 const MAX_RECORDS_TO_UPLOAD_AT_ONCE = 400;
@@ -127,11 +128,10 @@ export const LTEInstrumentationUploadService: IService = {
 
         // send events
         try {
-          const resp = await fetch(`${BASE_URL}/api/${INSTRUMENTATION_ENDPOINT}`, {
+          const resp = await callHmApi(INSTRUMENTATION_ENDPOINT, {
             method: 'POST',
             headers: {
-              'Content-Type': 'application/json',
-              Cookie: cookie,
+              'Content-Type': 'application/json'
             },
             body: JSON.stringify(transformedEvents),
           });

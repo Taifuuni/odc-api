@@ -22,9 +22,9 @@ import {
 import * as console from 'console';
 import { isPrivateLocation } from 'util/privacy';
 import { fileExists } from 'util/index';
-import { insertErrorLog } from 'sqlite/error';
 import { getConfig } from 'sqlite/config';
 import { getIsLTEUploadEnabled } from './getFrameKmsService';
+import { isLTEHealthy } from 'util/lte';
 
 // let previousCameraResponse = '';
 let mostRecentPing = 0;
@@ -174,6 +174,10 @@ export const HeartBeatService: IService = {
         } else {
           cameraLED = BEE_COLORS.WHITE;
         }
+        // TODO: Uncomment if you want to immediately show LTE status 
+        // if (!await isLTEHealthy()) {
+        //   cameraLED = BEE_COLORS.YELLOW;
+        // }
 
         if (isGpsLock(gpsSample)) {
           gpsLED = BEE_COLORS.BLUE;
@@ -264,7 +268,6 @@ export const HeartBeatService: IService = {
             Instrumentation.add({
               event: 'DashcamLost3dLock',
             });
-            insertErrorLog('DashcamLost3dLock');
           }
           isLock = false;
 

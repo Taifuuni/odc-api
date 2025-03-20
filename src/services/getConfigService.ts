@@ -9,10 +9,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import path from 'path';
 import { EMMC_CONFIG_DIR } from 'config/bee';
 import { Instrumentation } from 'util/instrumentation';
+import { callHmApi } from 'util/api';
 
 async function getDashcamConfig(cookie: string) {
   try {
-    const response = await fetch(`${BASE_URL}/api/companion/dashcamconfig`, {
+    const response = await callHmApi('/companion/dashcamconfig', {
       method: 'GET',
       headers: {
         Cookie: cookie,

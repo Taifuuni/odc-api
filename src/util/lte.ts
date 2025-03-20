@@ -1,13 +1,13 @@
 import { promisify } from "util";
 import { exec } from 'child_process';
-import { promiseWithTimeout } from "util/index";
-import {promises as dns} from 'dns';
+import https from 'https';
 import { promises as fs, existsSync } from 'fs';
 import { getUtcTimestampString } from 'util/index';
 import { getValueFromRedis, RedisLTEKeys } from 'util/redis';
 
 import fetch from 'node-fetch';
 import * as os from 'os';
+import { callHmApi } from "./api";
 
 export const BASE_URL = 'https://hivemapper.com';
 
@@ -49,6 +49,16 @@ export function getIPAddressForLTE() {
     return null; // No IPv4 address found
 }
 
+export function getAgent() {
+    const localIP = getIPAddressForLTE();
+    if (localIP) {
+        return new https.Agent({ localAddress: localIP });
+    } else {
+        console.error('Could not determine current wwan0 IP address.');
+        return new https.Agent();
+    }
+}
+
 export async function unlinkIfExists(filepath: string) {
     try {
         await fs.unlink(filepath);
@@ -61,21 +71,20 @@ export async function unlinkIfExists(filepath: string) {
 
 let lastUploadLogTimestamp = 0;
 
-export async function uploadLogIfIntervalPassed(filePath: string, intervalMs: number, cookie: string): Promise<boolean> {
+export async function uploadLogIfIntervalPassed(filePath: string, intervalMs: number): Promise<boolean> {
     const currentTime = Date.now();
     if (!lastUploadLogTimestamp || (currentTime - lastUploadLogTimestamp > intervalMs)) {
         lastUploadLogTimestamp = currentTime;
 
         try {
-            const companionDebugUrl = `${BASE_URL}/api/companion/debug/`;
+            const companionDebugUrl = '/companion/debug/';
             let logFileContent = await fs.readFile(filePath, { encoding: 'utf-8' });
             
             let distFileName = `odc-api-${getUtcTimestampString()}.log`
-            let response = await fetch(companionDebugUrl, {
+            let response = await callHmApi(companionDebugUrl, {
                 method: 'POST',
                 headers: {
-                    'Content-Type': 'application/json',
-                    'Cookie': cookie
+                    'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({
                     log: logFileContent,
@@ -94,11 +103,10 @@ export async function uploadLogIfIntervalPassed(filePath: string, intervalMs: nu
                     logFileContent = await fs.readFile(prevFilePath, { encoding: 'utf-8' });
             
                     distFileName += '.1';
-                    response = await fetch(companionDebugUrl, {
+                    response = await callHmApi(companionDebugUrl, {
                         method: 'POST',
                         headers: {
-                            'Content-Type': 'application/json',
-                            'Cookie': cookie
+                            'Content-Type': 'application/json'
                         },
                         body: JSON.stringify({
                             log: logFileContent,

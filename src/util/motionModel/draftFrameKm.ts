@@ -10,8 +10,6 @@ import {
 } from 'util/geomath';
 import { isGnss, isImage, isImu } from 'util/sensor';
 import { CAMERA_TYPE } from 'config';
-import { insertErrorLog } from 'sqlite/error';
-import { Instrumentation } from 'util/instrumentation';
 import { getCachedValue, getDX, setFastSpeedCollectionMode } from 'sqlite/config';
 import { isCollectionUpsideDown } from 'util/index';
 
@@ -93,7 +91,6 @@ export class DraftFrameKm {
        */
       if (gnss.speed > MAX_SPEED) {
         // too fast or GPS is not accurate, cut
-        insertErrorLog('Speed is to high ' + Math.round(gnss.speed) + ' ' + Math.round(deltaTime) + ' so cutting');
         console.log('===== SPEED IS TOO HIGH, ' + gnss.speed + ', ' + deltaTime + ', CUTTING =====');
         if (!this.prevHighSpeedEvent || (Date.now() - this.prevHighSpeedEvent > 10000)) {
           this.prevHighSpeedEvent = Date.now();
@@ -117,7 +114,6 @@ export class DraftFrameKm {
 
       if (distance > getDX() * 2) {
         // travelled too far, cut
-        insertErrorLog('Travelled to far ' + Math.round(distance) + ' ' + Math.round(deltaTime)  + ' so cutting');
         console.log('===== TRAVELLED TOO FAR, ' + distance + ', ' + deltaTime  + ', CUTTING =====', this.lastGnss.time, gnss.time);
         return false;
       }

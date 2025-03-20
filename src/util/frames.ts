@@ -32,10 +32,8 @@ export const getFramesFromFS = async (from: number, to: number): Promise<IImage[
               });
               let buffer = jpgFiles.length - filteredFiles.length;
               if (buffer < 20 && jpgFiles.length > 290 && CAMERA_TYPE === CameraType.Bee) {
-                console.log("WARNING: Buffer is full!! Preventing first frame selection. They're about to be removed from RAM:");
+                // console.log("WARNING: Buffer is full!! Preventing first frame selection. They're about to be removed from RAM:");
                 filteredFiles = filteredFiles.sort((a, b) => a.system_time - b.system_time).slice(20);
-              } else {
-                console.log(`Buffer: handicap ${buffer} frames.`);
               }
 
               resolve(filteredFiles);

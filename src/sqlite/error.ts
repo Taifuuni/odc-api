@@ -1,35 +1,6 @@
 import { getDb, runAsync } from 'sqlite';
 import { ErrorRecord } from 'types/sqlite';
 
-export const fetchLastNErrorRecords = async (
-  n: number,
-): Promise<ErrorRecord[]> => {
-  const query = `SELECT * FROM error_logs ORDER BY system_time DESC LIMIT ?`;
-  const db = await getDb();
-  return new Promise((resolve, reject) => {
-    db.all(query, [n], (err: unknown, rows: ErrorRecord[]) => {
-      if (err) {
-        console.log(err);
-        reject([]);
-      } else {
-        resolve(rows);
-      }
-    });
-  });
-};
-
-export const insertErrorLog = async (message: string) => {
-  const systemTime = formatDate(new Date()); // Current system time in the specified format
-
-  const insertSQL = `INSERT OR IGNORE INTO error_logs (system_time, service_name, message) VALUES (?, ?, ?);`;
-  try {
-      await runAsync(insertSQL, [systemTime, 'odc-api', message]);
-  } catch (err) {
-      console.error("Error inserting into error_logs:", err);
-      throw err;
-  }
-};
-
 const formatDate = (date: Date) => {
   const pad = (num: number, size: number) => num.toString().padStart(size, '0');
 

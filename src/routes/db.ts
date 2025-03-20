@@ -3,7 +3,6 @@ import { Router } from 'express';
 import { copyFileSync, mkdirSync, readdirSync } from 'fs';
 import { runAsync } from 'sqlite';
 import { resetDB, resetSensorData } from 'sqlite/common';
-import { fetchLastNErrorRecords } from 'sqlite/error';
 import {
   clearAll,
   getAllFrameKms,
@@ -65,16 +64,6 @@ router.get('/magnetometer/:n', async (req, res) => {
   const { n } = req.params;
   try {
     const rows = await fetchLastNMagnetometerRecords(Number(n));
-    res.send(rows);
-  } catch (error) {
-    res.status(500).send({ error });
-  }
-});
-
-router.get('/errors/:n', async (req, res) => {
-  const { n } = req.params;
-  try {
-    const rows = await fetchLastNErrorRecords(Number(n));
     res.send(rows);
   } catch (error) {
     res.status(500).send({ error });

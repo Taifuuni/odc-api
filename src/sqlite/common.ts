@@ -3,14 +3,10 @@ import { GnssRecord, ImuRecord, MagnetometerRecord } from 'types/sqlite';
 import { fetchGnssLogsByTime } from './gnss';
 import { fetchImuLogsByTime } from './imu';
 import { getFramesFromFS } from 'util/frames';
-import { insertFrames } from './frames';
 import { getSensorDb, getFusionDb, runAsync } from 'sqlite';
 import { Instrumentation, getGnssDopKpi } from 'util/instrumentation';
 import { GnssDopKpi } from 'types/instrumentation';
-import { sleep } from 'util/index';
 import { fetchMagnetometerLogsByTime } from './magnetometer';
-import { writeFile } from 'fs';
-import { getLatestGnssTime } from 'util/lock';
 
 let accumulated = 0;
 let accumDuration = 0;
@@ -127,9 +123,6 @@ export const querySensorData = async (
           )} secs. Freq: GNSS ${GnssFreq.toFixed(1)}, IMU ${ImuFreq.toFixed(1)}, Images ${ImageFreq.toFixed(1)}`,
         );
 
-        if (images.length) {
-          await insertFrames(images);
-        }
         return { gnss, imu, images, magnetometer };
       } else {
         console.log('No valuable IMU data fetched. Waiting for buffer to catch up');
@@ -155,7 +148,6 @@ export const resetDB = async () => {
     await runAsync('DELETE FROM gnss;', [], fusionDb);
     await runAsync('DELETE FROM imu;', [], fusionDb);
     await runAsync('DELETE FROM frames;');
-    await runAsync('DELETE FROM error_logs;');
     await runAsync('DELETE FROM gnss_auth;', [], sensorDb);
     // perform VACUUM to free up the space
     await runAsync('VACUUM;');
@@ -183,7 +175,6 @@ export const resetSensorData = async () => {
     await runAsync('DELETE FROM gnss;', [], fusionDb);
     await runAsync('DELETE FROM imu;', [], fusionDb);
     await runAsync('DELETE FROM gnss_auth;', [], sensorDb);
-    await runAsync('DELETE FROM error_logs;');
     // perform VACUUM to free up the space
     await runAsync('VACUUM;');
   } catch (error) {

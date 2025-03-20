@@ -29,6 +29,12 @@ export const BEE_COLORS: { [key: string]: ILED } = {
     blue: 0,
     on: true,
   },
+  YELLOW: {
+    red: 255,
+    green: 255,
+    blue: 0,
+    on: true,
+  },
   BLACK: {
     red: 0,
     green: 0,

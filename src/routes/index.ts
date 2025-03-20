@@ -41,7 +41,6 @@ import pluginRouter from './plugin';
 import aiEventsRouter from './aiEvents';
 import landmarksRouter from './landmarks';
 import instrumentationRouter from './instrumentation';
-import dataloggerRouter from './datalogger';
 import firmwareRouter from './firmware';
 import gnssConciseRouter from './gnssConcise';
 import modelZooRouter from './zoo';
@@ -71,6 +70,7 @@ import {
 import { beekeeperPluginEnabled } from 'services/gnssAuth';
 import { BASE_URL, getLTEServiceStatus } from 'util/lte';
 import { getLTEFirmwareUpdateStatus } from 'services/lteFirmwareUpdateService';
+import { callHmApi } from 'util/api';
 
 const router = Router();
 let isAppConnected = false;
@@ -96,7 +96,6 @@ router.use('/db', dbRouter);
 router.use('/instrumentation', instrumentationRouter);
 router.use('/network', networkRouter);
 router.use('/preview', previewRouter);
-router.use('/datalogger', dataloggerRouter);
 router.use('/firmware', firmwareRouter);
 router.use('/plugin', pluginRouter);
 router.use('/aiEvents', aiEventsRouter);
@@ -334,8 +333,7 @@ router.get('/auth', async (req: Request, res: Response) => {
   }
 
   // authenticate with cookie
-  const fetchRes = await fetch(
-    `${BASE_URL}:8443/companion/session`,
+  const fetchRes = await callHmApi('/companion/session',
     {
       method: 'GET',
       headers: {
@@ -370,8 +368,7 @@ router.get('/lte-debug-check-auth', async (req: Request, res: Response) => {
   }
 
   try {
-    const fetchRes = await fetch(
-      `${BASE_URL}:8443/companion/session`,
+    const fetchRes = await callHmApi('/companion/session',
       {
         method: 'GET',
         headers: {
