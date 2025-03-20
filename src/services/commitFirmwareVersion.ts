@@ -33,7 +33,7 @@ export const CommitFirmwareVersion: IService = {
           if (healthChecksPassed) {
             // If all health checks passed, commit firmware update
             console.log('Committing the firmware');
-            exec('mender --commit', (err, stdout, stderr) => {
+            exec('mender -commit', (err, stdout, stderr) => {
               if (err) {
                 console.log('Mender Commit failed', err);
                 Instrumentation.add({
