@@ -9,7 +9,7 @@ router.get('/info', async (req: Request, res: Response) => {
     const userInfo = JSON.parse(await getUserInfo() || '{}')
     const cookie = userInfo.cookie;
     if (cookie) {
-        res.header('Set-Cookie', `connect.sid=${cookie}; SameSite=None;`);
+        res.header('Set-Cookie', `${cookie};`);
     }
     res.json({user: userInfo?.sessionResponse});
 });
