@@ -184,16 +184,16 @@ export async function getGnssAuthCredentials() {
   };
 }
 
-export const getFleetHash = async () => {
-  const result = await fetch(`http://127.0.0.1:8000/settings/fleetHash`, {
-    method: 'POST',
+export const getFleetId = async () => {
+  const result = await fetch(`http://127.0.0.1:8000/info`, {
+    method: 'GET',
   });
   if (!result.ok) {
-    console.error('Error fetching fleet hash:', result.statusText);
+    console.error('Error fetching fleetId:', result.statusText);
     return;
   }
 
-  return result.json() as Promise<{ fleetHash: string }>;
+  return result.json() as Promise<{ fleetId: string | null }>;
 };
 
 export const beekeeperPluginEnabled = async () => {
@@ -226,13 +226,13 @@ export const GnssAuthService: IService = {
         }
 
         const gnssAuthCredentials = await getGnssAuthCredentials();
-        const fleetHash = await getFleetHash();
+        const fleetIdResponse = await getFleetId();
 
         if (!gnssAuthCredentials) {
           console.log('GNSS Auth - No gnss auth credentials found');
           return;
-        } else if (!fleetHash) {
-          console.log('GNSS Auth - No fleet hash found');
+        } else if (!fleetIdResponse || !fleetIdResponse.fleetId) {
+          console.log('GNSS Auth - No fleetId found');
           return;
         } else {
           console.log('GNSS Auth - Fetching device session token');
@@ -242,7 +242,7 @@ export const GnssAuthService: IService = {
           try {
             gnssAuthJson = JSON.stringify({
               ...gnssAuthCredentials,
-              deviceFleetHash: fleetHash.fleetHash,
+              deviceFleetHash: fleetIdResponse.fleetId,
             });
           } catch (error) {
             console.error('GNSS Auth - Error parsing gnssAuthCredentials');
