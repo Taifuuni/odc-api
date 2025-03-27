@@ -37,6 +37,7 @@ const LEGACY_PART_SIZE = 8 * 1000 * 1000; // 8MB, for backward compatibility wit
 const NUM_ERRORS_TO_SWITCH_TO_WIFI = 500;
 const COOKIE_KEY = 'connect.sid';
 const USER_INFO = 'userInfo';
+const LAST_FLEET_ID = 'lastFleetId';
 const ODC_API_LOG_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
 const JSON_PARSE_ERROR = 'JSON_PARSE_ERROR';
 
@@ -173,6 +174,14 @@ export async function passUserInfoToStorage(userInfo: string) {
 
 export async function getUserInfo() {
   return await cookieStorage.getItem(USER_INFO);
+}
+
+export async function passLastFleetIdToStorage(fleetId: string) {
+  await cookieStorage.setItem(LAST_FLEET_ID, fleetId);
+}
+
+export async function getLastFleetId() {
+  return await cookieStorage.getItem(LAST_FLEET_ID);
 }
 
 // List of rejection errors. If the request fails with one of these errors, the framekm will be deleted.

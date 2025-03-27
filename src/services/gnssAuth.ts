@@ -4,7 +4,7 @@ import { getAllPluginsForState, PluginState } from 'sqlite/plugins';
 import { readFileSync } from 'fs';
 import fetch from 'node-fetch';
 import { BASE_URL, getAgent } from 'util/lte';
-import { getAuthCookie, passCookieToStorage, passUserInfoToStorage } from './getFrameKmsService';
+import { getAuthCookie, getLastFleetId, passCookieToStorage, passLastFleetIdToStorage, passUserInfoToStorage } from './getFrameKmsService';
 import { callHmApi } from 'util/api';
 
 interface IApiOptions {
@@ -202,6 +202,12 @@ export const beekeeperPluginEnabled = async () => {
   return pluginEnabled.includes('beekeeper-plugin');
 };
 
+export const clearGnssAuth = async () => {
+  await passCookieToStorage('');
+  await passUserInfoToStorage('');
+  await passLastFleetIdToStorage('');
+};
+
 let busy = false;
 export const GnssAuthService: IService = {
   execute: async () => {
@@ -215,6 +221,27 @@ export const GnssAuthService: IService = {
           return;
         }
 
+        const fleetIdResponse = await getFleetId();
+        if (fleetIdResponse && fleetIdResponse.fleetId === null) {
+          console.log('GNSS Auth - fleetId is null, clearing authentication');
+          await clearGnssAuth();
+          return;
+        }
+
+        const lastFleetId = JSON.parse(await getLastFleetId() || '{}');
+        console.log(`GNSS Auth - FleetId response: ${fleetIdResponse?.fleetId}, last fleetId: ${lastFleetId?.fleetId}`);
+        if (
+          fleetIdResponse &&
+          fleetIdResponse.fleetId &&
+          fleetIdResponse.fleetId !== lastFleetId.fleetId
+        ) {
+          console.log(
+            `GNSS Auth - FleetId changed, ${lastFleetId?.fleetId} to ${fleetIdResponse.fleetId}, clearing credentials`,
+          );
+          await clearGnssAuth();
+          await passLastFleetIdToStorage(JSON.stringify(fleetIdResponse));
+        }
+
         const oldCookie = await getAuthCookie();
         if (forceGnssAuth) {
           console.log('GNSS Auth - Forcing GNSS Auth by skipping old cookie check');
@@ -226,7 +253,6 @@ export const GnssAuthService: IService = {
         }
 
         const gnssAuthCredentials = await getGnssAuthCredentials();
-        const fleetIdResponse = await getFleetId();
 
         if (!gnssAuthCredentials) {
           console.log('GNSS Auth - No gnss auth credentials found');
