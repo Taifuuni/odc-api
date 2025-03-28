@@ -23,6 +23,7 @@ interface LTEFirmwareUpdateStatus {
   updateInstalled: boolean;
   progress?: InstallProgress;
   downloadError?: string;
+  deltaUpdateAttempts: number;
 }
 
 const lteFirmwareUpdateStatus: LTEFirmwareUpdateStatus = {
@@ -36,45 +37,35 @@ const lteFirmwareUpdateStatus: LTEFirmwareUpdateStatus = {
   updateFirmware: 'unknown',
   updateDownloaded: false,
   updateInstalled: false,
+  deltaUpdateAttempts: 0,
 };
 
-export function getLTEFirmwareUpdateStatus() {
+export const getLTEFirmwareUpdateStatus = () => {
   return lteFirmwareUpdateStatus;
-}
+};
 
-async function checkForTargetedUpdate() {
-  try {
-    const result = await callHmApi('/companion/getAppConfig',
-      {
-        method: 'GET',
-      }
+const checkForTargetedFirmwareUrl = async (): Promise<string | null> => {
+  const result = await callHmApi('/companion/getAppConfig');
+
+  if (!result.ok) {
+    console.log(
+      'LTE Firmware Update - Failed to get targeted firmware version',
     );
-    if (!result.ok) {
-      console.log('LTE Firmware Update - Failed to get targeted firmware version');
-      return null;
-    }
-    const data: any = await result.json();
-    if (!data?.appConfig?.bee) {
-      console.log('LTE Firmware Update - No targeted firmware version returned');
-      return null;
-    }
-    console.log('Bee LTE targeted firmware version: ', data.appConfig.bee);
-    return data.appConfig.bee;
-  } catch (e) {
-    console.log('LTE Firmware Update - failed to get targeted firmware version:', e);
+    throw new Error(
+      `Failed to get targeted firmware version: ${result.status}`,
+    );
+  }
+
+  const data: any = await result.json();
+  if (!data?.appConfig?.bee) {
+    console.log('LTE Firmware Update - No targeted firmware version returned');
     return null;
   }
-}
+  console.log('Bee LTE targeted firmware version: ', data.appConfig.bee);
+  return data.appConfig.bee;
+};
 
-async function checkForUpdates() {
-
-  const targetedFirmwareUrl = await checkForTargetedUpdate();
-  if (targetedFirmwareUrl !== null) {
-    return {
-      url: targetedFirmwareUrl,
-    }
-  }
-
+const getMinFirmwareUrl = async () => {
   console.log('LTE Firmware Update -- Checking for min firmware version');
 
   const result = await callHmApi('/companion/getMinFirmwareBee');
@@ -87,38 +78,84 @@ async function checkForUpdates() {
     throw new Error('No firmware version returned');
   }
 
+  if (typeof data.minFirmwareBee !== 'string') {
+    throw new Error('Firmware version is not a string');
+  }
+
   console.log('Min firmware version: ', data.minFirmwareBee);
+  return data.minFirmwareBee as string;
+};
 
-  return {
-    url: data.minFirmwareBee,
-  };
-}
+const checkForDeltaFirmwareImageUrl = async (fullUrl: string) => {
+  const target_version = versionFromUrl(fullUrl).replace(/\./g, '-');
+  const current_version = API_VERSION.replace(/\./g, '-');
+  console.log(`target_version: ${target_version}, current_version: ${current_version}`);
+  const delta_url = `https://dashcam-firmware.s3.us-west-2.amazonaws.com/beedelta/${current_version}_to_${target_version}.raucb`;
+  console.log(`Checking for delta update at ${delta_url}`);
+  const result = await fetch(delta_url, { method: 'HEAD', agent: getAgent() });
+  if (result.ok) {
+    console.log(
+      `Delta update found ${delta_url}, source: ${result.headers.get(
+        'hm-delta-update-source-version',
+      )}, target: ${result.headers.get('hm-delta-update-target-version')}`,
+    );
+    return delta_url;
+  }
+  
+  console.log('No delta update found', result.status, result.statusText);
+  return null;
+};
 
-function versionFromUrl(url: string) {
-  const urlParts = url.split('/');
-  const urlVersion = urlParts[urlParts.length - 1].split('_')[1].split('.')[0];
-  const urlVersionWithDots = urlVersion.replace(/-/g, '.');
-  return urlVersionWithDots;
-}
+const getFullFirmwareImageUrl = async () => {
+  const targetedFirmwareUrl = await checkForTargetedFirmwareUrl();
+  if (targetedFirmwareUrl !== null) {
+    return targetedFirmwareUrl;
+  }
+  return await getMinFirmwareUrl();
+};
 
-function firmwareNameFromUrl(url: string) {
+// Get the full firmware image URL from either app targeting or the global minimum version
+// Check if a delta update is available for that particular firmware version,
+// otherwise return the full image URL
+const checkForUpdates = async () => {
+  const fullImageUrl = await getFullFirmwareImageUrl();
+  const deltaImageUrl = await checkForDeltaFirmwareImageUrl(fullImageUrl);
+
+  if (deltaImageUrl && lteFirmwareUpdateStatus.deltaUpdateAttempts < 3) {
+    console.log(`Delta update available, attempt #${lteFirmwareUpdateStatus.deltaUpdateAttempts}`);
+    lteFirmwareUpdateStatus.deltaUpdateAttempts++;
+    return deltaImageUrl;
+  }
+  return fullImageUrl;
+};
+
+const versionFromUrl = (url: string) => {
+  const versionInUrl = /.*(\d{1,2}-\d{1,2}-\d{1,3}.raucb)/;
+  const versionResult = versionInUrl.exec(url);
+  if (versionResult == null) {
+    throw new Error('Version not found in URL' + url);
+  }
+  return versionResult[1].replace('.raucb', '').replace(/-/g, '.');
+};
+
+const firmwareNameFromUrl = (url: string): string => {
   const urlParts = url.split('/');
   return urlParts[urlParts.length - 1];
-}
+};
 
-async function updateIsValid(url: string) {
+const updateIsValid = async (url: string): Promise<boolean> => {
   const urlVersion = versionFromUrl(url);
   if (!compare(urlVersion, API_VERSION, '=')) {
     return true;
   }
   return false;
-}
+};
 
-async function firmwareDownloadedAndValid(
+const firmwareDownloadedAndValid = async (
   url: string,
   contentLength: number,
   md5sum: string,
-) {
+): Promise<boolean> => {
   const firmwarePath = `${LTE_FIRMWARE_ROOT}${firmwareNameFromUrl(url)}`;
   if (!fs.existsSync(firmwarePath)) {
     console.log('Firmware does not exist');
@@ -143,9 +180,9 @@ async function firmwareDownloadedAndValid(
   }
 
   return true;
-}
+};
 
-function calculateFileMD5(filePath: string) {
+const calculateFileMD5 = (filePath: string) => {
   return new Promise((resolve, reject) => {
     const hash = crypto.createHash('md5');
     const stream = fs.createReadStream(filePath);
@@ -162,13 +199,13 @@ function calculateFileMD5(filePath: string) {
       reject(err);
     });
   });
-}
+};
 
-async function createDownloadHandler(
+const createDownloadHandler = async (
   controller: AbortController,
   writer: WriteStream,
   contentLength: number,
-) {
+) => {
   return new Promise((resolve, reject) => {
     const resetTimeout = (
       timeoutId: NodeJS.Timeout | null,
@@ -211,7 +248,7 @@ async function createDownloadHandler(
         );
       }
 
-      let progress = FirmwareManager.getInstance().getProgress();
+      const progress = FirmwareManager.getInstance().getProgress();
       if (progress.status === InstallStatus.Installing) {
         console.log('Firmware update in progress, aborting download');
         clearTimeout(timeoutId);
@@ -223,14 +260,14 @@ async function createDownloadHandler(
       reject(new Error('Download aborted'));
     });
   });
-}
+};
 
-async function downloadChunk(
+const downloadChunk = async (
   url: string,
   chunkPath: string,
   headers: Record<string, string>,
   contentLength: number,
-) {
+) => {
   const writer = fs.createWriteStream(chunkPath);
   const controller = new AbortController();
 
@@ -250,14 +287,14 @@ async function downloadChunk(
 
   response.body.pipe(writer);
   await createDownloadHandler(controller, writer, contentLength);
-}
+};
 
-async function downloadChunks(
+const downloadChunks = async (
   url: string,
   firmwarePath: string,
   chunkData: any,
   contentLength: number,
-) {
+) => {
   lteFirmwareUpdateStatus.bytesDownloaded = 0;
 
   let i = 0;
@@ -303,13 +340,13 @@ async function downloadChunks(
   await promiseExec(`cat ${chunkPaths.join(' ')} > ${firmwarePath}`);
 
   // Done, md5sum check will be done before installing
-}
+};
 
-async function downloadUpdate(
+const downloadUpdate = async (
   url: string,
   contentLength: number,
   md5sum: string,
-) {
+) => {
   if (!url.endsWith('.raucb')) {
     throw new Error('Invalid firmware file extension');
   }
@@ -327,9 +364,9 @@ async function downloadUpdate(
     chunkData = { chunks: [{ start: 0, end: contentLength, md5: md5sum }] };
   }
   return downloadChunks(url, firmwarePath, chunkData, contentLength);
-}
+};
 
-async function getContentLengthAndMd5Hash(url: string) {
+const getContentLengthAndMd5Hash = async (url: string) => {
   // do a head request to get the content length
   const response = await fetch(url, { method: 'HEAD', agent: getAgent() });
   if (!response.ok) {
@@ -343,13 +380,20 @@ async function getContentLengthAndMd5Hash(url: string) {
     10,
   );
 
+  // Debug info for delta updates
+  if (response.headers.has('x-amz-source-firmware') || response.headers.has('x-amz-target-firmware')) {
+    console.log(
+      `Source firmware: ${response.headers.get('x-amz-source-firmware')}, target firmware: ${response.headers.get('x-amz-target-firmware')}`,
+    );
+  }
+
   if (!response.headers.has('x-amz-meta-md5-hash')) {
     console.log('warning: no md5 header in response');
   }
   const md5sum = response.headers.get('x-amz-meta-md5-hash') || '';
 
   return { contentLength, md5sum };
-}
+};
 
 let busy = false;
 export const LTEFirmwareUpdateService: IService = {
@@ -376,13 +420,13 @@ export const LTEFirmwareUpdateService: IService = {
         fs.mkdirSync(LTE_FIRMWARE_ROOT);
       }
 
-      let progress = FirmwareManager.getInstance().getProgress();
+      const progress = FirmwareManager.getInstance().getProgress();
       if (progress.status === InstallStatus.Installing) {
         console.log('Firmware update in progress, skipping check');
         return;
       }
 
-      const { url } = await checkForUpdates();
+      const url = await checkForUpdates();
       lteFirmwareUpdateStatus.updateFirmware = url;
       if (await updateIsValid(url)) {
         lteFirmwareUpdateStatus.updateAvailable = true;
