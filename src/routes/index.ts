@@ -71,6 +71,7 @@ import { beekeeperPluginEnabled } from 'services/gnssAuth';
 import { BASE_URL, getLTEServiceStatus } from 'util/lte';
 import { getLTEFirmwareUpdateStatus } from 'services/lteFirmwareUpdateService';
 import { callHmApi } from 'util/api';
+import { getLteDataUsageHourly } from 'util/dataUsage';
 
 const router = Router();
 let isAppConnected = false;
@@ -362,7 +363,7 @@ router.get('/lte-debug-check-auth', async (req: Request, res: Response) => {
     status: '',
   };
   if (!cookie) {
-    result.status = 'Could not find auth cookie'
+    result.status = 'Could not find auth cookie';
     res.json(result);
     return;
   }
@@ -393,6 +394,10 @@ router.get('/lte-debug-check-auth', async (req: Request, res: Response) => {
   res.json(result);
 });
 
+router.get('/lte-data-usage', async (req: Request, res: Response) => {
+  res.status(200).json(await getLteDataUsageHourly());
+});
+
 router.post('/lte-apn-config', async (req: Request, res: Response) => {
   const { apn, ip } = req.body;
   console.log('Setting APN:', apn, 'IP:', ip);
@@ -413,12 +418,18 @@ router.get('/lte-debug-info', async (req: Request, res: Response) => {
   res.json(await getLTEDebugInfo());
 });
 
-router.get('/lte-debug-fw-update-status', async (req: Request, res: Response) => {
-  res.json(await getLTEFirmwareUpdateStatus());
-});
+router.get(
+  '/lte-debug-fw-update-status',
+  async (req: Request, res: Response) => {
+    res.json(await getLTEFirmwareUpdateStatus());
+  },
+);
 
-router.get('/lte-debug-connectivity-status', async (req: Request, res: Response) => {
-  res.json(await getLTEServiceStatus());
-});
+router.get(
+  '/lte-debug-connectivity-status',
+  async (req: Request, res: Response) => {
+    res.json(await getLTEServiceStatus());
+  },
+);
 
 export default router;
