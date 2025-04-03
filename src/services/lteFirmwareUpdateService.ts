@@ -68,7 +68,7 @@ const checkForTargetedFirmwareUrl = async (): Promise<string | null> => {
 const getMinFirmwareUrl = async () => {
   console.log('LTE Firmware Update -- Checking for min firmware version');
 
-  const result = await callHmApi('/companion/getMinFirmwareBee');
+  const result = await callHmApi('/companion/getMinFirmwareBeeV2');
   if (!result.ok) {
     throw new Error('Failed to get min firmware version');
   }
