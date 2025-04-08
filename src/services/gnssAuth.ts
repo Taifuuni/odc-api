@@ -6,6 +6,7 @@ import fetch from 'node-fetch';
 import { BASE_URL, getAgent } from 'util/lte';
 import { getAuthCookie, getLastFleetId, passCookieToStorage, passLastFleetIdToStorage, passUserInfoToStorage } from './getFrameKmsService';
 import { callHmApi } from 'util/api';
+import { BEEKEEPER_PLUGIN } from 'config/bee';
 
 interface IApiOptions {
   headers?: Record<string, string>;
@@ -199,7 +200,7 @@ export const getFleetId = async () => {
 export const beekeeperPluginEnabled = async () => {
   const pluginEnabled = await getAllPluginsForState(PluginState.ENABLED) || [];
   console.log('Enabled plugins:', pluginEnabled);
-  return pluginEnabled.includes('beekeeper-plugin');
+  return pluginEnabled.includes(BEEKEEPER_PLUGIN);
 };
 
 export const clearGnssAuth = async () => {

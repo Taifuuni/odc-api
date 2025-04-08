@@ -1,13 +1,14 @@
 import { getAllPluginsForState, PluginState } from 'sqlite/plugins';
 import { IService } from '../types';
 import { execSync } from 'child_process';
+import { BEEKEEPER_PLUGIN } from 'config/bee';
 
 export const ENABLE_PLUGIN = 'systemctl enable ';
 export const START_PLUGIN = 'systemctl start ';
 export const DISABLE_PLUGIN = 'systemctl disable ';
 export const STOP_PLUGIN = 'systemctl stop ';
 
-export const allPlugins = ['beekeeper-plugin'];
+export const allPlugins = [BEEKEEPER_PLUGIN];
 
 export const startPlugin = async (plugin: string) => {
   if (!plugin) {

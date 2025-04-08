@@ -1,3 +1,4 @@
+import { BEEKEEPER_PLUGIN } from 'config/bee';
 import { IService } from '../types';
 import { execAsync } from 'util/index';
 
@@ -11,7 +12,7 @@ export const LogSystemctlStatus: IService = {
             'redis',
             'redis-handler',
             'map-ai',
-            'beekeeper-plugin',
+            BEEKEEPER_PLUGIN,
             'depthai_gate',
             'hivemapper-folder-purger',
             'cpu-mem-logger',
