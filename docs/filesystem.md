@@ -1,0 +1,168 @@
+# File Management API
+
+This module defines the API endpoints to manage files within the plugin cache directory.
+
+Files can be retrieved as static assets at:
+`http://192.168.0.10:5000/public/plugin_cache/<file_name>`
+
+## Endpoints
+
+---
+
+### POST `/file/`
+
+Creates a new file in the plugin cache directory.
+
+#### Query Parameters
+
+- `name` (required, string): The name of the file to be created.
+
+#### Request Body
+
+The raw body of the request is saved as the file content.
+
+#### Response
+
+Returns a JSON object:
+
+```json
+{ "message": "File created successfully." }
+```
+
+On error:
+
+```json
+{ "error": "Error writing file." }
+```
+
+Errors may also include:
+
+- Missing or invalid `name`
+- Invalid file path
+- Directory exceeding 500MB limit
+
+---
+
+### DELETE `/file/`
+
+Deletes a specified file from the plugin cache directory.
+
+#### Query Parameters
+
+- `name` (required, string): The name of the file to be deleted.
+
+#### Response
+
+On success:
+
+```json
+{ "message": "File deleted successfully." }
+```
+
+On error:
+
+```json
+{ "error": "File not found or could not be deleted." }
+```
+
+Errors may also include missing or invalid `name` or invalid path.
+
+---
+
+### GET `/file/purge`
+
+Purges the plugin cache directory by deleting **all** files within it.
+
+#### Response
+
+On success:
+
+```json
+{ "message": "Plugin cache directory purged successfully." }
+```
+
+On error:
+
+```json
+{ "error": "Error purging plugin cache directory." }
+```
+
+---
+
+### GET `/file/exists`
+
+Checks whether a file exists in the plugin cache directory.
+
+#### Query Parameters
+
+- `name` (required, string): The name of the file to check.
+
+#### Response
+
+Returns a JSON object:
+
+```json
+{ "exists": true }
+```
+
+or
+
+```json
+{ "exists": false }
+```
+
+On error:
+
+```json
+{ "error": "Invalid file name/path." }
+```
+
+---
+
+### GET `/file/list`
+
+Retrieves a list of all files currently in the plugin cache directory.
+
+#### Response
+
+Returns a JSON object:
+
+```json
+{ "files": ["file1.txt", "subdir/file2.txt", ...] }
+```
+
+On error:
+
+```json
+{ "error": "Unable to read plugin cache directory." }
+```
+
+---
+
+## Notes
+
+- File paths are validated to prevent path traversal.
+- File creation is limited by a maximum size of 500MB across the directory.
+
+## Examples
+```
+curl -X POST "http://192.168.0.10:5000/api/1/file/?name=subdir/test.json" \
+     -H "Content-Type: application/json" \
+     --data '{"id": 1, "class_label": "traffic-light"}'
+{"message":"File created successfully."}
+
+curl "http://192.168.0.10:5000/public/plugin_cache/subdir/test.json"
+{"id": 1, "class_label": "traffic-light"}
+
+curl "http://192.168.0.10:5000/api/1/file/exists?name=subdir/test.json"
+{"exists":true}
+
+curl "http://192.168.0.10:5000/api/1/file/list"
+{"files":["subdir/test.json"]}
+
+curl "http://192.168.0.10:5000/api/1/file/purge"
+{"message":"Plugin cache directory purged successfully."}
+
+curl "http://192.168.0.10:5000/api/1/file/list" 
+{"files":[]}
+```

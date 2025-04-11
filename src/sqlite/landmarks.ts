@@ -1,77 +1,241 @@
 import { Landmark, MapFeature, MergedLandmark } from 'types/motionModel';
 import { getAsync, getDb } from './index';
 
+export const fetchLandmarksWithMapFeatureData = async (
+  frameKmId: number,
+): Promise<MergedLandmark[]> => {
+  const query = `SELECT landmarks.*, map_features.lat as mf_lat, map_features.lon as mf_lon, map_features.alt as mf_alt, map_features.azimuth as mf_azimuth, map_features.width as mf_width, map_features.height as mf_height, map_features.pos_confidence as mf_pos_confidence FROM landmarks JOIN map_features ON landmarks.map_feature_id = map_features.id WHERE landmarks.framekm_id = ?`;
+  try {
+    const rows = await getAsync(query, [frameKmId]);
+    return rows as MergedLandmark[];
+  } catch (error) {
+    console.error('Error fetching merged landmarks:', error);
+    return [];
+  }
+};
 
-export const fetchLandmarksWithMapFeatureData = async (frameKmId: number): Promise<MergedLandmark[]> => {
-    const query = `SELECT landmarks.*, map_features.lat as mf_lat, map_features.lon as mf_lon, map_features.alt as mf_alt, map_features.azimuth as mf_azimuth, map_features.width as mf_width, map_features.height as mf_height, map_features.pos_confidence as mf_pos_confidence FROM landmarks JOIN map_features ON landmarks.map_feature_id = map_features.id WHERE landmarks.framekm_id = ?`;
-    try {
-        const rows = await getAsync(query, [frameKmId]);
-        return rows as MergedLandmark[];
-      } catch (error) {
-        console.error('Error fetching merged landmarks:', error);
-        return [];
-      }
-}
-
-export const fetchMapFeaturesByFrameKmId = async (frameKmId: number): Promise<MapFeature[]> => {
-    const query = `
+export const fetchMapFeaturesByFrameKmId = async (
+  frameKmId: number,
+): Promise<MapFeature[]> => {
+  const query = `
         SELECT DISTINCT map_features.*
         FROM map_features
         JOIN landmarks ON landmarks.map_feature_id = map_features.id
         WHERE landmarks.framekm_id = ?
     `;
-    try {
-        const rows = await getAsync(query, [frameKmId]);
-        return rows as MapFeature[];
-    } catch (error) {
-        console.error('Error fetching map features:', error);
-        return [];
-    }
-}
+  try {
+    const rows = await getAsync(query, [frameKmId]);
+    return rows as MapFeature[];
+  } catch (error) {
+    console.error('Error fetching map features:', error);
+    return [];
+  }
+};
 
-export const checkIfLandmarksReady = async (frameKmId: number): Promise<boolean> => {
-    // check if all landmarks related to framekm_id got map_feature_id assigned
-    const query = `SELECT COUNT(*) as count FROM landmarks WHERE framekm_id = ? AND map_feature_id IS NULL`;
-    const args = [frameKmId];
-    const db = await getDb();
-    return new Promise((resolve) => {
-        db.get(query, args, (err: unknown, row: { count: number }) => {
-            if (err) {
-                console.log(err);
-                resolve(false);
-            } else {
-                resolve(row.count === 0);
-            }
-        });
+export const checkIfLandmarksReady = async (
+  frameKmId: number,
+): Promise<boolean> => {
+  // check if all landmarks related to framekm_id got map_feature_id assigned
+  const query = `SELECT COUNT(*) as count FROM landmarks WHERE framekm_id = ? AND map_feature_id IS NULL`;
+  const args = [frameKmId];
+  const db = await getDb();
+  return new Promise(resolve => {
+    db.get(query, args, (err: unknown, row: { count: number }) => {
+      if (err) {
+        console.log(err);
+        resolve(false);
+      } else {
+        resolve(row.count === 0);
+      }
     });
-}
+  });
+};
 
-export const fetchLastLandmark = async (): Promise<Landmark | undefined> => {
-    const query = `SELECT rowid, * FROM landmarks ORDER BY id DESC LIMIT 1`;
-    const db = await getDb();
-    return new Promise((resolve) => {
-        db.get(query, (err: unknown, row: Landmark) => {
-            if (err) {
-                console.log(err);
-                resolve(undefined);
-            } else {
-                resolve(row);
-            }
-        });
-    });
-}
+export const fetchLastLandmark = async (
+  classLabelSet?: Set<string>
+): Promise<Landmark | undefined> => {
+  const db = await getDb();
 
-export const fetchLastMapFeature = async (): Promise<MapFeature | undefined> => {
-    const query = `SELECT rowid, * FROM map_features ORDER BY id DESC LIMIT 1`;
-    const db = await getDb();
-    return new Promise((resolve) => {
-        db.get(query, (err: unknown, row: MapFeature) => {
-            if (err) {
-                console.log(err);
-                resolve(undefined);
-            } else {
-                resolve(row);
-            }
-        });
+  let query = `SELECT rowid, * FROM landmarks`;
+  const queryParams: any[] = [];
+
+  // If classLabelSet is provided, filter by class_label
+  if (classLabelSet && classLabelSet.size > 0) {
+    const classLabels = Array.from(classLabelSet);
+    const placeholders = classLabels.map(() => '?').join(', ');
+    query += ` WHERE class_label IN (${placeholders})`;
+    queryParams.push(...classLabels);
+  }
+
+  query += ` ORDER BY id DESC LIMIT 1`;
+
+  return new Promise(resolve => {
+    db.get(query, [...queryParams], (err: unknown, row: Landmark) => {
+      if (err) {
+        console.log(err);
+        resolve(undefined);
+      } else {
+        resolve(row);
+      }
     });
-}
+  });
+};
+
+export const fetchLastMapFeature = async (
+  classLabelSet?: Set<string>
+): Promise<MapFeature | undefined> => {
+  const db = await getDb();
+
+  let query = `SELECT rowid, * FROM map_features`;
+  const queryParams: any[] = [];
+
+  // If classLabelSet is provided, filter by class_label
+  if (classLabelSet && classLabelSet.size > 0) {
+    const classLabels = Array.from(classLabelSet);
+    const placeholders = classLabels.map(() => '?').join(', ');
+    query += ` WHERE class_label IN (${placeholders})`;
+    queryParams.push(...classLabels);
+  }
+
+  query += ` ORDER BY id DESC LIMIT 1`;
+
+  return new Promise(resolve => {
+    db.get(query, [...queryParams], (err: unknown, row: MapFeature) => {
+      if (err) {
+        console.log(err);
+        resolve(undefined);
+      } else {
+        resolve(row);
+      }
+    });
+  });
+};
+
+export const fetchLandmarksWithTimestampRange = async (
+  since?: number,
+  until?: number,
+  limit?: number,
+): Promise<Array<MapFeature & { ts: number }>> => {
+  const db = await getDb();
+  let query = `
+      SELECT mf.*, MIN(l.ts) as ts
+      FROM map_features mf
+      JOIN landmarks l ON l.map_feature_id = mf.id
+    `;
+  const args: (number | string)[] = [];
+  if (since !== undefined && until !== undefined) {
+    query += ' WHERE l.ts >= ? AND l.ts <= ?';
+    args.push(since, until);
+  } else if (since !== undefined) {
+    query += ' WHERE l.ts >= ?';
+    args.push(since);
+  } else if (until !== undefined) {
+    query += ' WHERE l.ts <= ?';
+    args.push(until);
+  }
+  query += ' GROUP BY mf.id ORDER BY ts ASC';
+  if (limit !== undefined) {
+    query += ' LIMIT ?';
+    args.push(limit);
+  }
+  return new Promise((resolve, reject) => {
+    db.all(query, args, (err, rows) => {
+      if (err) {
+        console.error('Error fetching timestamp range:', err);
+        return reject(err);
+      }
+      resolve(rows as Array<MapFeature & { ts: number }>);
+    });
+  });
+};
+
+export const fetchLandmarkById = async (
+  id: number,
+): Promise<(MapFeature & { ts: number }) | null> => {
+  const db = await getDb();
+  const query = `
+      SELECT mf.*, MIN(l.ts) as ts
+      FROM map_features mf
+      JOIN landmarks l ON l.map_feature_id = mf.id
+      WHERE mf.id = ?
+      GROUP BY mf.id
+      ORDER BY ts ASC
+    `;
+  return new Promise((resolve, reject) => {
+    db.get(query, [id], (err, row) => {
+      if (err) {
+        console.error('Error fetching landmark by id:', err);
+        return reject(err);
+      }
+      resolve(row ? (row as MapFeature & { ts: number }) : null);
+    });
+  });
+};
+
+export const fetchLastNLandmarks = async (
+  n: number,
+  classLabelSet?: Set<string>, // If classLabelSet is not provided, return any class_label
+): Promise<Array<MapFeature & { ts: number }>> => {
+  const db = await getDb();
+
+  let query = `
+    SELECT mf.*, (
+      SELECT MAX(l.ts)
+      FROM landmarks l
+      WHERE l.map_feature_id = mf.id
+    ) as ts
+    FROM map_features mf
+  `;
+
+  const queryParams: any[] = [];
+
+  if (classLabelSet && classLabelSet.size > 0) {
+    const classLabels = Array.from(classLabelSet);
+    const placeholders = classLabels.map(() => '?').join(', ');
+
+    query += ` WHERE mf.class_label IN (${placeholders})`;
+    queryParams.push(...classLabels);
+  }
+
+  query += `
+    ORDER BY mf.id DESC
+    LIMIT ?
+  `;
+
+  queryParams.push(n);
+
+  return new Promise((resolve, reject) => {
+    db.all(query, queryParams, (err, rows) => {
+      if (err) {
+        console.error('Error fetching last N landmarks:', err);
+        return reject(err);
+      }
+      resolve(rows as Array<MapFeature & { ts: number }>);
+    });
+  });
+};
+
+export const fetchLandmarksFromId = async (
+  id: number,
+  limit: number,
+): Promise<Array<MapFeature & { ts: number }>> => {
+  const db = await getDb();
+  const query = `
+      SELECT mf.*, MIN(l.ts) as ts
+      FROM map_features mf
+      JOIN landmarks l ON l.map_feature_id = mf.id
+      WHERE mf.id >= ?
+      GROUP BY mf.id
+      ORDER BY mf.id ASC
+      LIMIT ?
+    `;
+  return new Promise((resolve, reject) => {
+    db.all(query, [id, limit], (err, rows) => {
+      if (err) {
+        console.error('Error fetching landmarks from id:', err);
+        return reject(err);
+      }
+      resolve(rows as Array<MapFeature & { ts: number }>);
+    });
+  });
+};

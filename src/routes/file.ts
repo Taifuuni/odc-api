@@ -1,0 +1,211 @@
+/**
+ * @module routes/file
+ * @description
+ * API endpoints to manage files within the plugin cache directory.
+ *
+ * The available endpoints are:
+ * - **POST /**: Create a file in the plugin cache directory.
+ * - **DELETE /**: Delete a specified file from the plugin cache directory.
+ * - **GET /purge**: Purge (delete all files from) the plugin cache directory.
+ *
+ * Note: Files can be retrieved as static assets at:
+ *   192.168.0.10:5000/public/plugin_cache/<file_name>
+ */
+
+import { Router, Request, Response } from 'express';
+import fs from 'fs';
+import { exec } from 'child_process';
+import path from 'path';
+
+const router = Router();
+
+const PLUGIN_CACHE_DIR = '/data/recording/plugin_cache';
+const LIMIT_BYTES = 500 * 1024 * 1024; // 500 MB limit
+
+async function getDirectorySize(directory: string): Promise<number> {
+  return new Promise<number>((resolve, reject) => {
+    exec(`du -sb ${directory}`, (error, stdout, stderr) => {
+      if (error) {
+        return reject(error);
+      }
+
+      const sizeStr = stdout.split('\t')[0];
+      const size = parseInt(sizeStr, 10);
+      resolve(size);
+    });
+  });
+}
+
+function getFilePath(fileName: string): string {
+  return path.join(PLUGIN_CACHE_DIR, fileName);
+}
+
+function isFilePathValid(filePath: string): boolean {
+  const absolutePath = path.resolve(filePath);
+  return absolutePath.startsWith(path.resolve(PLUGIN_CACHE_DIR));
+}
+
+/**
+ * POST /file/
+ * @description
+ * Creates a new file in the plugin cache directory. The file name is provided via the
+ * query parameter `name`, and the entire request body is saved as the file content.
+ * @param {Request} req - The HTTP request object (expects `req.query.name` and request body).
+ * @param {Response} res - The HTTP response object.
+ * @returns {void} Responds with a JSON message indicating success or an error message.
+ */
+router.post('/', async (req: Request, res: Response) => {
+  try {
+    const name = req.query.name as string;
+    if (!name) {
+      res.status(400).json({ error: 'Query parameter "name" is required.' });
+      return;
+    }
+    const filePath = getFilePath(name);
+    if (!isFilePathValid(filePath)) {
+      res.status(400).json({ error: 'Invalid file name/path.' });
+      return;
+    }
+    // add directory directory up to filename if doesn't exist
+    const dirPath = path.dirname(filePath);
+    if (!fs.existsSync(dirPath)) {
+      fs.mkdirSync(dirPath, { recursive: true });
+    }
+    const currentSize = await getDirectorySize(PLUGIN_CACHE_DIR);
+    if (currentSize >= LIMIT_BYTES) {
+      res
+        .status(400)
+        .json({ error: 'No space left in plugin cache directory.' });
+      return;
+    }
+
+    const data = req.body;
+
+    fs.writeFile(filePath, data, { encoding: 'utf8' }, err => {
+      if (err) {
+        console.error('Error writing file:', err);
+        res.status(500).json({ error: 'Error writing file.' });
+        return;
+      }
+      res.status(200).json({ message: 'File created successfully.' });
+    });
+  } catch (error) {
+    res.status(500).json({ error });
+  }
+});
+
+/**
+ * DELETE /file/
+ * @description
+ * Deletes a file from the plugin cache directory. The file name is specified via the query parameter `name`.
+ * Returns an error if the file cannot be found or deleted.
+ * @param {Request} req - The HTTP request object (expects `req.query.name`).
+ * @param {Response} res - The HTTP response object.
+ * @returns {void} Responds with a JSON message indicating successful deletion, or an error message.
+ */
+router.delete('/', async (req: Request, res: Response) => {
+  const name = req.query.name as string;
+  if (!name) {
+    res.status(400).json({ error: 'Query parameter "name" is required.' });
+    return;
+  }
+  const filePath = getFilePath(name);
+  if (!isFilePathValid(filePath)) {
+    res.status(400).json({ error: 'Invalid file name/path.' });
+    return;
+  }
+  fs.unlink(filePath, err => {
+    if (err) {
+      console.error('Error deleting file:', err);
+      res
+        .status(404)
+        .json({ error: 'File not found or could not be deleted.' });
+      return;
+    }
+    res.status(200).json({ message: 'File deleted successfully.' });
+  });
+});
+
+/**
+ * GET /file/purge
+ * @description
+ * Purges the plugin cache directory by deleting all files contained within it.
+ * Returns a confirmation message upon successful deletion of all files, or an error if the operation fails.
+ *
+ * @returns {void} Responds with a JSON message indicating whether the purge was successful,
+ * or an error message if the operation failed.
+ */
+router.get('/purge', async (req: Request, res: Response) => {
+  exec(`rm -rf ${PLUGIN_CACHE_DIR}/*`, (error, stdout, stderr) => {
+    if (error) {
+      console.error('Error purging plugin cache directory:', error);
+      return res
+        .status(500)
+        .json({ error: 'Error purging plugin cache directory.' });
+    }
+    res.status(200).json({ message: 'Plugin cache directory purged successfully.' });
+  });
+});
+
+/**
+ * GET /file/exists
+ * @description
+ * Checks whether a file exists in the plugin cache directory. The file name is specified
+ * via the query parameter `name`. Returns a JSON object indicating the file existence.
+ * @param {Request} req - The HTTP request object (expects `req.query.name`).
+ * @param {Response} res - The HTTP response object.
+ * @returns {void} Responds with a JSON object { exists: boolean }.
+ */
+router.get('/exists', (req: Request, res: Response) => {
+  const name = req.query.name as string;
+  if (!name) {
+    res.status(400).json({ error: 'Query parameter "name" is required.' });
+    return;
+  }
+  const filePath = getFilePath(name);
+  if (!isFilePathValid(filePath)) {
+    res.status(400).json({ error: 'Invalid file name/path.' });
+    return;
+  }
+  const exists = fs.existsSync(filePath);
+  res.json({ exists });
+});
+
+/**
+ * GET /file/list
+ * @description
+ * Retrieves the list of all files within the plugin cache directory.
+ * Returns an array containing the relative names of the files found.
+ * @param {Request} req - The HTTP request object.
+ * @param {Response} res - The HTTP response object.
+ * @returns {void} Responds with a JSON object { files: string[] } containing file names, or an error message.
+ */
+router.get('/list', (req: Request, res: Response) => {
+  try {
+    // Helper function to recursively list files from a directory.
+    function listFilesRecursively(dir: string): string[] {
+      let results: string[] = [];
+      const list = fs.readdirSync(dir);
+      list.forEach((file) => {
+        const filePath = path.join(dir, file);
+        const stat = fs.statSync(filePath);
+        if (stat.isDirectory()) {
+          results = results.concat(listFilesRecursively(filePath));
+        } else {
+          // Push the relative path from the PLUGIN_CACHE_DIR
+          results.push(path.relative(PLUGIN_CACHE_DIR, filePath));
+        }
+      });
+      return results;
+    }
+
+    const files = listFilesRecursively(PLUGIN_CACHE_DIR);
+    res.status(200).json({ files });
+  } catch (err) {
+    console.error('Error reading plugin cache directory:', err);
+    res.status(500).json({ error: 'Unable to read plugin cache directory.' });
+  }
+});
+
+
+export default router;

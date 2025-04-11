@@ -42,6 +42,7 @@ import aiEventsRouter from './aiEvents';
 import landmarksRouter from './landmarks';
 import instrumentationRouter from './instrumentation';
 import firmwareRouter from './firmware';
+import fileRouter from './file';
 import gnssConciseRouter from './gnssConcise';
 import modelZooRouter from './zoo';
 import beekeeperRouter from './beekeeper';
@@ -103,7 +104,8 @@ router.use('/aiEvents', aiEventsRouter);
 router.use('/gnssConcise', gnssConciseRouter);
 router.use('/zoo', modelZooRouter);
 router.use('/landmarks', landmarksRouter);
-router.use('/beekeeper', beekeeperRouter)
+router.use('/beekeeper', beekeeperRouter);
+router.use('/file', fileRouter);
 
 router.get('/init', configureOnBoot);
 

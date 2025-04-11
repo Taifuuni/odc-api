@@ -59,6 +59,47 @@ export const fetchLastNValidGnssConciseRecords = async (
     });
   });
 };
+
+export const fetchLatestValidGnssConciseRecordForSession = async (): Promise<Partial<GnssConciseRecord>> => {
+  const db = await getFusionDb();
+
+  // First, retrieve the session from the last row in the gnss table
+  const sessionQuery = `SELECT session FROM gnss ORDER BY id DESC LIMIT 1`;
+  const sessionRow = await new Promise<any>((resolve, reject) => {
+    db.get(sessionQuery, (err, row) => {
+      if (err) {
+        console.log(err);
+        return resolve(null);
+      }
+      resolve(row);
+    });
+  });
+
+  if (!sessionRow || !sessionRow.session) {
+    console.warn('No session found in the gnss table');
+    return {};
+  }
+
+  // Now, retrieve the latest record from gnss_concise where the session matches the one from gnss
+  const query = `
+    SELECT id, utc_time, latitude, longitude, altitude, speed, heading, cno
+    FROM gnss_concise
+    WHERE session = ? AND latitude != 0 AND longitude != 0
+      AND speed > 0 AND time_resolved = 1 AND gnss_fix_ok = 1 AND eph < 10
+    ORDER BY id DESC
+    LIMIT 1`;
+
+  return new Promise((resolve) => {
+    db.get(query, [sessionRow.session], (err, row: GnssConciseRecord) => {
+      if (err) {
+        console.log(err);
+        return resolve({});
+      }
+      resolve(row || {}); // Always return an object
+    });
+  });
+};
+
 export const fetchLastValidGnssConciseRecordsAfter = async (
   lat: number,
   lon: number,

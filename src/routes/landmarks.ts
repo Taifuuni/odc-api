@@ -1,18 +1,216 @@
+/**
+ * @module routes/landmarks
+ * @description
+ * This module defines the Landmarks router for handling API endpoints related to the
+ * object observations and associated landmarks.
+ *
+ * The available endpoints are:
+ *
+ * - **GET /latest**
+ *   Retrieves the latest (last inserted) observations and landmarks by their rowid.
+ *
+ * - **GET /**
+ *   Returns a list of landmarks joined with a representative timestamp from the
+ *   related observations. It accepts two optional query parameters:
+ *     - `since`: Unix timestamp to filter results from (inclusive).
+ *     - `until`: Unix timestamp to filter results until (inclusive).
+ *   If neither parameter is provided, the endpoint returns the last 5000 landmarks.
+ *
+ * - **GET /last/:n**
+ *   Retrieves the last *n* landmarks (in descending order based on their internal id)
+ *   along with the most recent associated observation timestamp.
+ *   - **Parameters:**
+ *       - `n` (path parameter): Specifies the number of landmarks to return.
+ *
+ * - **GET /:id**
+ *   Retrieves all landmarks starting with the specified id (inclusive) along with their
+ *   associated observation timestamps. If no landmark is found starting with the given id,
+ *   the endpoint falls back to returning the last 5000 landmarks.
+ *
+ * All endpoints return data in JSON format.
+ *
+ * @example
+ * // Retrieve landmarks with observation timestamps after 1715027100000 and before 1716034612300:
+ * GET /?since=1715027100000&until=1716034612300
+ */
+
 import { Router } from 'express';
-import { fetchLastLandmark, fetchLastMapFeature } from 'sqlite/landmarks';
+import {
+  fetchLastLandmark,
+  fetchLastMapFeature,
+  fetchLandmarksWithTimestampRange,
+  fetchLastNLandmarks,
+  fetchLandmarksFromId,
+} from 'sqlite/landmarks';
 
 const router = Router();
+const GLOBAL_LIMIT = 5000;
 
-router.get('/info', async (req, res) => {
-  try {
-    const lastLandmark = await fetchLastLandmark();
-    const lastMapFeature = await fetchLastMapFeature();
-    res.send({
-        last_landmark_id: lastLandmark?.rowid,
-        last_map_feature_id: lastMapFeature?.rowid,
+const LANDMARK_FIELDS = [
+  'id',
+  'class_label',
+  'ts',
+  'lat',
+  'lon',
+  'alt',
+  'pos_confidence',
+  'azimuth',
+];
+
+const HERE_LANDMARK_CLASS_OUTPUTS = new Set([
+  // EU and US
+  'stop-sign',
+  'traffic-light',
+
+  // EU
+  'turn-restriction',
+  'speed-sign',
+
+  // US
+  'stop-sign-back',
+  'turn-restriction-sign',
+  'regulatory-speed-sign',
+  'advisory-speed-sign',
+])
+
+function filterLandmarks(landmarks: any[]): any[] {
+  return landmarks
+    .filter(landmark =>
+      typeof landmark.class_label === 'string' &&
+      HERE_LANDMARK_CLASS_OUTPUTS.has(landmark.class_label)
+    )
+    .map(landmark => {
+      const filtered: any = {};
+      LANDMARK_FIELDS.forEach(field => {
+        if (Object.prototype.hasOwnProperty.call(landmark, field)) {
+          filtered[field] = landmark[field];
+        }
+      });
+      if (landmark.attributes && landmark.attributes !== '') {
+        try {
+          filtered.attributes = JSON.parse(landmark.attributes);
+        } catch (err) {
+          console.log(err);
+        }
+      }
+      return filtered;
     });
+}
+/**
+ * GET /landmarks/
+ * @description Retrieves landmarks with an associated observation timestamp.
+ * The endpoint supports optional filtering via two query parameters, `since` and `until`.
+ * - If both are provided, it returns landmarks with timestamps between the given values.
+ * - If only one is provided, it filters accordingly.
+ * - If neither is provided, it returns the last 5000 landmarks.
+ *
+ * @queryparam {string} [since] - Optional. The lower bound (inclusive) for unix timestamp of landmark's first observation.
+ * @queryparam {string} [until] - Optional. The upper bound (inclusive) for unix timestamp of landmark's first observation.
+ *
+ * @returns {Array<Object>} A list of landmark objects with an aggregated observation timestamp.
+ */
+router.get('/', async (req, res) => {
+  try {
+    const sinceParam = req.query.since as string;
+    const untilParam = req.query.until as string;
+
+    const since = sinceParam ? parseInt(sinceParam, 10) : undefined;
+    const until = untilParam ? parseInt(untilParam, 10) : undefined;
+
+    // If neither since nor until is provided, enforce the GLOBAL_LIMIT.
+    const limit =
+      since === undefined && until === undefined ? GLOBAL_LIMIT : undefined;
+    const data = await fetchLandmarksWithTimestampRange(since, until, limit);
+    res.send(filterLandmarks(data));
   } catch (error) {
     res.status(500).send({ error });
+  }
+});
+
+/**
+ * GET /landmarks/last/:n
+ * @description Retrieves the last N landmarks (with associated observation timestamps).
+ *
+ * @param {string} n - The number of recent landmark records to retrieve.
+ *
+ * @returns {Array<Object>} A list of landmark objects sorted by descending id order.
+ */
+router.get('/last/:n', async (req, res) => {
+  try {
+    const n = parseInt(req.params.n, 10);
+    if (isNaN(n) || n < 1) {
+      return res.status(400).send({ error: 'Invalid number provided' });
+    }
+    const data = await fetchLastNLandmarks(n, HERE_LANDMARK_CLASS_OUTPUTS);
+    res.send(filterLandmarks(data));
+  } catch (error) {
+    res.status(500).send({ error });
+  }
+});
+
+/**
+ * GET /landmarks/:id
+ * @description Retrieves all landmarks starting with the specified id (inclusive)
+ * along with their associated observation timestamps. If no landmarks are found
+ * starting with the given id, it returns the last 5000 landmarks.
+ *
+ * @param {string} id - The starting landmark identifier.
+ *
+ * @returns {Array<Object>} A list of landmark objects.
+ */
+router.get('/:id', async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) {
+      return res.status(400).send({ error: 'Invalid id provided' });
+    }
+    const landmarks = await fetchLandmarksFromId(id, GLOBAL_LIMIT);
+    if (!landmarks || landmarks.length === 0) {
+      // If no landmarks are found starting with the specified id, return the last GLOBAL_LIMIT landmarks.
+      const allData = await fetchLandmarksWithTimestampRange(
+        undefined,
+        undefined,
+        GLOBAL_LIMIT,
+      );
+      return res.send(filterLandmarks(allData));
+    }
+    res.send(filterLandmarks(landmarks));
+  } catch (error) {
+    res.status(500).send({ error });
+  }
+});
+
+/**
+ * GET /landmarks/latest
+ * @description Retrieves the latest observation and landmark IDs from the database.
+ * @returns {Object} JSON object containing:
+ *  - `last_observation_id`: The rowid of the most recent observation.
+ *  - `last_landmark_id`: The rowid of the most recent landmark.
+ */
+router.get('/latest', async (req, res) => {
+  try {
+    const lastObservation = await fetchLastLandmark(HERE_LANDMARK_CLASS_OUTPUTS);
+    const lastLandmark = await fetchLastMapFeature(HERE_LANDMARK_CLASS_OUTPUTS);
+
+    // Check if results are undefined before accessing rowid
+    const lastObservationId = lastObservation ? lastObservation.rowid : null;
+    const lastLandmarkId = lastLandmark ? lastLandmark.rowid : null;
+
+    // Handle case where either ID is missing
+    if (lastObservationId === null || lastLandmarkId === null) {
+      return res.status(404).send({
+        error: 'No observations or landmarks found within the given class label set.',
+      });
+    }
+
+    // Send the results with last_observation_id and last_landmark_id
+    res.send({
+      last_observation_id: lastObservationId,
+      last_landmark_id: lastLandmarkId,
+    });
+  } catch (error) {
+    console.error('Error fetching latest landmark or observation:', error);
+    res.status(500).send({ error: 'An error occurred while fetching the latest data.' });
   }
 });
 

@@ -1,11 +1,24 @@
 import { Router } from 'express';
-import { fetchLastNValidGnssConciseRecords, fetchLastValidGnssConciseRecordsAfter, fetchLocationForTimestamp } from 'sqlite/gnssConcise';
+import {
+  fetchLastNValidGnssConciseRecords,
+  fetchLatestValidGnssConciseRecordForSession,
+  fetchLastValidGnssConciseRecordsAfter,
+  fetchLocationForTimestamp } from 'sqlite/gnssConcise';
 const router = Router();
 
 router.get('/validGnssConcise/:n', async (req, res) => {
   const { n } = req.params;
   try {
     const rows = await fetchLastNValidGnssConciseRecords(Number(n));
+    res.send(rows);
+  } catch (error) {
+    res.status(500).send({ error });
+  }
+});
+
+router.get('/latestValid', async (req, res) => {
+  try {
+    const rows = await fetchLatestValidGnssConciseRecordForSession();
     res.send(rows);
   } catch (error) {
     res.status(500).send({ error });

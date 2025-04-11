@@ -52,6 +52,7 @@ export async function initAppServer(): Promise<Application> {
   // for the preview photos to adjust the dashcam
   app.use('/tmp', express.static(TMP_PUBLIC_FOLDER));
 
+  app.use('/api/1/file', express.text({ type: '*/*' }));
   app.use(
     busboy({
       highWaterMark: 2 * 1024 * 1024, // Set 2MiB buffer
