@@ -298,8 +298,8 @@ async function processFrameKms(requestRejectionMessages: string[]) {
   }
 
   for (const framekm of framekms) {
-    if ((unexpectedFrameKmErrorCounts.get(framekm) || 0) >= 5) {
-      // Prevent retrying of the same FrameKM unknown error too often. 5 times is enough.
+    if ((unexpectedFrameKmErrorCounts.get(framekm) || 0) >= 3) {
+      // Prevent retrying of the same FrameKM unknown error too often
       continue;
     }
     try {

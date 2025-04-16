@@ -404,7 +404,7 @@ export const LTEFirmwareUpdateService: IService = {
     try {
       busy = true;
 
-      if (lteFirmwareUpdateStatus.failedDownloadAttempts > 10) {
+      if (lteFirmwareUpdateStatus.failedDownloadAttempts > 4) {
         console.log('Too many failed firmware download attempts, aborting');
         return;
       }
