@@ -2,6 +2,7 @@ import { getAllPluginsForState, PluginState } from 'sqlite/plugins';
 import { IService } from '../types';
 import { execSync } from 'child_process';
 import { BEEKEEPER_PLUGIN } from 'config/bee';
+import { Instrumentation } from 'util/instrumentation';
 
 export const ENABLE_PLUGIN = 'systemctl enable ';
 export const START_PLUGIN = 'systemctl start ';
@@ -53,6 +54,12 @@ export const PluginService: IService = {
     if (plugins && plugins.length > 0) {
       for (let i = 0; i < plugins.length; i++) {
         await startPlugin(plugins[i]);
+        Instrumentation.add({
+          event: 'DashcamPluginStarted',
+          message: JSON.stringify({
+            plugin: plugins[i],
+          }),
+        });
       }
     }
   },

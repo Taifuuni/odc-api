@@ -8,7 +8,7 @@ import { getLatestGnssTime } from './lock';
 import { getAsync, runAsync } from 'sqlite';
 import { createReadStream } from 'fs';
 import { createInterface } from 'readline';
-import { CPU_MEM_LOG_PATH } from 'config';
+import { CPU_MEM_LOG_PATH } from 'config/bee';
 
 const VALID_DASHCAM_EVENTS = new Set([
   'DashcamLoaded',
@@ -59,6 +59,7 @@ const VALID_DASHCAM_EVENTS = new Set([
   'DashcamScheduledFrameKmToReprocess',
   'DashcamFirmwareUploaded',
   'DashcamFastSpeedCollection',
+  'DashcamPluginStarted',
   'DashcamLog',
   'DashcamLTESignalStrength',
   'DashcamLTEModeSwitch',
@@ -72,9 +73,18 @@ const VALID_DASHCAM_EVENTS = new Set([
   'DashcamLTEUploadEvent',
   'DashcamLTEConnectivityEvent',
   'DashcamLTEFirmwareUpdateEvent',
+  'DashcamBKAIEventFetched',
+  'DashcamBKRecordingSuccess',
+  'DashcamBKRecordingFailure',
+  'DashcamBKInstructionFailed',
+  'DashcamBKFleetInfo',
+  'DashcamBKInstructionStatus',
+  'DashcamBKPluginStatus',
 ]);
 
-async function readLastProcessMetrics(logFilePath: string): Promise<Record<string, any>> {
+async function readLastProcessMetrics(
+  logFilePath: string,
+): Promise<Record<string, any>> {
   const stream = createReadStream(logFilePath, { encoding: 'utf-8' });
   const rl = createInterface({ input: stream, crlfDelay: Infinity });
 
@@ -82,10 +92,10 @@ async function readLastProcessMetrics(logFilePath: string): Promise<Record<strin
   const MAX_LINES = 20; // Read only the last 100 lines
 
   for await (const line of rl) {
-      lines.push(line);
-      if (lines.length > MAX_LINES) {
-          lines.shift(); // Keep only the last MAX_LINES
-      }
+    lines.push(line);
+    if (lines.length > MAX_LINES) {
+      lines.shift(); // Keep only the last MAX_LINES
+    }
   }
 
   lines.reverse(); // Reverse for processing
@@ -96,30 +106,47 @@ async function readLastProcessMetrics(logFilePath: string): Promise<Record<strin
   const seenProcesses = new Set<string>();
 
   for (const line of lines) {
-      if (line.startsWith("timestamp,pid,process_name,cpu_percent,memory_percent,cpu_ticks,memory_rss")) {
-          break; // Stop at header row
-      }
+    if (
+      line.startsWith(
+        'timestamp,pid,process_name,cpu_percent,memory_percent,cpu_ticks,memory_rss',
+      )
+    ) {
+      break; // Stop at header row
+    }
 
-      const parts = line.split(',');
-      if (parts.length !== 7) continue;
+    const parts = line.split(',');
+    if (parts.length !== 7) continue;
 
-      const [timestamp, pid, process_name, cpu_percent, memory_percent, cpu_tick_part, memory_rss_part] = parts;
-      // replace . and - with _ to avoid issues with JSON keys
-      const process_name_key = process_name.replace(/\.|-/g, '_');
+    const [
+      timestamp,
+      pid,
+      process_name,
+      cpu_percent,
+      memory_percent,
+      cpu_tick_part,
+      memory_rss_part,
+    ] = parts;
+    // replace . and - with _ to avoid issues with JSON keys
+    const process_name_key = process_name.replace(/\.|-/g, '_');
 
-      if (seenProcesses.has(process_name_key)) {
-          break; // Stop if process name repeats
-      }
+    if (seenProcesses.has(process_name_key)) {
+      break; // Stop if process name repeats
+    }
 
-      cpuUsage[process_name_key] = parseFloat(cpu_percent);
-      memoryUsage[process_name_key] = parseFloat(memory_percent);
-      cpuTicks[process_name_key] = parseFloat(cpu_tick_part);
-      memoryRss[process_name_key] = parseFloat(memory_rss_part);
+    cpuUsage[process_name_key] = parseFloat(cpu_percent);
+    memoryUsage[process_name_key] = parseFloat(memory_percent);
+    cpuTicks[process_name_key] = parseFloat(cpu_tick_part);
+    memoryRss[process_name_key] = parseFloat(memory_rss_part);
 
-      seenProcesses.add(process_name_key);
+    seenProcesses.add(process_name_key);
   }
 
-  return { cpu_usage: cpuUsage, memory_usage: memoryUsage, cpu_ticks: cpuTicks, memory_rss: memoryRss };
+  return {
+    cpu_usage: cpuUsage,
+    memory_usage: memoryUsage,
+    cpu_ticks: cpuTicks,
+    memory_rss: memoryRss,
+  };
 }
 
 export class InstrumentationClass {
@@ -131,7 +158,6 @@ export class InstrumentationClass {
 
     try {
       getCpuLoad(async (cpuLoad: number) => {
-
         const logFilePath = CPU_MEM_LOG_PATH;
 
         const newJson = await readLastProcessMetrics(logFilePath);
@@ -279,7 +305,7 @@ export const getGnssDopKpi = (gnssArray: GnssRecord[]): GnssDopKpi => {
         'gdop',
         'rf_jam_ind',
         'eph',
-        'cno'
+        'cno',
       ];
       for (const key of dopKeys) {
         let dop = [];
@@ -302,7 +328,7 @@ export const getGnssDopKpi = (gnssArray: GnssRecord[]): GnssDopKpi => {
             median,
             sum: Number(Number(sum).toFixed(2)),
             count,
-            mean: Number(Number(sum / count).toFixed(2))
+            mean: Number(Number(sum / count).toFixed(2)),
           };
         }
       }
