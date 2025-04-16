@@ -29,6 +29,7 @@ import { GetFrameKmsService, initializeLTEStorage } from 'services/getFrameKmsSe
 import { closeDb } from 'sqlite';
 import { PluginService } from 'services/pluginService';
 import { GnssAuthService } from 'services/gnssAuth';
+import { NetworkLogService } from 'services/networkLogService';
 import { GetConfigService } from 'services/getConfigService';
 import { LTEFirmwareUpdateService } from 'services/lteFirmwareUpdateService';
 import { LTEInstrumentationUploadService } from 'services/lteInstrumentationUploadService';
@@ -127,6 +128,7 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(CommitFirmwareVersion);
     serviceRunner.add(GetFrameKmsService);
     serviceRunner.add(PluginService);
+    serviceRunner.add(NetworkLogService);
     serviceRunner.add(GnssAuthService);
     serviceRunner.add(LTEFirmwareUpdateService);
     serviceRunner.add(LTEInstrumentationUploadService);
