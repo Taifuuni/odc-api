@@ -50,6 +50,7 @@ import { ImuRecord } from 'types/sqlite';
 import { getDeviceInfo } from 'services/deviceInfo';
 import { getAnonymousID } from 'sqlite/deviceInfo';
 import { getIsLTEUploadEnabled } from 'services/getFrameKmsService';
+import { fetchGNSSLatestSample, isGpsLock } from 'services/heartBeat';
 
 const asyncExec = promisify(exec);
 
@@ -813,6 +814,7 @@ export async function getDashcamInfo() {
     api_version: API_VERSION,
     deviceId,
     lteEnabled: getIsLTEUploadEnabled(),
+    hasGnssLock: isGpsLock(await fetchGNSSLatestSample()),
     build_date:
       versionInfo && versionInfo.build_date
         ? new Date(versionInfo.build_date).toISOString()

@@ -86,7 +86,7 @@ export const isCameraBridgeServiceActive = async (): Promise<boolean> => {
   return false;
 };
 
-const fetchGNSSLatestSample = async () => {
+export const fetchGNSSLatestSample = async () => {
   let gpsSample: any = null;
 
   try {
@@ -131,7 +131,7 @@ const isFirmwareUpdateInProcess = () => {
   return existsSync(FIRMWARE_UPDATE_MARKER);
 };
 
-const isGpsLock = (gpsSample: any) => {
+export const isGpsLock = (gpsSample: any) => {
   const lock =
     gpsSample &&
     gpsSample.fix === '3D' &&
