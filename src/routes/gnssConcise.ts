@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import {
   fetchLastNValidGnssConciseRecords,
-  fetchLatestValidGnssConciseRecordForSession,
   fetchLastValidGnssConciseRecordsAfter,
-  fetchLocationForTimestamp } from 'sqlite/gnssConcise';
+  fetchLatestValidGnssConciseRecordForSession,
+  fetchLocationForTimestamp,
+  fetchLocationsForInterval,
+} from 'sqlite/gnssConcise';
 const router = Router();
 
 router.get('/validGnssConcise/:n', async (req, res) => {
@@ -35,7 +37,10 @@ router.get('/validLocationForTimestamp', async (req, res) => {
         .send({ error: 'Timestamp or session id is missing' });
     }
 
-    const rows = await fetchLocationForTimestamp(timestamp as string, sessionId as string);
+    const rows = await fetchLocationForTimestamp(
+      timestamp as string,
+      sessionId as string,
+    );
     res.send(rows);
   } catch (error) {
     res.status(500).send({ error });
@@ -60,4 +65,25 @@ router.post('/gnssConciseForSession', async (req, res) => {
     res.status(500).send({ error });
   }
 });
+
+router.get('/locationsBetween', async (req, res) => {
+  const { sessionId, startTime, endTime } = req.query;
+  try {
+    if (!sessionId || !startTime || !endTime) {
+      return res
+        .status(400)
+        .send({ error: 'Session, Start time and End time are needed' });
+    }
+
+    const rows = await fetchLocationsForInterval(
+      sessionId as string,
+      startTime as string,
+      endTime as string,
+    );
+    res.send(rows);
+  } catch (error) {
+    res.status(500).send({ error });
+  }
+});
+
 export default router;

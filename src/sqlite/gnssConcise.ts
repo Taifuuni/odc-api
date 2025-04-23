@@ -162,3 +162,41 @@ export const fetchLastValidGnssConciseRecordsAfter = async (
     });
   });
 };
+
+export const fetchLocationsForInterval = async (
+  sessionId: string,
+  startTime: string,
+  endTime: string,
+) => {
+  const query = `
+  SELECT * FROM gnss_concise 
+  WHERE 
+    (strftime('%s', system_time) * 1000 + SUBSTR(system_time, 21, 3)) BETWEEN 
+    (strftime('%s', ?) * 1000 + SUBSTR(?, 21, 3)) AND 
+    (strftime('%s', ?) * 1000 + SUBSTR(?, 21, 3))
+    AND latitude != 0 
+    AND longitude != 0 
+    AND speed > 0 
+    AND time_resolved = 1 
+    AND gnss_fix_ok = 1 
+    AND eph < 10
+    AND session = ?
+  ORDER BY id;
+`;
+  const db = await getFusionDb();
+
+  return new Promise((resolve, reject) => {
+    db.all(
+      query,
+      [startTime, startTime, endTime, endTime, sessionId],
+      (err: unknown, rows: GnssConciseRecord[]) => {
+        if (err) {
+          console.error('Error fetching locations:', err);
+          reject(err);
+        } else {
+          resolve(rows);
+        }
+      },
+    );
+  });
+};
