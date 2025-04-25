@@ -6,7 +6,9 @@ import { getSessionId, getCpuLoad, getTimeFromBoot } from 'util/index';
 import { GnssRecord } from 'types/sqlite';
 import { getLatestGnssTime } from './lock';
 import { getAsync, runAsync } from 'sqlite';
+import { access } from 'fs/promises';
 import { createReadStream } from 'fs';
+import { constants } from 'fs';
 import { createInterface } from 'readline';
 import { CPU_MEM_LOG_PATH } from 'config/bee';
 
@@ -85,6 +87,19 @@ const VALID_DASHCAM_EVENTS = new Set([
 async function readLastProcessMetrics(
   logFilePath: string,
 ): Promise<Record<string, any>> {
+  try {
+    await access(logFilePath, constants.F_OK); // Check if file exists
+  } catch {
+    // File doesn't exist, return empty data
+    console.error(`Log file not found: ${logFilePath}`);
+    return {
+      cpu_usage: {},
+      memory_usage: {},
+      cpu_ticks: {},
+      memory_rss: {},
+    };
+  }
+
   const stream = createReadStream(logFilePath, { encoding: 'utf-8' });
   const rl = createInterface({ input: stream, crlfDelay: Infinity });
 
@@ -197,7 +212,7 @@ export class InstrumentationClass {
   public async getEvents(limit = 30000): Promise<any[]> {
     try {
       const selectSQL = `
-        SELECT 
+        SELECT
           id,
           timestamp,
           firmware_version,
@@ -207,9 +222,9 @@ export class InstrumentationClass {
           size,
           cpu_load,
           message
-        FROM instrumentation 
-        WHERE sent = 0 
-        ORDER BY timestamp ASC 
+        FROM instrumentation
+        WHERE sent = 0
+        ORDER BY timestamp ASC
         LIMIT ?
       `;
 
@@ -235,8 +250,8 @@ export class InstrumentationClass {
       for (const chunk of chunks) {
         const placeholders = chunk.map(() => '?').join(',');
         const updateSQL = `
-          UPDATE instrumentation 
-          SET sent = 1 
+          UPDATE instrumentation
+          SET sent = 1
           WHERE id IN (${placeholders})
         `;
 
