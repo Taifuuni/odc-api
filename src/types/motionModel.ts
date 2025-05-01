@@ -214,6 +214,7 @@ export type MergedLandmark = Landmark & {
   mf_width: number;
   mf_height: number;
   mf_pos_confidence?: number;
+  attributes?: LandmarkAttributes;
 };
 
 export type MotionModelCursor = {

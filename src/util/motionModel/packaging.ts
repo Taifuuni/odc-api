@@ -359,14 +359,11 @@ export const getLandmarksMetadataByFrame = async (landmarks: MergedLandmark[], f
         landmarkAttributesByFrame[landmark.image_name] = {};
       }
       if (!landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id]) {
-        landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id] = {};
+        landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id] = landmark.attributes || {};
       }
       landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id].pos_confidence = landmark.mf_pos_confidence ? +landmark.mf_pos_confidence.toFixed(4) : 0;
       
       if (landmark.speed_label !== -1) {
-        if (!landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id]) {
-          landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id] = {};
-        }
         landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id].speed_label = Number(landmark.speed_label);
         landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id].speed_label_conf = landmark.speed_label_conf ? +landmark.speed_label_conf.toFixed(4) : 0;
       }
