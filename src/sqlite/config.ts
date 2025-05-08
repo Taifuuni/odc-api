@@ -35,6 +35,7 @@ const defaultConfig: SystemConfig = {
   isProcessingEnabled: true,
   isBrokenImageFixForHdcsEnabled: true,
   isEndToEndTestingEnabled: false,
+  isUSBRecordingEnabled: true,
 };
 
 const cachedConfig: { [key: string]: any } = {};

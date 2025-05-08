@@ -11,8 +11,10 @@ import { CameraType, ICameraFile } from '../types';
 import { exec, ExecException } from 'child_process';
 import { Instrumentation } from 'util/instrumentation';
 import { getLatestImageMetadata } from 'util/imageViewer';
+import { getConfig, setConfig } from 'sqlite/config';
 
 export const tmpFrameName = 'cam0pipe.jpg';
+const USB_RECORDING_CONFIG_KEY = 'isUSBRecordingEnabled';
 const router = Router();
 
 let firstFileFetched = false;
@@ -88,6 +90,33 @@ router.get('/quality', async (req: Request, res: Response) => {
     res.json({ quality: getQuality() });
   } catch (error) {
     res.json({ error });
+  }
+});
+
+router.post('/setIsUSBRecordingEnabled/:state', async (req: Request, res: Response) => {
+  try {
+    const state = req.params.state;
+    if (state !== 'true' && state !== 'false') {
+      return res.status(400).json({ error: 'Invalid state' });
+    }
+
+    // set config table
+    await setConfig(USB_RECORDING_CONFIG_KEY, state === 'true');
+    res.json({ state: state === 'true' });
+
+  } catch (error) {
+    console.error('Error setting USB recording state:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+router.get('/getIsUSBRecordingEnabled', async (req: Request, res: Response) => {
+  try {
+    const state = await getConfig(USB_RECORDING_CONFIG_KEY);
+    res.json({ state });
+  } catch (error) {
+    console.error('Error getting USB recording state:', error);
+    return res.status(500).json({ error: 'Internal server error' });
   }
 });
 

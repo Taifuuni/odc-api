@@ -62,6 +62,7 @@ export type SystemConfig = {
   isProcessingEnabled?: boolean;
   isBrokenImageFixForHdcsEnabled?: boolean;
   isEndToEndTestingEnabled?: boolean;
+  isUSBRecordingEnabled?: boolean;
 };
 
 export type GNSS = {
