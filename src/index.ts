@@ -35,6 +35,7 @@ import { LTEFirmwareUpdateService } from 'services/lteFirmwareUpdateService';
 import { LTEInstrumentationUploadService } from 'services/lteInstrumentationUploadService';
 import { connectToRedisServer } from 'util/redis';
 import { LogSystemctlStatus } from 'services/logSystemctlStatus';
+import { CleanupFramekmService } from 'services/cleanupFramekmService';
 
 export async function initAppServer(): Promise<Application> {
   const app: Application = express();
@@ -134,6 +135,7 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(LTEInstrumentationUploadService);
     serviceRunner.add(LogSystemctlStatus);
     serviceRunner.add(GetConfigService);
+    serviceRunner.add(CleanupFramekmService);
 
     // Execute motion model
     MotionModelController();

@@ -458,9 +458,9 @@ async function processFrameKms(requestRejectionMessages: string[]) {
         console.log('FrameKmUploadError', e);
         // We're assuming all 400 errors are due to expired tokens, but that's not necessarily true
         // We should add an error message check in the future to be safe.
-        if (e.status === 400) {
+        if ((e.status === 400 || e.status === 403)) {
           console.log(
-            'Token possibly expired, resetting framekm entry to initial state',
+            `Token possibly expired with error ${e.status}, resetting framekm entry to initial state`,
             framekm,
           );
           await fkmStorage.del(framekm);
