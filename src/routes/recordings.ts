@@ -12,9 +12,13 @@ import { exec, ExecException } from 'child_process';
 import { Instrumentation } from 'util/instrumentation';
 import { getLatestImageMetadata } from 'util/imageViewer';
 import { getConfig, setConfig } from 'sqlite/config';
+import { glob } from 'glob';
+import path from 'path';
+
 
 export const tmpFrameName = 'cam0pipe.jpg';
 const USB_RECORDING_CONFIG_KEY = 'isUSBRecordingEnabled';
+const VIDEO_PATH = '/data/video';
 const router = Router();
 
 let firstFileFetched = false;
@@ -119,5 +123,28 @@ router.get('/getIsUSBRecordingEnabled', async (req: Request, res: Response) => {
     return res.status(500).json({ error: 'Internal server error' });
   }
 });
+
+router.get(
+  '/video/query-by-timestamp-ms/:start?/:end?',
+  async (req: Request, res: Response) => {
+    const start = parseInt(req.params.start || '0');
+    const end = parseInt(req.params.end || String(Date.now()));
+    if (isNaN(start) || isNaN(end)) {
+      res.status(400).json({ error: 'Invalid start or end time' });
+      return;
+    }
+
+    const files = await glob('*.mp4', { cwd: VIDEO_PATH });
+    const matchingFiles: string[] = [];
+    for (const file of files) {
+      const timestamp = parseInt(file.split('.')[0]);
+      if (timestamp >= start && timestamp <= end) {
+        const filePath = path.join(VIDEO_PATH, file);
+        matchingFiles.push(filePath);
+      }
+    }
+    res.send({ files: matchingFiles });
+  },
+);
 
 export default router;
