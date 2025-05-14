@@ -6,6 +6,7 @@ import { FRAMEKM_ROOT_FOLDER, FRAMEKM_SHORT_ROOT_FOLDER, METADATA_ROOT_FOLDER } 
 import { glob } from 'glob';
 import { unlinkIfExists } from 'util/lte';
 import path from 'path';
+import { Instrumentation } from 'util/instrumentation';
 
 const cleanupFrameKm = async (metadataName: string) => {
   const framekm = path.basename(metadataName, '.json');
@@ -13,6 +14,8 @@ const cleanupFrameKm = async (metadataName: string) => {
   await unlinkIfExists(path.join(FRAMEKM_SHORT_ROOT_FOLDER, framekm));
   await unlinkIfExists(path.join(METADATA_ROOT_FOLDER, framekm) + '.json');
 };
+
+const MAX_ELAPSED_TIME = 10 * 24 * 60 * 60 * 1000; // 10 days in milliseconds
 
 let cleanupRanOnce = false;
 
@@ -36,10 +39,12 @@ export const CleanupFramekmService: IService = {
       console.log(`Current GPS time: ${currentGpsTime}`);
 
       const metadataFiles = await glob(`${METADATA_ROOT_FOLDER}/*.json`);
-      const dates = [];
+      const deletedFrameKms = [];
+      const skippedFrameKms = [];
       for (const metadatafile of metadataFiles) {
         const match = metadatafile.match(/km_(\d{8}_\d{6})/);
         if (!match) {
+          skippedFrameKms.push(metadatafile);
           console.log(`Invalid file name: ${metadatafile}`);
           continue;
         }
@@ -53,21 +58,36 @@ export const CleanupFramekmService: IService = {
         );
       
         const timestampMs = new Date(formatted).getTime();
-        console.log("Timestamp in ms:", timestampMs);
-        dates.push({fileName: metadatafile, timestampMs: timestampMs});
-      }
-      
-      for (const {fileName, timestampMs} of dates) {
-        const basename = path.basename(fileName, '.json');
-        if (currentGpsTime - timestampMs > 10 * 24 * 60 * 60 * 1000) {
-          console.log(`Deleting framekm ${basename} because it's older than 10 days`);
-          await cleanupFrameKm(fileName);
+        if (isNaN(timestampMs)) {
+          skippedFrameKms.push(metadatafile);
+          console.log(`Invalid date format in file name: ${metadatafile}, skipping`);
+          continue;
+        }
+
+        if (currentGpsTime - timestampMs > MAX_ELAPSED_TIME) {
+          deletedFrameKms.push(metadatafile);
+          console.log(`Deleting framekm ${metadatafile} because it's older than 10 days`);
+          await cleanupFrameKm(metadatafile);
         }
       }
 
+      Instrumentation.add({
+        event: 'DashcamFrameKmCleanupSuccess',
+        message: JSON.stringify({
+          deletedFrameKms,
+          skippedFrameKms
+        }),
+      });
+      
       console.log('CleanupFramekmService finished');
     } catch (e: unknown) {
       console.log(e);
+      Instrumentation.add({
+        event: 'DashcamFrameKmCleanupFailure',
+        message: JSON.stringify({
+          error: e,
+        }),
+      });
     }
   },
   interval: 60000,

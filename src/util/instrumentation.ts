@@ -82,6 +82,8 @@ const VALID_DASHCAM_EVENTS = new Set([
   'DashcamBKFleetInfo',
   'DashcamBKInstructionStatus',
   'DashcamBKPluginStatus',
+  'DashcamFrameKmCleanupSuccess',
+  'DashcamFrameKmCleanupFailure',
 ]);
 
 async function readLastProcessMetrics(
