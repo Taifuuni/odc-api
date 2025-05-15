@@ -149,7 +149,7 @@ router.get('/last/:n', async (req, res) => {
 });
 
 /**
- * GET /landmarks/:id
+ * GET /landmarks/id/:id
  * @description Retrieves all landmarks starting with the specified id (inclusive)
  * along with their associated observation timestamps. If no landmarks are found
  * starting with the given id, it returns the last 5000 landmarks.
@@ -158,7 +158,7 @@ router.get('/last/:n', async (req, res) => {
  *
  * @returns {Array<Object>} A list of landmark objects.
  */
-router.get('/:id', async (req, res) => {
+router.get('/id/:id', async (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);
     if (isNaN(id)) {
@@ -205,8 +205,8 @@ router.get('/latest', async (req, res) => {
 
     // Send the results with last_observation_id and last_landmark_id
     res.send({
-      last_observation_id: lastObservationId,
-      last_landmark_id: lastLandmarkId,
+      last_observation: lastObservation,
+      last_landmark: lastLandmark,
     });
   } catch (error) {
     console.error('Error fetching latest landmark or observation:', error);

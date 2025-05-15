@@ -82,7 +82,7 @@ export const fetchLatestValidGnssConciseRecordForSession = async (): Promise<Par
 
   // Now, retrieve the latest record from gnss_concise where the session matches the one from gnss
   const query = `
-    SELECT id, utc_time, latitude, longitude, altitude, speed, heading, cno
+    SELECT id, utc_time, latitude, longitude
     FROM gnss_concise
     WHERE session = ? AND latitude != 0 AND longitude != 0
       AND speed > 0 AND time_resolved = 1 AND gnss_fix_ok = 1 AND eph < 10
@@ -189,6 +189,41 @@ export const fetchLocationsForInterval = async (
     db.all(
       query,
       [startTime, startTime, endTime, endTime, sessionId],
+      (err: unknown, rows: GnssConciseRecord[]) => {
+        if (err) {
+          console.error('Error fetching locations:', err);
+          reject(err);
+        } else {
+          resolve(rows);
+        }
+      },
+    );
+  });
+};
+
+export const fetchLocationsForUtcTimeInterval = async (
+  startTime: string,
+  endTime: string,
+) => {
+  const query = `
+  SELECT id, utc_time, latitude, longitude FROM gnss_concise
+  WHERE
+    utc_time >= ?
+    AND utc_time <= ?
+    AND latitude != 0
+    AND longitude != 0
+    AND speed > 0
+    AND time_resolved = 1
+    AND gnss_fix_ok = 1
+    AND eph < 10
+  ORDER BY id;
+`;
+  const db = await getFusionDb();
+
+  return new Promise((resolve, reject) => {
+    db.all(
+      query,
+      [startTime, endTime],
       (err: unknown, rows: GnssConciseRecord[]) => {
         if (err) {
           console.error('Error fetching locations:', err);

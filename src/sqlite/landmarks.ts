@@ -70,7 +70,7 @@ export const fetchLastLandmark = async (
 ): Promise<Landmark | undefined> => {
   const db = await getDb();
 
-  let query = `SELECT rowid, * FROM landmarks`;
+  let query = `SELECT id AS rowid, * FROM landmarks`;
   const queryParams: any[] = [];
 
   // If classLabelSet is provided, filter by class_label
@@ -100,7 +100,7 @@ export const fetchLastMapFeature = async (
 ): Promise<MapFeature | undefined> => {
   const db = await getDb();
 
-  let query = `SELECT rowid, * FROM map_features`;
+  let query = `SELECT id AS rowid, * FROM map_features`;
   const queryParams: any[] = [];
 
   // If classLabelSet is provided, filter by class_label

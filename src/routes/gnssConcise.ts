@@ -5,6 +5,7 @@ import {
   fetchLatestValidGnssConciseRecordForSession,
   fetchLocationForTimestamp,
   fetchLocationsForInterval,
+  fetchLocationsForUtcTimeInterval,
 } from 'sqlite/gnssConcise';
 const router = Router();
 
@@ -77,6 +78,25 @@ router.get('/locationsBetween', async (req, res) => {
 
     const rows = await fetchLocationsForInterval(
       sessionId as string,
+      startTime as string,
+      endTime as string,
+    );
+    res.send(rows);
+  } catch (error) {
+    res.status(500).send({ error });
+  }
+});
+
+router.get('/locationsBetweenUtcTime', async (req, res) => {
+  const { startTime, endTime } = req.query;
+  try {
+    if (!startTime || !endTime) {
+      return res
+        .status(400)
+        .send({ error: 'Start time and End time are needed' });
+    }
+
+    const rows = await fetchLocationsForUtcTimeInterval(
       startTime as string,
       endTime as string,
     );
