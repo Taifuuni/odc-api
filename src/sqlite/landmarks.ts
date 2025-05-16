@@ -4,7 +4,7 @@ import { getAsync, getDb } from './index';
 export const fetchLandmarksWithMapFeatureData = async (
   frameKmId: number,
 ): Promise<MergedLandmark[]> => {
-  const query = `SELECT landmarks.*, map_features.lat as mf_lat, map_features.lon as mf_lon, map_features.alt as mf_alt, map_features.azimuth as mf_azimuth, map_features.width as mf_width, map_features.height as mf_height, map_features.pos_confidence as mf_pos_confidence, landmarks.attributes FROM landmarks JOIN map_features ON landmarks.map_feature_id = map_features.id WHERE landmarks.framekm_id = ?`;
+  const query = `SELECT landmarks.*, map_features.lat as mf_lat, map_features.lon as mf_lon, map_features.alt as mf_alt, map_features.azimuth as mf_azimuth, map_features.width as mf_width, map_features.height as mf_height, map_features.pos_confidence as mf_pos_confidence, landmarks.attributes, map_features.attributes as mf_attributes FROM landmarks JOIN map_features ON landmarks.map_feature_id = map_features.id WHERE landmarks.framekm_id = ?`;
   try {
     let rows: any = await getAsync(query, [frameKmId]);
 
@@ -18,6 +18,16 @@ export const fetchLandmarksWithMapFeatureData = async (
         }
       } else {
         landmark.attributes = {};
+      }
+      if (landmark.mf_attributes && landmark.mf_attributes !== '') {
+        try {
+          landmark.mf_attributes = JSON.parse(landmark.mf_attributes);
+        } catch (err) {
+          console.log(err);
+          landmark.mf_attributes = {};
+        }
+      } else {
+        landmark.mf_attributes = {};
       }
       return landmark;
     });

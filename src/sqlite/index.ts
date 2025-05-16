@@ -290,6 +290,10 @@ export const performSoftMigrations = async (db?: Database): Promise<void> => {
     `ALTER TABLE packed_framekms ADD COLUMN heading REAL DEFAULT 0;`,
     `ALTER TABLE framekms ADD COLUMN pos_confidence REAL DEFAULT 0;`,
     `ALTER TABLE packed_framekms ADD COLUMN pos_confidence REAL DEFAULT 0;`,
+    `ALTER TABLE framekms ADD COLUMN packed INTEGER DEFAULT 0;`,
+    `ALTER TABLE packed_framekms ADD COLUMN packed INTEGER DEFAULT 0;`,
+    `ALTER TABLE framekms ADD COLUMN name TEXT;`,
+    `ALTER TABLE packed_framekms ADD COLUMN name TEXT;`,
     // Add more ALTER TABLE commands here as needed
   ];
 

@@ -189,6 +189,7 @@ export type Landmark = {
   y1: number;
   y2: number;
   confidence: number;
+  pos_confidence: number;
   speed_label: number;
   speed_label_conf: number;
   rowid?: number;
@@ -206,6 +207,8 @@ export type MapFeature = {
   class_label: string;
   rowid?: number;
   pos_confidence?: number;
+  attributes?: LandmarkAttributes;
+  observedFrameIndexes?: number[];
 };
 
 export type MergedLandmark = Landmark & {
@@ -217,12 +220,23 @@ export type MergedLandmark = Landmark & {
   mf_height: number;
   mf_pos_confidence?: number;
   attributes?: LandmarkAttributes;
+  mf_attributes?: LandmarkAttributes;
 };
 
 export type MotionModelCursor = {
   gnssFilePath: string;
   imuFilePath: string;
 };
+
+export interface ILandmarkDetectionTrimmed {
+  _id: string;
+  observedFrameIndexes: number[];
+  lon: number;
+  lat: number;
+  azimuth: number;
+  classId: number;
+  attributes: LandmarkAttributes[];
+}
 
 export type DiskUsage = {
   gps?: number;

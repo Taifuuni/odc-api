@@ -65,7 +65,7 @@ export class DraftFrameKm {
       );
 
       if (deltaTime <= 0) {
-        console.log('Potential error: GPS records with no time difference');
+        // console.log('Potential error: GPS records with no time difference');
         return true;
       }
 

@@ -1,7 +1,7 @@
 #!/bin/bash
 
-if [ "$#" -ne 5 ]; then
-    echo "Usage: $0 framekm_folder metadata_folder log_file_path events_file_path framekm_short_folder"
+if [ "$#" -ne 7 ]; then
+    echo "Usage: $0 framekm_folder metadata_folder log_file_path events_file_path framekm_short_folder framekm_custom_folder landmarks_metadata_folder"
     exit 1
 fi
 
@@ -10,10 +10,12 @@ folder2="$2"
 log_file_path="$3"
 events_file_path="$4"
 framekm_short_folder="$5"
+framekm_custom_folder="$6"
+landmarks_metadata_folder="$7"
 max_lines=100000 # approximately 2MB of logs
 min_file_size=$((100 * 1024)) # 100KB
 max_file_size=$((7 * 1024 * 1024))  # 7 MB
-min_file_size_short=$((20 * 1024)) # 20KB
+min_file_size_short=$((10 * 1024)) # 20KB
 
 # Remove all empty files from folder2
 find "$folder2" -type f -empty -exec rm -f {} +
@@ -50,6 +52,28 @@ done
 find "$framekm_short_folder" -type f | while read -r file; do
     base_name=$(basename "$file")
     json_file="${folder2}/${base_name}.json"
+    
+    if [[ ! -s "$json_file" ]]; then
+        echo "Removing: $file"
+        rm -f "$file"
+    fi
+done
+
+# Repeat steps for files in custom framekm folder
+find "$framekm_custom_folder" -type f | while read -r file; do
+    base_name=$(basename "$file")
+    json_file="${folder2}/${base_name}.json"
+    
+    if [[ ! -s "$json_file" ]]; then
+        echo "Removing: $file"
+        rm -f "$file"
+    fi
+done
+
+# Repeat steps for files in landmarks metadata folder
+find "$landmarks_metadata_folder" -type f | while read -r file; do
+    base_name=$(basename "$file")
+    json_file="${folder2}/${base_name}"
     
     if [[ ! -s "$json_file" ]]; then
         echo "Removing: $file"

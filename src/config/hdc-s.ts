@@ -11,6 +11,7 @@ export const TMP_PUBLIC_FOLDER = '/tmp/recording';
 export const FRAMES_ROOT_FOLDER = '/tmp/recording/pics';
 export const FRAMEKM_ROOT_FOLDER = '/data/recording/framekm';
 export const FRAMEKM_SHORT_ROOT_FOLDER = '/data/recording/framekm_short';
+export const FRAMEKM_CUSTOM_ROOT_FOLDER = '/data/recording/framekm_custom';
 export const ML_METADATA_ROOT_FOLDER = '/data/recording/ml_metadata';
 export const UNPROCESSED_FRAMEKM_ROOT_FOLDER = '/data/recording/unprocessed_framekm';
 export const DB_PATH = '/data/recording/data-logger.v1.4.5.db';
@@ -24,6 +25,7 @@ export const STREAM_REQUEST_FOLDER =
   __dirname + '/../../../data/recording/request';
 export const GPS_ROOT_FOLDER = '/data/recording/gps';
 export const METADATA_ROOT_FOLDER = '/data/recording/metadata';
+export const LANDMARKS_METADATA_ROOT_FOLDER = '/data/recording/landmarks';
 export const UNPROCESSED_METADATA_ROOT_FOLDER = '/data/recording/unprocessed_metadata';
 export const GPS_LATEST_SAMPLE =
   __dirname + '/../../../data/recording/gps/latest.log';

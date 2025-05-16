@@ -25,7 +25,7 @@ export const isFrameKmComplete = async (
 
 export const getFramesCount = async (): Promise<number> => {
   try {
-    const row: any = await getAsync('SELECT COUNT(*) AS count FROM framekms;');
+    const row: any = await getAsync('SELECT COUNT(*) AS count FROM framekms WHERE packed = 0;');
     return row.length ? row[0].count : 0;
   } catch (error) {
     console.error('Error checking frames count:', error);
@@ -60,7 +60,7 @@ export const getEstimatedProcessingTime = async (): Promise<number> => {
 export const getFrameKmsCount = async (mlEnabled = false): Promise<number> => {
   const query = `SELECT COUNT(DISTINCT fkm_id) AS distinctCount FROM framekms${
     mlEnabled
-      ? ' WHERE (ml_model_hash IS NOT NULL OR error IS NOT NULL) AND postponed = 0 AND landmarks_processed = 1'
+      ? ' WHERE (ml_model_hash IS NOT NULL OR error IS NOT NULL) AND postponed = 0 AND landmarks_processed = 1 AND packed = 0'
       : ''
   };`;
 
@@ -78,7 +78,7 @@ export const getFirstFrameKmId = async (
 ): Promise<number | undefined> => {
   try {
     const query = `SELECT fkm_id FROM framekms${
-      mlEnabled ? ' WHERE postponed = 0' : ''
+      mlEnabled ? ' WHERE postponed = 0 AND packed = 0' : ''
     } ORDER BY time LIMIT 1;`;
     const firstFkmIdRow: any = await getAsync(query);
     return firstFkmIdRow.length ? firstFkmIdRow[0].fkm_id : null;
@@ -90,7 +90,7 @@ export const getFirstFrameKmId = async (
 
 export const getLastFrameKmId = async (): Promise<number | undefined> => {
   try {
-    const query = `SELECT fkm_id FROM framekms ORDER BY time DESC LIMIT 1;`;
+    const query = `SELECT fkm_id FROM framekms WHERE packed = 0 ORDER BY time DESC LIMIT 1;`;
     const lastFkmIdRow: any = await getAsync(query);
     return lastFkmIdRow.length ? lastFkmIdRow[0].fkm_id : null;
   } catch (error) {
@@ -104,7 +104,7 @@ export const getFirstPostponedFrameKm = async (): Promise<
 > => {
   try { 
     const firstPostponed: any = await getAsync(
-      `SELECT fkm_id AS firstFkmId FROM framekms WHERE postponed = 1 ORDER BY time LIMIT 1;`,
+      `SELECT fkm_id AS firstFkmId FROM framekms WHERE postponed = 1 AND packed = 0 ORDER BY time LIMIT 1;`,
     );
     return firstPostponed.length ? firstPostponed[0].fkm_id : null;
   } catch (error) {
@@ -164,15 +164,36 @@ export const moveFrameKmBackToQueue = async (
 
 export const getFrameKm = async (
   fkmId: number | undefined,
+  includePacked?: boolean,
 ): Promise<FrameKM> => {
   if (!fkmId) {
     return [];
   }
 
+  let packed = '';
+  if (!includePacked) {
+    packed = 'AND packed = 0 ';
+  }
+
   try {
     const rows = await getAsync(
-      'SELECT * FROM framekms WHERE fkm_id = ? ORDER BY time;',
+      'SELECT * FROM framekms WHERE fkm_id = ? ' + packed + 'ORDER BY time;',
       [fkmId],
+    );
+    return rows as FrameKM;
+  } catch (error) {
+    console.error('Error fetching current framekm:', error);
+    return [];
+  }
+};
+
+export const getFrameKmByName = async (
+  name: string,
+): Promise<FrameKM> => {
+  try {
+    const rows = await getAsync(
+      'SELECT * FROM framekms WHERE name = ? ORDER BY time;',
+      [name],
     );
     return rows as FrameKM;
   } catch (error) {
@@ -193,7 +214,7 @@ export const getPostponedEndTrim = async (): Promise<FrameKM> => {
 
 export const getAllFrameKms = async (): Promise<FrameKM> => {
   try {
-    const rows = await getAsync('SELECT * FROM framekms ORDER BY time DESC;');
+    const rows = await getAsync('SELECT * FROM framekms WHERE packed = 0 ORDER BY time DESC;');
     return rows as FrameKM;
   } catch (error) {
     console.error('Error fetching current framekm:', error);
@@ -222,6 +243,99 @@ export const deleteFrame = async (imageName: string, imagePath: string): Promise
   }
 }
 
+export const markAsPacked = async (
+  fkmId: number | undefined,
+  lastPackedClock?: number,
+  name: string = '',
+): Promise<boolean> => {
+  if (!fkmId) {
+    console.error('No fkmId provided for deletion');
+    return false;
+  }
+
+  let copySQL = `
+    INSERT INTO packed_framekms
+    SELECT * FROM framekms WHERE name = ?`;
+  let updateSQL = 'UPDATE framekms SET packed=1, name=? WHERE fkm_id = ?'
+  let args = [name, fkmId]
+
+  if (lastPackedClock) {
+    updateSQL += ' AND clock <= ?;';
+    args.push(lastPackedClock);
+  } else {
+    copySQL += ';';
+    updateSQL += ';';
+  }
+
+  try {
+    await runAsync(updateSQL, args);
+    console.log('Succesfully marked as packed: ', fkmId);
+  } catch (error) {
+    console.error('Error marking framekm:', error);
+  }
+
+  try {
+    await runAsync(copySQL, [name]);
+    await maintainPackedFrameKmTable();
+  } catch (error) {
+    console.error('Error copying rows:', error);
+  }
+  return true;
+};
+
+export const deleteFrameKmByName = async (
+  name: string
+): Promise<boolean> => {
+  if (!name) {
+    console.error('No name provided for deletion');
+    return false;
+  }
+  // Get fkm_id from any record with this name
+  const rows: any = await getAsync(
+    'SELECT fkm_id FROM framekms WHERE name = ?;',
+    [name],
+  );
+  if (!rows || rows.length === 0) {
+    console.error('No fkm_id found for name:', name);
+    return false;
+  }
+  const fkmId = rows[0].fkm_id;
+
+  let deleteSQL = 'DELETE FROM framekms WHERE name = ?'
+  let args = [name]
+
+  try {
+    await runAsync(deleteSQL, args);
+    console.log('Succesfully deleted: ', name);
+  } catch (error) {
+    console.error('Error deleting framekm:', error);
+  }
+
+  try {
+    // figure if any rows left for this fkmId
+    const results: any = await getAsync(
+      'SELECT fkm_id FROM framekms WHERE fkm_id = ?;',
+      [fkmId],
+    );
+    const rowsLeft = results && results.length > 0;
+
+    // We can delete unprocessed FrameKM folder only if this FrameKM is fully processed
+    if (!rowsLeft) {
+      const framesFolder = join(
+        UNPROCESSED_FRAMEKM_ROOT_FOLDER,
+        String(fkmId),
+      );
+      await promises.rmdir(framesFolder, { recursive: true });
+    } else {
+      console.log('Ignoring deletion of unprocessed FrameKM folder, there are more frames to pack');
+    }
+    return true;
+  } catch (e: unknown) {
+    console.error('Error deleting framekm folder:', e);
+    return false;
+  }
+};
+
 export const deleteFrameKm = async (
   fkmId: number | undefined,
   lastPackedClock?: number,
@@ -231,26 +345,14 @@ export const deleteFrameKm = async (
     return false;
   }
 
-  let copySQL = `
-    INSERT INTO packed_framekms
-    SELECT * FROM framekms WHERE fkm_id = ?`;
-  let deleteSQL = 'DELETE FROM framekms WHERE fkm_id = ?'
+  let deleteSQL = 'DELETE FROM framekms WHERE fkm_id = ? AND packed = 0'
   let args = [fkmId]
 
   if (lastPackedClock) {
-    copySQL += ' AND clock <= ?;';
     deleteSQL += ' AND clock <= ?;';
     args.push(lastPackedClock);
   } else {
-    copySQL += ';';
     deleteSQL += ';';
-  }
-
-  try {
-    await runAsync(copySQL, args);
-    await maintainPackedFrameKmTable();
-  } catch (error) {
-    console.error('Error copying rows:', error);
   }
 
   try {
@@ -262,7 +364,13 @@ export const deleteFrameKm = async (
 
   try {
     // We can delete unprocessed FrameKM folder only if this FrameKM is fully processed
-    if (!lastPackedClock) {
+    const results: any = await getAsync(
+      'SELECT fkm_id FROM framekms WHERE fkm_id = ?;',
+      [fkmId],
+    );
+    const rowsLeft = results && results.length > 0;
+
+    if (!lastPackedClock && !rowsLeft) {
       const framesFolder = join(
         UNPROCESSED_FRAMEKM_ROOT_FOLDER,
         String(fkmId),

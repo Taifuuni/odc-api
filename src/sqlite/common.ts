@@ -79,7 +79,7 @@ export const querySensorData = async (
         accumImuFreq += ImuFreq;
         accumImageFreq += ImageFreq;
   
-        if (accumulated >= 10) {
+        if (accumulated >= 100) {
           Instrumentation.add({
             event: 'DashcamSensorDataFreq',
             size: Math.round(accumDuration),

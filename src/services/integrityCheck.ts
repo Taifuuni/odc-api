@@ -2,8 +2,10 @@ import { spawn } from 'child_process';
 import {
   DATA_INTEGRITY_SCRIPT,
   EVENTS_LOG_PATH,
+  FRAMEKM_CUSTOM_ROOT_FOLDER,
   FRAMEKM_ROOT_FOLDER,
   FRAMEKM_SHORT_ROOT_FOLDER,
+  LANDMARKS_METADATA_ROOT_FOLDER,
   METADATA_ROOT_FOLDER,
   UNPROCESSED_FRAMEKM_ROOT_FOLDER,
   WEBSERVER_LOG_PATH,
@@ -32,7 +34,7 @@ export const IntegrityCheckService: IService = {
         if (unprocessedFrameKms.length > 0) {
           for (const frameKmId of unprocessedFrameKms) {
             if (Number(frameKmId) > 0) {
-              const frameKm = await getFrameKm(Number(frameKmId));
+              const frameKm = await getFrameKm(Number(frameKmId), true);
               if (!frameKm.length) {
                 console.log('Empty FrameKM found: ' + frameKmId);
                 try {
@@ -74,7 +76,9 @@ export const IntegrityCheckService: IService = {
           METADATA_ROOT_FOLDER,
           WEBSERVER_LOG_PATH,
           EVENTS_LOG_PATH,
-          FRAMEKM_SHORT_ROOT_FOLDER
+          FRAMEKM_SHORT_ROOT_FOLDER,
+          FRAMEKM_CUSTOM_ROOT_FOLDER,
+          LANDMARKS_METADATA_ROOT_FOLDER,
         ]);
 
         cleanupScript.stdout.on('data', data => {

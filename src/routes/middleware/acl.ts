@@ -42,18 +42,10 @@ export async function ensureAclPassed(req: Request, res: Response, next: NextFun
         return;
     }
     console.log("[ACL] Control reached middleware ensureAclPassed returning empty array", req?.headers?.cookie, aclResult?.acl);
-    Instrumentation.add({
-        event: 'DashcamApiError',
-        message: 'ACL restriction',
-    });
     res.json([]);
 }
 catch (error) {
     console.log('Error processing ACL', error);
-    Instrumentation.add({
-        event: 'DashcamApiError',
-        message: 'ACL error',
-    });
     next();
 }
 }

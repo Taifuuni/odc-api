@@ -11,6 +11,7 @@ export const TMP_PUBLIC_FOLDER = '/tmp/recording';
 export const FRAMES_ROOT_FOLDER = '/tmp/recording/pics';
 export const FRAMEKM_ROOT_FOLDER = '/data/recording/framekm';
 export const FRAMEKM_SHORT_ROOT_FOLDER = '/data/recording/framekm_short';
+export const FRAMEKM_CUSTOM_ROOT_FOLDER = '/data/recording/framekm_custom';
 export const ML_METADATA_ROOT_FOLDER = '/data/recording/ml_metadata';
 export const UNPROCESSED_FRAMEKM_ROOT_FOLDER =
   '/data/recording/unprocessed_framekm';
@@ -24,6 +25,7 @@ export const CSV_CACHE_FOLDER = '/data/recording/csv';
 export const EMMC_CONFIG_DIR = '/data/config';
 export const QUARANTINE_METADATA_FOLDER = '/data/recording/quarantine';
 export const METADATA_ROOT_FOLDER = '/data/recording/metadata';
+export const LANDMARKS_METADATA_ROOT_FOLDER = '/data/recording/landmarks';
 export const UNPROCESSED_METADATA_ROOT_FOLDER =
   '/data/recording/unprocessed_metadata';
 export const GPS_LATEST_SAMPLE =

@@ -1,4 +1,4 @@
-import { MergedLandmark } from "types/motionModel";
+import { MapFeature, MergedLandmark } from "types/motionModel";
 
 export const countUniqueMapFeatures = (landmarks: MergedLandmark[]) => {
     let counter = 0;
@@ -11,3 +11,16 @@ export const countUniqueMapFeatures = (landmarks: MergedLandmark[]) => {
     }
     return counter;
   };
+
+export const formatLandmarks = (landmarks: MapFeature[]) => {
+  return landmarks.map((landmark) => {
+    return {
+      _id: landmark.id,
+      observedFrameIndexes: landmark.observedFrameIndexes,
+      lon: landmark.lon,
+      lat: landmark.lat,
+      classId: landmark.class_id,
+      attributes: landmark.attributes,
+    }
+  });
+}

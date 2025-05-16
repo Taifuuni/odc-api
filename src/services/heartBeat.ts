@@ -213,11 +213,6 @@ export const HeartBeatService: IService = {
       try {
         const gpsSample = await fetchGNSSLatestSample();
         if (isGpsLock(gpsSample)) {
-          if (!isLock) {
-            Instrumentation.add({
-              event: 'DashcamGot3dLock',
-            });
-          }
           if (gpsSample.ttff) {
             setLockTime(gpsSample.ttff);
           }
@@ -264,11 +259,6 @@ export const HeartBeatService: IService = {
           }
 
           inARow = 0;
-          if (isLock) {
-            Instrumentation.add({
-              event: 'DashcamLost3dLock',
-            });
-          }
           isLock = false;
 
           if (isCameraActive && (!hasBeenLocked || !isTimeSet())) {

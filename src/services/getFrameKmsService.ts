@@ -1,11 +1,13 @@
 import {
+  FRAMEKM_CUSTOM_ROOT_FOLDER,
   FRAMEKM_ROOT_FOLDER,
   FRAMEKM_SHORT_ROOT_FOLDER,
   FRAMEKM_VERSION,
+  LANDMARKS_METADATA_ROOT_FOLDER,
   METADATA_ROOT_FOLDER,
   WEBSERVER_LOG_PATH,
 } from 'config';
-import { promises as fs } from 'fs';
+import { existsSync, promises as fs } from 'fs';
 import { globSync } from 'glob';
 import fetch, { FetchError } from 'node-fetch';
 import path from 'path';
@@ -31,6 +33,9 @@ import {
 import { Instrumentation } from 'util/instrumentation';
 import { statSync } from 'fs';
 import { callHmApi } from 'util/api';
+import { deleteFrameKmByName } from 'sqlite/framekm';
+import { MapFeature } from 'types/motionModel';
+import { packCustomFrameKm } from 'util/motionModel/packaging';
 
 const DEFAULT_PART_SIZE = 6 * 1000 * 1000; // 6MB, smaller for less timeouts
 const LEGACY_PART_SIZE = 8 * 1000 * 1000; // 8MB, for backward compatibility with already initialised framekms
@@ -38,8 +43,9 @@ const NUM_ERRORS_TO_SWITCH_TO_WIFI = 500;
 const COOKIE_KEY = 'connect.sid';
 const USER_INFO = 'userInfo';
 const LAST_FLEET_ID = 'lastFleetId';
-const ODC_API_LOG_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
+const ODC_API_LOG_INTERVAL_MS = 2 * 60 * 60 * 1000; // 2 hours
 const JSON_PARSE_ERROR = 'JSON_PARSE_ERROR';
+const byPassDataSaverMap: any = {};
 
 class FrameKmRequestError extends Error {
   errorString: string;
@@ -143,15 +149,21 @@ export async function getLTEUploadStatus() {
   try {
     const keys = await fkmStorage.keys();
     for (const key of keys) {
-      const { status } = JSON.parse(await fkmStorage.getItem(key));
-      const fkmString = key.split('_');
-      const numFrames = parseInt(fkmString[fkmString.length - 2] || '0') || 0;
-      const result = {
-        name: key,
-        status,
-        numFrames,
-      };
-      results.push(result);
+      let item = '';
+      try {
+        item = await fkmStorage.getItem(key);
+        const { status } = JSON.parse(item);
+        const fkmString = key.split('_');
+        const numFrames = parseInt(fkmString[fkmString.length - 2] || '0') || 0;
+        const result = {
+          name: key,
+          status,
+          numFrames,
+        };
+        results.push(result);
+      } catch (e) {
+        console.log('JSON parse fkmStorage error for key ' + key + ', item: ' + item, e);
+      }
     }
     return results;
   } catch (e) {
@@ -216,6 +228,7 @@ async function getFrameKmUploadRejections() {
 
 async function postFrameKmRequest(framekm_name: string) {
   let metadata: any = {};
+  let landmarks: any = [];
   try {
     metadata = JSON.parse(
       await fs.readFile(
@@ -231,8 +244,25 @@ async function postFrameKmRequest(framekm_name: string) {
       JSON_PARSE_ERROR,
     );
   }
+  try {
+    landmarks = JSON.parse(
+      await fs.readFile(
+        path.join(LANDMARKS_METADATA_ROOT_FOLDER, framekm_name) + '.json',
+        'utf-8',
+      ),
+    );
+  } catch (e: any) {
+    landmarks = undefined;
+    console.log(
+      'Landmarks not found. Possibly didnt exist for the outdated Framekm:',
+      e,
+    );
+  }
   const framekmVersion = metadata.bundle.version || FRAMEKM_VERSION;
   const url = `/framekm/request/${framekmVersion}`;
+
+  const supportsDataSaver =
+    framekmVersion >= '1.12' && !byPassDataSaverMap[framekm_name];
 
   const data = {
     metadata: {
@@ -249,15 +279,22 @@ async function postFrameKmRequest(framekm_name: string) {
       uploadedWithBeeLTE: true,
     },
     frames: metadata.frames,
+    landmarks: supportsDataSaver ? landmarks : undefined,
     appBuildNumber: '10.0.833', // BEE
     firmwareVersion: metadata.bundle.firmwareVersion || '',
     partSize: DEFAULT_PART_SIZE,
   };
 
+  // writeFileSync(
+  //   PUBLIC_FOLDER + '/' + framekm_name + '.json',
+  //   JSON.stringify(data),
+  //   { encoding: 'utf-8' }
+  // );
+
   const response = await callHmApi(url, {
     method: 'POST',
     headers: {
-      'Content-Type': 'application/json'
+      'Content-Type': 'application/json',
     },
     body: JSON.stringify(data),
   });
@@ -283,10 +320,13 @@ async function postFrameKmRequest(framekm_name: string) {
 async function cleanup(framekm: string) {
   await unlinkIfExists(path.join(FRAMEKM_ROOT_FOLDER, framekm));
   await unlinkIfExists(path.join(FRAMEKM_SHORT_ROOT_FOLDER, framekm));
+  await unlinkIfExists(path.join(FRAMEKM_CUSTOM_ROOT_FOLDER, framekm));
+  await unlinkIfExists(path.join(METADATA_ROOT_FOLDER, framekm) + '.json');
   await unlinkIfExists(
-    path.join(METADATA_ROOT_FOLDER, framekm) + '.json',
+    path.join(LANDMARKS_METADATA_ROOT_FOLDER, framekm) + '.json',
   );
   await fkmStorage.del(framekm);
+  await deleteFrameKmByName(framekm);
 }
 
 const unexpectedFrameKmErrorCounts = new Map<string, number>();
@@ -309,13 +349,59 @@ async function processFrameKms(requestRejectionMessages: string[]) {
         console.log(`Requesting ${framekm}`);
         const res = await postFrameKmRequest(framekm);
         status = LteFkmStatus.REQUEST_SUCCESS;
-        const nextState = {
+        let nextState: any = {
           status,
           signedContentUrls: res.signedContentUrls,
           id: res.id,
           type: res.type,
+          frameIndicesToUpload: res.frameIndicesToUpload,
         };
-        console.log(`Going to proceed with upload of ${res.type === 'short' ? 'short' : 'full'} framekm`);
+        console.log(
+          `================== REQUESTED ${res.type} FRAMEKM ===================`,
+        );
+        let packed = true;
+        if (res.type === 'dataSaver') {
+          if (res.frameIndicesToUpload?.length) {
+            packed = await packCustomFrameKm(
+              framekm,
+              res.frameIndicesToUpload as number[],
+              res.id,
+            );
+            if (packed) {
+              console.log(
+                '================== SUCCESSFULLY PACKED CUSTOM ONE ===================',
+              );
+              console.log(
+                `Going to proceed with upload of custom framekm with ${res.frameIndicesToUpload.length} frames included`,
+              );
+            } else {
+              byPassDataSaverMap[framekm] = true;
+              await unlinkIfExists(
+                path.join(LANDMARKS_METADATA_ROOT_FOLDER, framekm) + '.json',
+              );
+              throw new FrameKmRequestError(
+                `postFrameKmRequest error: Problem Packaging Custom FrameKm`,
+                'Custom_Packaging_Error',
+              );
+            }
+          } else {
+            console.log(
+              '================== DATASAVER MODE: EMPTYING FRAMEKM ===================',
+            );
+            status = LteFkmStatus.UPLOAD_SUCCESS;
+            nextState = {
+              status,
+              id: res.id,
+              type: res.type,
+              multiparts: [],
+            };
+          }
+        } else {
+          console.log(
+            `Going to proceed with upload of ${res.type || 'full'} framekm`,
+          );
+        }
+
         await fkmStorage.setItem(framekm, JSON.stringify(nextState));
         Instrumentation.add({
           event: 'DashcamLTEUploadEvent',
@@ -325,22 +411,25 @@ async function processFrameKms(requestRejectionMessages: string[]) {
             signedContentUrls: res.signedContentUrls.length,
             id: res.id,
             type: res.type,
+            framesLength: res.frameIndicesToUpload?.length || 0,
           }),
         });
-      } 
+      }
       if (status === LteFkmStatus.REQUEST_SUCCESS) {
         console.log(`Uploading ${framekm}`);
-        const { signedContentUrls, id, type } = JSON.parse(
-          await fkmStorage.getItem(framekm),
-        );
+        const { signedContentUrls, id, type, frameIndicesToUpload } =
+          JSON.parse(await fkmStorage.getItem(framekm));
+        let frameKmFolder = FRAMEKM_ROOT_FOLDER;
+        if (type === 'dataSaver' && frameIndicesToUpload?.length) {
+          frameKmFolder = FRAMEKM_CUSTOM_ROOT_FOLDER;
+        } else if (type === 'short') {
+          frameKmFolder = FRAMEKM_SHORT_ROOT_FOLDER;
+        }
         const startTime = Date.now();
         const multiparts = await uploadFrameKmToS3(
           signedContentUrls,
           id,
-          path.join(
-            type === 'short' ? FRAMEKM_SHORT_ROOT_FOLDER : FRAMEKM_ROOT_FOLDER,
-            framekm
-          ),
+          path.join(frameKmFolder, framekm),
           framekm,
           DEFAULT_PART_SIZE,
         );
@@ -363,7 +452,10 @@ async function processFrameKms(requestRejectionMessages: string[]) {
           }),
         });
         const uploadTime = Date.now() - startTime;
-        const size = multiparts.reduce((acc, part) => acc + (part?.size || 0), 0);
+        const size = multiparts.reduce(
+          (acc, part) => acc + (part?.size || 0),
+          0,
+        );
         Instrumentation.add({
           event: 'DashcamUploadPerformance',
           size,
@@ -372,7 +464,7 @@ async function processFrameKms(requestRejectionMessages: string[]) {
             uploadTime,
           }),
         });
-      } 
+      }
       if (status === LteFkmStatus.UPLOAD_SUCCESS) {
         console.log(`Committing ${framekm}`);
         const { id, type, multiparts } = JSON.parse(
@@ -380,11 +472,18 @@ async function processFrameKms(requestRejectionMessages: string[]) {
         );
         await commitFrameKm(id, multiparts);
         const fkm_path = path.join(
-          type === 'short' ? FRAMEKM_SHORT_ROOT_FOLDER : FRAMEKM_ROOT_FOLDER,
-          framekm
+          type === 'short'
+            ? FRAMEKM_SHORT_ROOT_FOLDER
+            : type === 'dataSaver'
+            ? FRAMEKM_CUSTOM_ROOT_FOLDER
+            : FRAMEKM_ROOT_FOLDER,
+          framekm,
         );
-        const stats = statSync(fkm_path);
-        const fileSizeInMB = stats.size / (1024 * 1024);
+        let fileSizeInMB = 0;
+        if (existsSync(fkm_path)) {
+          const stats = statSync(fkm_path);
+          fileSizeInMB = stats.size / (1024 * 1024);
+        }
         await updateStats(fileSizeInMB);
         status = LteFkmStatus.COMMIT_SUCCESS;
         const nextState = { status };
@@ -394,9 +493,11 @@ async function processFrameKms(requestRejectionMessages: string[]) {
           message: JSON.stringify({
             framekm,
             status,
+            type,
+            fileSizeInMB,
           }),
         });
-      } 
+      }
       if (status === LteFkmStatus.COMMIT_SUCCESS) {
         console.log(`Done ${framekm}`);
         await cleanup(framekm);
@@ -478,11 +579,13 @@ async function processFrameKms(requestRejectionMessages: string[]) {
         const currentCount = unexpectedFrameKmErrorCounts.get(framekm) || 0;
         unexpectedFrameKmErrorCounts.set(framekm, currentCount + 1);
         console.log(
-          `Framekm ${framekm} has ${unexpectedFrameKmErrorCounts.get(framekm)} unexpected error(s) so far.`
+          `Framekm ${framekm} has ${unexpectedFrameKmErrorCounts.get(
+            framekm,
+          )} unexpected error(s) so far.`,
         );
         if (unexpectedFrameKmErrorCounts.get(framekm)! >= 5) {
           console.log(
-            `Framekm ${framekm} has reached 5 unexpected errors. Skipping further retries this session.`
+            `Framekm ${framekm} has reached 5 unexpected errors. Skipping further retries this session.`,
           );
         }
       }
@@ -558,6 +661,25 @@ async function checkForNewFrameKms() {
   const metadata = globSync('*', { cwd: METADATA_ROOT_FOLDER });
   const framekms = metadata.map(m => m.replace('.json', ''));
   for (const framekm of framekms) {
+    try {
+      const dateStr = framekm.split('_')[1]; // km_20250915_...
+      const dateNum = parseInt(dateStr);
+      // TODO: If current date is known and trustful, Use current date - 10 days
+      // For now, just purge everything before May 2025
+      if (dateNum < 20250501) {
+        console.log('Deleting old framekm', framekm);
+        await cleanup(framekm);
+        Instrumentation.add({
+          event: 'DashcamRemovedOldFiles',
+          message: JSON.stringify({
+            framekm,
+          }),
+        });
+        continue;
+      }
+    } finally {
+      // do nothing
+    }
     if ((await fkmStorage.getItem(framekm)) === undefined) {
       const nextState = { status: LteFkmStatus.INIT };
       console.log(JSON.stringify(nextState));
@@ -584,11 +706,13 @@ async function checkForNewFrameKms() {
 }
 
 async function commitFrameKm(id: string, multiParts: Part[]) {
-  const parts = multiParts.map(p => { return { ETag: p.ETag, PartNumber: p.PartNumber }; });
+  const parts = multiParts.map(p => {
+    return { ETag: p.ETag, PartNumber: p.PartNumber };
+  });
   const commitResponse = await callHmApi(`/framekm/commit/${id}`, {
     method: 'PUT',
     headers: {
-      'Content-Type': 'application/json'
+      'Content-Type': 'application/json',
     },
     body: JSON.stringify({
       parts,
@@ -660,7 +784,9 @@ export const GetFrameKmsService: IService = {
 
       if (!(await isLTEHealthy())) {
         if (Date.now() - lastSuccessfulPing.getTime() > 5 * 60 * 1000) {
-          console.log('Too long since last successful ping, disabling lte uploads');
+          console.log(
+            'Too long since last successful ping, disabling lte uploads',
+          );
           isLTEUploadEnabled = false;
         }
         await new Promise(resolve => setTimeout(resolve, 10000));
@@ -678,7 +804,7 @@ export const GetFrameKmsService: IService = {
 
       await uploadLogIfIntervalPassed(
         WEBSERVER_LOG_PATH,
-        ODC_API_LOG_INTERVAL_MS
+        ODC_API_LOG_INTERVAL_MS,
       );
 
       const requestRejectionMessages = await getFrameKmUploadRejections();
