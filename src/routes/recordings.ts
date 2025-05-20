@@ -134,7 +134,7 @@ router.get(
       return;
     }
 
-    const files = await glob('*.h264', { cwd: VIDEO_PATH });
+    const files = await glob('*.{h264,mp4}', { cwd: VIDEO_PATH });
     const matchingFiles: string[] = [];
     for (const file of files) {
       const timestamp = parseInt(file.split('.')[0]);
