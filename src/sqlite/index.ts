@@ -27,8 +27,8 @@ let connectionPromise: Promise<Database> | null = null;
 export const DB_KEY = {
   ODC_API: 'ODC_API_DB_PATH',
   SENSORS: 'SENSORS_DB_PATH', // TODO: Point to sensors DB path (SENSORS_DB_PATH) when gnss_auth passed through redis
-  FUSION: 'FUSION_DB_PATH', 
-}
+  FUSION: 'FUSION_DB_PATH',
+};
 
 export const getDb = async (): Promise<Database> => {
   if (!dbInstance) {
@@ -50,7 +50,6 @@ let sensorDbConnectionPromise: Promise<Database> | null = null;
 export const getSensorDb = async (): Promise<Database> => {
   if (!sensorDbInstance) {
     if (!sensorDbConnectionPromise) {
-      
       sensorDbConnectionPromise = connectDB(getDbPath(DB_KEY.SENSORS));
     }
     try {
@@ -68,7 +67,6 @@ let fusionDbConnectionPromise: Promise<Database> | null = null;
 export const getFusionDb = async (): Promise<Database> => {
   if (!fusionDbInstance) {
     if (!fusionDbConnectionPromise) {
-      
       fusionDbConnectionPromise = connectDB(getDbPath(DB_KEY.FUSION));
     }
     try {
@@ -99,7 +97,10 @@ export const getDbPath = (serviceDbKey: string): string => {
   return dbPath;
 };
 
-export const connectDB = async (dbPath: string, initialiseDB?: (db: Database) => Promise<void>): Promise<Database> => {
+export const connectDB = async (
+  dbPath: string,
+  initialiseDB?: (db: Database) => Promise<void>,
+): Promise<Database> => {
   let attempts = 0;
 
   const connect = (): Promise<Database> => {
@@ -204,7 +205,11 @@ export const runAsync = async (
   }
 };
 
-export const getAsync = async (sql: string, params: any[] = [], initDb?: Database) => {
+export const getAsync = async (
+  sql: string,
+  params: any[] = [],
+  initDb?: Database,
+) => {
   const db = initDb || (await getDb());
 
   for (let attempt = 0; attempt < MAX_RETRIES_QUERY; attempt++) {
@@ -264,6 +269,7 @@ export const initialise = async (db: Database): Promise<void> => {
     await createStatsTable(db);
     await createPluginsTable(db);
     await createModelZooTable(db);
+    await createVisionAiEventsTable(db);
     await loadPluginsToDb(db, allPlugins);
     console.log('LOG: Tables created');
     const anonymousId = generate();
@@ -383,6 +389,29 @@ export const createFrameKMTable = async (
   }
 };
 
+export const createVisionAiEventsTable = async (
+  db?: Database,
+): Promise<void> => {
+  const createTableSQL = `
+    CREATE TABLE IF NOT EXISTS ai_events_vision (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts INTEGER NOT NULL,
+    lat REAL,
+    lon REAL,
+    event_type TEXT NOT NULL,
+    event_data_json TEXT
+    );`;
+  try {
+    await runSchemaAsync(createTableSQL, db);
+  } catch (error) {
+    console.error(
+      'Error during initialization of the ai_events_vision table:',
+      error,
+    );
+    throw error;
+  }
+};
+
 export const createFrameTable = async (db?: Database): Promise<void> => {
   const createTableSQL = `
     CREATE TABLE IF NOT EXISTS frames (
@@ -414,7 +443,7 @@ const createLTEUploadTable = async (db?: Database): Promise<void> => {
   }
 };
 
-const createModelZooTable = async(db?: Database): Promise<void> => {
+const createModelZooTable = async (db?: Database): Promise<void> => {
   const createTableSQL = `
     CREATE TABLE IF NOT EXISTS model_zoo (
       model_id TEXT PRIMARY KEY NOT NULL,
@@ -425,13 +454,10 @@ const createModelZooTable = async(db?: Database): Promise<void> => {
   try {
     await runSchemaAsync(createTableSQL, db);
   } catch (error) {
-    console.error(
-      'Error during initialization of the model zoo table:',
-      error,
-    );
+    console.error('Error during initialization of the model zoo table:', error);
     throw error;
   }
-}
+};
 
 export const createConfigurationTable = async (
   db?: Database,
@@ -560,7 +586,7 @@ export const createStatsTable = async (db?: Database): Promise<void> => {
 };
 
 //This flag will later be used to clean older dates upload data for lte once correct datetime is available
-const  initializeStatsTable = async (db?: Database): Promise<void> => {
+const initializeStatsTable = async (db?: Database): Promise<void> => {
   const insertSQL = `INSERT OR REPLACE INTO stats (key, value) VALUES (?, ?)`;
   const valueJSON = JSON.stringify(true);
 
@@ -570,7 +596,6 @@ const  initializeStatsTable = async (db?: Database): Promise<void> => {
     console.error('Error during inserting into config table:', error);
   }
 };
-
 
 export const closeDb = (db?: Database): Promise<void> => {
   return new Promise((resolve, reject) => {
@@ -625,18 +650,24 @@ export const recoverDatabase = async (dbPath: string, db: Database) => {
   const recoveredDbPath = `${dbPath}.recovered.db`;
 
   try {
-    console.log(`[RECOVERY] Dumping corrupted database (${dbPath}) to ${dumpPath}`);
+    console.log(
+      `[RECOVERY] Dumping corrupted database (${dbPath}) to ${dumpPath}`,
+    );
     await execAsync(`sqlite3 "${dbPath}" ".dump" > "${dumpPath}"`);
     console.log('[RECOVERY] Dump successful.');
 
-    console.log(`[RECOVERY] Creating a new database (${recoveredDbPath}) from dump.`);
+    console.log(
+      `[RECOVERY] Creating a new database (${recoveredDbPath}) from dump.`,
+    );
     await execAsync(`sqlite3 "${recoveredDbPath}" < "${dumpPath}"`);
     console.log('[RECOVERY] Restoration successful.');
 
     await closeDb(db);
     await unlink(dbPath);
     await execAsync(`mv "${recoveredDbPath}" "${dbPath}"`);
-    console.log('[RECOVERY] Replaced corrupted database with recovered database.');
+    console.log(
+      '[RECOVERY] Replaced corrupted database with recovered database.',
+    );
 
     await unlink(dumpPath);
     console.log('[RECOVERY] Cleaned up dump file.');

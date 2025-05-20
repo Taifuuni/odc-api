@@ -173,7 +173,7 @@ export interface GnssConciseRecord {
   gnss_fix_ok: number;
 }
 
-export interface AIEventRecord {
+export interface SensorAIEventRecord {
   id: number;
   system_time: string;
   gps_millis: number;
@@ -182,4 +182,13 @@ export interface AIEventRecord {
   message: string;
   lat_deg: number;
   lon_deg: number;
+}
+
+export interface VisionAIEventRecord {
+  id: number;
+  timestamp: string;
+  latitude: number;
+  longitude: number;
+  event_name: string;
+  event_data_json: string;
 }

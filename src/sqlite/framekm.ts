@@ -2,7 +2,11 @@ import { getAsync, runAsync } from './index';
 import { FrameKM, FrameKmRecord } from 'types/sqlite';
 import { distance } from 'util/geomath';
 import { join } from 'path';
-import { CAMERA_TYPE, FRAMES_ROOT_FOLDER, UNPROCESSED_FRAMEKM_ROOT_FOLDER } from 'config';
+import {
+  CAMERA_TYPE,
+  FRAMES_ROOT_FOLDER,
+  UNPROCESSED_FRAMEKM_ROOT_FOLDER,
+} from 'config';
 import { existsSync, promises } from 'fs';
 import { isPrivateLocation } from 'util/privacy';
 import { getConfig, getCutoffIndex, getDX } from './config';
@@ -25,7 +29,9 @@ export const isFrameKmComplete = async (
 
 export const getFramesCount = async (): Promise<number> => {
   try {
-    const row: any = await getAsync('SELECT COUNT(*) AS count FROM framekms WHERE packed = 0;');
+    const row: any = await getAsync(
+      'SELECT COUNT(*) AS count FROM framekms WHERE packed = 0;',
+    );
     return row.length ? row[0].count : 0;
   } catch (error) {
     console.error('Error checking frames count:', error);
@@ -102,7 +108,7 @@ export const getLastFrameKmId = async (): Promise<number | undefined> => {
 export const getFirstPostponedFrameKm = async (): Promise<
   number | undefined
 > => {
-  try { 
+  try {
     const firstPostponed: any = await getAsync(
       `SELECT fkm_id AS firstFkmId FROM framekms WHERE postponed = 1 AND packed = 0 ORDER BY time LIMIT 1;`,
     );
@@ -128,7 +134,7 @@ export const postponeFrameKm = async (frameKmId: number): Promise<boolean> => {
 export const postponeEndTrim = async (frameKmId: number): Promise<boolean> => {
   try {
     await runAsync('UPDATE framekms SET postponed = 2 WHERE fkm_id = ?;', [
-      frameKmId
+      frameKmId,
     ]);
     return true;
   } catch (error) {
@@ -187,9 +193,7 @@ export const getFrameKm = async (
   }
 };
 
-export const getFrameKmByName = async (
-  name: string,
-): Promise<FrameKM> => {
+export const getFrameKmByName = async (name: string): Promise<FrameKM> => {
   try {
     const rows = await getAsync(
       'SELECT * FROM framekms WHERE name = ? ORDER BY time;',
@@ -204,7 +208,9 @@ export const getFrameKmByName = async (
 
 export const getPostponedEndTrim = async (): Promise<FrameKM> => {
   try {
-    const rows = await getAsync('SELECT * FROM framekms WHERE postponed = 2 ORDER BY time;');
+    const rows = await getAsync(
+      'SELECT * FROM framekms WHERE postponed = 2 ORDER BY time;',
+    );
     return rows as FrameKM;
   } catch (error) {
     console.error('Error fetching current framekm:', error);
@@ -214,7 +220,9 @@ export const getPostponedEndTrim = async (): Promise<FrameKM> => {
 
 export const getAllFrameKms = async (): Promise<FrameKM> => {
   try {
-    const rows = await getAsync('SELECT * FROM framekms WHERE packed = 0 ORDER BY time DESC;');
+    const rows = await getAsync(
+      'SELECT * FROM framekms WHERE packed = 0 ORDER BY time DESC;',
+    );
     return rows as FrameKM;
   } catch (error) {
     console.error('Error fetching current framekm:', error);
@@ -232,7 +240,10 @@ export const clearAll = async (): Promise<boolean> => {
   }
 };
 
-export const deleteFrame = async (imageName: string, imagePath: string): Promise<boolean> => {
+export const deleteFrame = async (
+  imageName: string,
+  imagePath: string,
+): Promise<boolean> => {
   try {
     await runAsync('DELETE FROM framekms WHERE image_name = ?;', [imageName]);
     await promises.rm(join(imagePath, imageName));
@@ -241,12 +252,12 @@ export const deleteFrame = async (imageName: string, imagePath: string): Promise
     console.error('Error deleting framekm:', error);
     return false;
   }
-}
+};
 
 export const markAsPacked = async (
   fkmId: number | undefined,
   lastPackedClock?: number,
-  name: string = '',
+  name = '',
 ): Promise<boolean> => {
   if (!fkmId) {
     console.error('No fkmId provided for deletion');
@@ -256,8 +267,8 @@ export const markAsPacked = async (
   let copySQL = `
     INSERT INTO packed_framekms
     SELECT * FROM framekms WHERE name = ?`;
-  let updateSQL = 'UPDATE framekms SET packed=1, name=? WHERE fkm_id = ?'
-  let args = [name, fkmId]
+  let updateSQL = 'UPDATE framekms SET packed=1, name=? WHERE fkm_id = ?';
+  const args = [name, fkmId];
 
   if (lastPackedClock) {
     updateSQL += ' AND clock <= ?;';
@@ -283,9 +294,7 @@ export const markAsPacked = async (
   return true;
 };
 
-export const deleteFrameKmByName = async (
-  name: string
-): Promise<boolean> => {
+export const deleteFrameKmByName = async (name: string): Promise<boolean> => {
   if (!name) {
     console.error('No name provided for deletion');
     return false;
@@ -301,8 +310,8 @@ export const deleteFrameKmByName = async (
   }
   const fkmId = rows[0].fkm_id;
 
-  let deleteSQL = 'DELETE FROM framekms WHERE name = ?'
-  let args = [name]
+  const deleteSQL = 'DELETE FROM framekms WHERE name = ?';
+  const args = [name];
 
   try {
     await runAsync(deleteSQL, args);
@@ -321,13 +330,12 @@ export const deleteFrameKmByName = async (
 
     // We can delete unprocessed FrameKM folder only if this FrameKM is fully processed
     if (!rowsLeft) {
-      const framesFolder = join(
-        UNPROCESSED_FRAMEKM_ROOT_FOLDER,
-        String(fkmId),
-      );
+      const framesFolder = join(UNPROCESSED_FRAMEKM_ROOT_FOLDER, String(fkmId));
       await promises.rmdir(framesFolder, { recursive: true });
     } else {
-      console.log('Ignoring deletion of unprocessed FrameKM folder, there are more frames to pack');
+      console.log(
+        'Ignoring deletion of unprocessed FrameKM folder, there are more frames to pack',
+      );
     }
     return true;
   } catch (e: unknown) {
@@ -345,8 +353,8 @@ export const deleteFrameKm = async (
     return false;
   }
 
-  let deleteSQL = 'DELETE FROM framekms WHERE fkm_id = ? AND packed = 0'
-  let args = [fkmId]
+  let deleteSQL = 'DELETE FROM framekms WHERE fkm_id = ? AND packed = 0';
+  const args = [fkmId];
 
   if (lastPackedClock) {
     deleteSQL += ' AND clock <= ?;';
@@ -371,13 +379,12 @@ export const deleteFrameKm = async (
     const rowsLeft = results && results.length > 0;
 
     if (!lastPackedClock && !rowsLeft) {
-      const framesFolder = join(
-        UNPROCESSED_FRAMEKM_ROOT_FOLDER,
-        String(fkmId),
-      );
+      const framesFolder = join(UNPROCESSED_FRAMEKM_ROOT_FOLDER, String(fkmId));
       await promises.rmdir(framesFolder, { recursive: true });
     } else {
-      console.log('Ignoring deletion of unprocessed FrameKM folder, there are more frames to pack');
+      console.log(
+        'Ignoring deletion of unprocessed FrameKM folder, there are more frames to pack',
+      );
     }
     return true;
   } catch (e: unknown) {
@@ -398,14 +405,16 @@ export const maintainPackedFrameKmTable = async (): Promise<void> => {
       const currentRowCount = result[0].row_count;
       if (currentRowCount && currentRowCount > maxRows) {
         const rowsToDelete = currentRowCount - maxRows;
-  
+
         const deleteOldestSQL = `
           DELETE FROM packed_framekms WHERE image_name IN (
             SELECT image_name FROM packed_framekms ORDER BY time ASC LIMIT ?
           );
         `;
         await runAsync(deleteOldestSQL, [rowsToDelete]);
-        console.log(`${rowsToDelete} old rows deleted from framekms to maintain row limit.`);
+        console.log(
+          `${rowsToDelete} old rows deleted from framekms to maintain row limit.`,
+        );
       }
     }
   } catch (error) {
@@ -466,7 +475,7 @@ let ignoreTrim = false;
 
 export const ignoreTrimStart = () => {
   ignoreTrim = true;
-}
+};
 
 export const addFramesToFrameKm = async (
   rows: FrameKmRecord[],
@@ -479,7 +488,7 @@ export const addFramesToFrameKm = async (
     await getConfig([
       'isTripTrimmingEnabled',
       'TrimDistance',
-      'FrameKmLengthMeters'
+      'FrameKmLengthMeters',
     ]);
   const DX = getDX();
 
@@ -500,7 +509,7 @@ export const addFramesToFrameKm = async (
       const insertSQL = `
         INSERT INTO framekms (
           fkm_id, image_name, image_path, dx, acc_x, acc_y, acc_z, gyro_x, gyro_y, gyro_z,
-          latitude, longitude, altitude, speed, 
+          latitude, longitude, altitude, speed,
           hdop, gdop, pdop, tdop, vdop, xdop, ydop, orientation,
           time, system_time, satellites_used, dilution, eph, cno, pos_confidence, heading, clock, landmarks_processed, frame_idx, created_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
@@ -521,7 +530,7 @@ export const addFramesToFrameKm = async (
           const last = await getLastRecord();
           let fkm_id = minFrameKmId;
           let frame_idx = 1;
-          let cutoffIndex = getCutoffIndex(DX);
+          const cutoffIndex = getCutoffIndex(DX);
 
           if (last && last.fkm_id) {
             const lastFkmId = Number(last.fkm_id) || 1;
@@ -534,8 +543,14 @@ export const addFramesToFrameKm = async (
             const distanceBetweenFrames = distance(last, row);
             if (row.dx !== last.dx) {
               fkm_id++;
-            } else if (distanceBetweenFrames > DX * cutoffIndex && !forceFrameKmSwitch) {
-              console.log('Distance between frames is more than allowed: ' + distanceBetweenFrames);
+            } else if (
+              distanceBetweenFrames > DX * cutoffIndex &&
+              !forceFrameKmSwitch
+            ) {
+              console.log(
+                'Distance between frames is more than allowed: ' +
+                  distanceBetweenFrames,
+              );
               fkm_id++;
             }
             if (fkm_id === lastFkmId) {
@@ -547,7 +562,7 @@ export const addFramesToFrameKm = async (
               frame_idx = 1;
             }
           } else {
-            let landmark = await fetchLastLandmark();
+            const landmark = await fetchLastLandmark();
             if (landmark) {
               fkm_id = landmark.framekm_id + 1;
             }
@@ -568,7 +583,7 @@ export const addFramesToFrameKm = async (
           } else {
             // Bee doesn't save frames to disk, they're in-memory,
             // But there're touched markers for every frame
-            let existsFrame = existsSync('/tmp/rgb/' + row.image_name);
+            const existsFrame = existsSync('/tmp/rgb/' + row.image_name);
             if (!existsFrame) {
               // Log for now, but we should handle this case
               console.log('Frame DOES NOT EXIST ALREADY: ', row.image_name);

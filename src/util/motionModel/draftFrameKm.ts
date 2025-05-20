@@ -10,7 +10,11 @@ import {
 } from 'util/geomath';
 import { isGnss, isImage, isImu } from 'util/sensor';
 import { CAMERA_TYPE } from 'config';
-import { getCachedValue, getDX, setFastSpeedCollectionMode } from 'sqlite/config';
+import {
+  getCachedValue,
+  getDX,
+  setFastSpeedCollectionMode,
+} from 'sqlite/config';
 import { isCollectionUpsideDown } from 'util/index';
 
 const MIN_DISTANCE_BETWEEN_POINTS = 2;
@@ -39,11 +43,11 @@ export class DraftFrameKm {
   prevHighSpeedEvent = 0;
 
   maybeAdd(data: SensorData): boolean {
-
     if (!this.data.length) {
       if (isGnss(data)) {
         this.lastGnss = { ...data } as GnssRecord;
       }
+
       this.data.push(data);
       return true;
     }
@@ -91,13 +95,22 @@ export class DraftFrameKm {
        */
       if (gnss.speed > MAX_SPEED) {
         // too fast or GPS is not accurate, cut
-        console.log('===== SPEED IS TOO HIGH, ' + gnss.speed + ', ' + deltaTime + ', CUTTING =====');
-        if (!this.prevHighSpeedEvent || (Date.now() - this.prevHighSpeedEvent > 10000)) {
+        console.log(
+          '===== SPEED IS TOO HIGH, ' +
+            gnss.speed +
+            ', ' +
+            deltaTime +
+            ', CUTTING =====',
+        );
+        if (
+          !this.prevHighSpeedEvent ||
+          Date.now() - this.prevHighSpeedEvent > 10000
+        ) {
           this.prevHighSpeedEvent = Date.now();
         }
         return false;
       }
-      
+
       if (gnss.speed > SpeedToIncreaseDx) {
         this.highSpeedRecordsInARow++;
         this.lowSpeedRecordsInARow = 0;
@@ -106,22 +119,32 @@ export class DraftFrameKm {
         this.highSpeedRecordsInARow = 0;
       }
 
-      if (this.highSpeedRecordsInARow > 100) { // 15 seconds of moving fast
+      if (this.highSpeedRecordsInARow > 100) {
+        // 15 seconds of moving fast
         setFastSpeedCollectionMode(true);
-      } else if (this.lowSpeedRecordsInARow > 70) { // 10 seconds of moving slow. We cannot switch immediately, cause it will cut FrameKMs a lot
+      } else if (this.lowSpeedRecordsInARow > 70) {
+        // 10 seconds of moving slow. We cannot switch immediately, cause it will cut FrameKMs a lot
         setFastSpeedCollectionMode(false);
       }
 
       if (distance > getDX() * 2) {
         // travelled too far, cut
-        console.log('===== TRAVELLED TOO FAR, ' + distance + ', ' + deltaTime  + ', CUTTING =====', this.lastGnss.time, gnss.time);
+        console.log(
+          '===== TRAVELLED TOO FAR, ' +
+            distance +
+            ', ' +
+            deltaTime +
+            ', CUTTING =====',
+          this.lastGnss.time,
+          gnss.time,
+        );
         return false;
       }
 
       this.lastGnss = { ...gnss };
       this.data.push(data);
-      return true;
 
+      return true;
     } else if (isImage(data)) {
       if (!this.lastImageTimestamp) {
         this.lastImageTimestamp = data.system_time;
@@ -138,7 +161,9 @@ export class DraftFrameKm {
 
         if (deltaTime > MAX_ALLOWED_IMG_TIME_DROP) {
           console.log(
-            '===== FRAMERATE DROPPED, FOR ' + deltaTime + ', IGNORE FOR NOW =====',
+            '===== FRAMERATE DROPPED, FOR ' +
+              deltaTime +
+              ', IGNORE FOR NOW =====',
           );
         }
         this.data.push(data);
@@ -201,7 +226,7 @@ export class DraftFrameKm {
     let nextGNSS: GnssRecord | null = null;
     let lastIMU: ImuRecord | null = null;
     let closestFrame: IImage | null = null;
-    let imu = [];
+    const imu = [];
 
     const res: FrameKmRecord[] = [];
 
@@ -227,7 +252,7 @@ export class DraftFrameKm {
         curveLength = spaceCurve.getLength();
       }
       prevSelected = { ...prevKeyFrames.pop() } as GnssRecord;
-      nextGNSS = {  ...prevSelected } as GnssRecord;
+      nextGNSS = { ...prevSelected } as GnssRecord;
       distanceWithPrev = true;
     }
 
@@ -245,7 +270,7 @@ export class DraftFrameKm {
         } else if (isGnss(sensorData)) {
           let prevDist = 0;
           if (nextGNSS) {
-            prevDist = distance(nextGNSS, (sensorData as GnssRecord));
+            prevDist = distance(nextGNSS, sensorData as GnssRecord);
           }
           nextGNSS = { ...sensorData } as GnssRecord;
           gps.push({ ...sensorData } as GnssRecord);
@@ -259,7 +284,7 @@ export class DraftFrameKm {
           }
           gpsCounter++;
         }
-  
+
         // We're waiting for a condition when
         // appropriate frame is far enough from previous sample and surrounded with closest GNSS samples
         if (
@@ -270,7 +295,9 @@ export class DraftFrameKm {
           prevGNSS.system_time <= closestFrame.system_time &&
           nextGNSS.system_time >= closestFrame.system_time &&
           spaceCurve &&
-          curveLength && prevCurveLength && curveLength > prevCurveLength && 
+          curveLength &&
+          prevCurveLength &&
+          curveLength > prevCurveLength &&
           (!prevSelected || distance(prevSelected, nextGNSS) > DX)
         ) {
           // get accurate coordinates for this frame from CatmulRom curve
@@ -281,7 +308,7 @@ export class DraftFrameKm {
           const v =
             (prevCurveLength + (curveLength - prevCurveLength) * indx) /
             curveLength;
-            let frameCoordinates;
+          let frameCoordinates;
 
           try {
             spaceCurve.getPointAt(v, scratch);
@@ -296,14 +323,20 @@ export class DraftFrameKm {
               latitude: nextGNSS.latitude,
             };
           }
-  
+
           // Making sure it's not too close to previous frame
           const allowed_gap = CAMERA_TYPE === CameraType.Hdc ? 1 : 0.5;
-          const isUpsideDown = imu.length > 10 ? isCollectionUpsideDown(imu.slice(-100)) : this.lastUpsideDownCheck;
+          const isUpsideDown =
+            imu.length > 10
+              ? isCollectionUpsideDown(imu.slice(-100))
+              : this.lastUpsideDownCheck;
           this.lastUpsideDownCheck = isUpsideDown;
 
           if (distanceWithPrev && !!prevSelected) {
-            console.log('Distance with prev cut:', distance(prevSelected, frameCoordinates));
+            console.log(
+              'Distance with prev cut:',
+              distance(prevSelected, frameCoordinates),
+            );
             distanceWithPrev = false;
           }
 
@@ -317,7 +350,7 @@ export class DraftFrameKm {
               nextGNSS,
               indx,
             );
-  
+
             res.push({
               ...lastIMU, // imu
               ...interpolatedGnssMetadata, // linear-interpolated gnss metadata, like hdop etc
