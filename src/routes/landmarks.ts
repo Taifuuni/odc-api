@@ -58,43 +58,61 @@ const LANDMARK_FIELDS = [
 ];
 
 const HERE_LANDMARK_CLASS_OUTPUTS = new Set([
-  // EU and US
-  'stop-sign',
-  'traffic-light',
-
   // EU
-  'turn-restriction',
   'speed-sign',
 
   // US
-  'stop-sign-back',
-  'turn-restriction-sign',
   'regulatory-speed-sign',
-  'advisory-speed-sign',
-])
+]);
+
+const SUBCLASS_LANDMARK_FILTER: any = {
+  'speed-sign': {
+    speed_type: 'limit_start',
+  },
+};
 
 function filterLandmarks(landmarks: any[]): any[] {
-  return landmarks
-    .filter(landmark =>
-      typeof landmark.class_label === 'string' &&
-      HERE_LANDMARK_CLASS_OUTPUTS.has(landmark.class_label)
-    )
-    .map(landmark => {
-      const filtered: any = {};
-      LANDMARK_FIELDS.forEach(field => {
-        if (Object.prototype.hasOwnProperty.call(landmark, field)) {
-          filtered[field] = landmark[field];
-        }
-      });
-      if (landmark.attributes && landmark.attributes !== '') {
+  const out: any[] = [];
+
+  for (const lm of landmarks) {
+    const cls = lm.class_label;
+    if (!HERE_LANDMARK_CLASS_OUTPUTS.has(cls)) continue;
+
+    let attrs: Record<string, any> | undefined;
+    if (lm.attributes) {
+      if (typeof lm.attributes === 'string') {
         try {
-          filtered.attributes = JSON.parse(landmark.attributes);
-        } catch (err) {
-          console.log(err);
+          attrs = JSON.parse(lm.attributes);
+        } catch {
+          continue;
         }
+      } else if (typeof lm.attributes === 'object') {
+        attrs = lm.attributes;
+      } else {
+        continue;
       }
-      return filtered;
-    });
+    }
+
+    // apply subclass rule if one exists
+    const req = SUBCLASS_LANDMARK_FILTER[cls];
+    if (req) {
+      if (!attrs) continue;
+      const keys = Object.keys(req);
+      // must match every key/value, and have no extras
+      if (!keys.every(k => attrs![k] === req[k]))
+        continue;
+    }
+
+    const filtered: any = {};
+    for (const f of LANDMARK_FIELDS) {
+      if (lm[f] !== undefined) filtered[f] = lm[f];
+    }
+    if (attrs) filtered.attributes = attrs;
+
+    out.push(filtered);
+  }
+
+  return out;
 }
 /**
  * GET /landmarks/
