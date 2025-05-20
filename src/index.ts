@@ -135,7 +135,6 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(LTEInstrumentationUploadService);
     serviceRunner.add(LogSystemctlStatus);
     serviceRunner.add(GetConfigService);
-    serviceRunner.add(CleanupFramekmService);
 
     // Execute motion model
     MotionModelController();
