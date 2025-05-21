@@ -8,12 +8,13 @@ import {
   getQuality,
 } from '../util';
 import { CameraType, ICameraFile } from '../types';
-import { exec, ExecException } from 'child_process';
+import { ExecException, execSync } from 'child_process';
 import { Instrumentation } from 'util/instrumentation';
 import { getLatestImageMetadata } from 'util/imageViewer';
 import { getConfig, setConfig } from 'sqlite/config';
 import { glob } from 'glob';
 import path from 'path';
+import { promiseExec } from 'util/lte';
 
 
 export const tmpFrameName = 'cam0pipe.jpg';
@@ -146,5 +147,76 @@ router.get(
     res.send({ files: matchingFiles });
   },
 );
+
+router.post('/setCameraControls', async (req: Request, res: Response) => {
+  try {
+    const command = req.body;
+    await setConfig('cameraControls', command);
+    // send SIGUSR1 to camera process
+    await promiseExec('pkill -SIGUSR1 -f map-ai.py');
+    res.json({ status: 'success' });
+  } catch (error) {
+    console.error('Error setting camera controls:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+router.get('/getCameraControls', async (req: Request, res: Response) => {
+  try {
+    const cameraControls = await getConfig('cameraControls');
+    if (cameraControls) {
+      res.json(cameraControls);
+    } else {
+      res.status(404).json({ error: 'Camera controls not found' });
+    }
+  } catch (error) {
+    console.error('Error getting camera controls:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+
+router.post('/video/setVideoSettings', async (req: Request, res: Response) => {
+  let { video_width, video_height, bitrate_kbps } = req.body;
+  video_width = parseInt(video_width);
+  video_height = parseInt(video_height);
+  bitrate_kbps = parseInt(bitrate_kbps);
+  if (!video_width || !video_height || !bitrate_kbps) {
+    return res.status(400).json({ error: 'Missing required parameters' });
+  }
+  if (!Number.isInteger(video_width) || !Number.isInteger(video_height) || !Number.isInteger(bitrate_kbps)) {
+    return res.status(400).json({ error: 'Parameters must be integers' });
+  }
+  if (video_width <= 0 || video_height <= 0 || bitrate_kbps <= 0) {
+    return res.status(400).json({ error: 'Parameters must be positive' });
+  }
+
+  try {
+    await setConfig('videoSettings', {
+      video_width,
+      video_height,
+      bitrate_kbps,
+    });
+    await promiseExec('systemctl restart map-ai');
+    res.json({ status: 'success' });
+  } catch (error) {
+    console.error('Error setting video settings:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+router.get('/video/getVideoSettings', async (req: Request, res: Response) => {
+  try {
+    const videoSettings = await getConfig('videoSettings');
+    if (videoSettings) {
+      res.json(videoSettings);
+    } else {
+      res.status(404).json({ error: 'Video settings not found' });
+    }
+  } catch (error) {
+    console.error('Error getting video settings:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
 
 export default router;
