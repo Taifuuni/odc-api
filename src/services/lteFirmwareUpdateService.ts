@@ -9,6 +9,7 @@ import { API_VERSION, LTE_FIRMWARE_ROOT } from 'config';
 import { Instrumentation } from 'util/instrumentation';
 import { AbortController } from 'abort-controller';
 import { callHmApi } from 'util/api';
+import { getAnonymousID } from 'sqlite/deviceInfo';
 
 interface LTEFirmwareUpdateStatus {
   currentFirmware: string;
@@ -45,7 +46,12 @@ export const getLTEFirmwareUpdateStatus = () => {
 };
 
 const checkForTargetedFirmwareUrl = async (): Promise<string | null> => {
-  const result = await callHmApi('/companion/getAppConfig');
+  const result = await callHmApi('/companion/getAppConfig', {
+    method: 'GET',
+    headers: {
+      deviceid: await getAnonymousID(),
+    }
+  });
 
   if (!result.ok) {
     console.log(
