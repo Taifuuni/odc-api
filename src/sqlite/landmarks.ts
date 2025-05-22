@@ -1,4 +1,4 @@
-import { Landmark, MapFeature, MergedLandmark } from 'types/motionModel';
+import { Landmark, MapFeature, MergedLandmark, MapFeaturePositionContext} from 'types/motionModel';
 import { getAsync, getDb } from './index';
 
 export const fetchLandmarksWithMapFeatureData = async (
@@ -260,6 +260,93 @@ export const fetchLandmarksFromId = async (
         return reject(err);
       }
       resolve(rows as Array<MapFeature & { ts: number }>);
+    });
+  });
+};
+
+export const fetchLandmarkPositionContextById = async (
+  id: number,
+): Promise<Array<MapFeaturePositionContext & { ts: number }>> => {
+  const db = await getDb();
+  const query = `
+WITH feature AS (
+  SELECT cam_lat AS lat, cam_lon AS lon
+  FROM map_features
+  WHERE id = ?
+    AND class_label IN ('speed-sign', 'regulatory-speed-sign')
+),
+
+-- Use packed_framekms first
+numbered_packed AS (
+  SELECT ROW_NUMBER() OVER () AS row_num, *
+  FROM packed_framekms
+),
+match_row AS (
+  SELECT row_num
+  FROM numbered_packed
+  WHERE latitude = (SELECT lat FROM feature)
+    AND longitude = (SELECT lon FROM feature)
+  LIMIT 1
+),
+windowed AS (
+  SELECT np.*
+  FROM numbered_packed np
+  JOIN match_row mr ON np.row_num BETWEEN mr.row_num - 12 AND mr.row_num + 12
+),
+validated AS (
+  SELECT *,
+         LAG(fkm_id) OVER (ORDER BY row_num) AS prev_fkm_id
+  FROM windowed
+),
+final_rows AS (
+  SELECT latitude, longitude, altitude, speed AS estimated_speed, eph
+  FROM validated
+  WHERE prev_fkm_id IS NULL OR abs(fkm_id - prev_fkm_id) <= 1
+)
+
+-- Primary result from packed_framekms
+SELECT * FROM final_rows
+
+UNION ALL
+
+-- Fallback to framekms only if packed_framekms has no match
+SELECT latitude, longitude, altitude, estimated_speed, eph
+FROM (
+  WITH numbered_frame AS (
+    SELECT ROW_NUMBER() OVER () AS row_num, *
+    FROM framekms
+  ),
+  match_row AS (
+    SELECT row_num
+    FROM numbered_frame
+    WHERE latitude = (SELECT lat FROM feature)
+      AND longitude = (SELECT lon FROM feature)
+    LIMIT 1
+  ),
+  windowed AS (
+    SELECT nf.*
+    FROM numbered_frame nf
+    JOIN match_row mr ON nf.row_num BETWEEN mr.row_num - 12 AND mr.row_num + 12
+  ),
+  validated AS (
+    SELECT *,
+           LAG(fkm_id) OVER (ORDER BY row_num) AS prev_fkm_id
+    FROM windowed
+  )
+  SELECT latitude, longitude, altitude, speed AS estimated_speed, eph
+  FROM validated
+  WHERE prev_fkm_id IS NULL OR abs(fkm_id - prev_fkm_id) <= 1
+) AS fallback
+WHERE NOT EXISTS (SELECT 1 FROM match_row);
+  `;
+
+  return new Promise((resolve, reject) => {
+    db.all(query, [id], (err, rows) => {
+      if (err) {
+        console.error('Error fetching landmarks from id:', err);
+        return reject(err);
+      }
+      resolve(rows as Array<MapFeaturePositionContext & { ts: number }>);
     });
   });
 };

@@ -82,7 +82,7 @@ export const fetchLatestValidGnssConciseRecordForSession = async (): Promise<Par
 
   // Now, retrieve the latest record from gnss_concise where the session matches the one from gnss
   const query = `
-    SELECT id, utc_time, latitude, longitude, altitude, speed AS estimated_speed, hdop, gdop
+    SELECT id, utc_time, latitude, longitude, altitude, speed AS estimated_speed, hdop, gdop, eph
     FROM gnss_concise
     WHERE session = ? AND latitude != 0 AND longitude != 0
       AND speed > 0 AND time_resolved = 1 AND gnss_fix_ok = 1 AND eph < 10
@@ -206,7 +206,7 @@ export const fetchLocationsForUtcTimeInterval = async (
   endTime: string,
 ) => {
   const query = `
-  SELECT id, utc_time, latitude, longitude, altitude, speed AS estimated_speed, hdop, gdop FROM gnss_concise
+  SELECT id, utc_time, latitude, longitude, altitude, speed AS estimated_speed, hdop, gdop, eph FROM gnss_concise
   WHERE
     utc_time >= ?
     AND utc_time <= ?

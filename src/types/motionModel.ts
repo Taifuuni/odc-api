@@ -211,6 +211,14 @@ export type MapFeature = {
   observedFrameIndexes?: number[];
 };
 
+export type MapFeaturePositionContext = {
+  latitude: number;
+  longitude: number;
+  altitude: number;
+  estimated_speed: number;
+  eph: number;
+}
+
 export type MergedLandmark = Landmark & {
   mf_lat: number;
   mf_lon: number;

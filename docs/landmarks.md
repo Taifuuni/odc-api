@@ -54,6 +54,15 @@ Returns a JSON array of landmark objects:
 | `azimuth`        | number   | Orientation or heading (degrees)                 |
 | `attributes`     | object   | Optional parsed attributes (if present)          |
 
+
+## Example
+
+```http
+GET /landmarks/?since=1715027100000&until=1716034612300
+```
+
+Retrieves all landmarks observed between two timestamps (inclusive), in JSON format.
+
 ---
 
 ### GET `/landmarks/last/:n`
@@ -70,7 +79,7 @@ Returns a JSON array of landmark objects (same structure as above).
 
 ---
 
-### GET `/landmarks/:id`
+### GET `/landmarks/id/:id`
 
 Retrieves all landmarks starting with the specified ID (inclusive). If no matching landmark is found, falls back to the last 5000 landmarks.
 
@@ -106,12 +115,37 @@ Retrieves the most recent observation and landmark IDs.
 
 ---
 
-## Example
+### GET `/landmarks/positionContext/:id`
 
-```http
-GET /landmarks/?since=1715027100000&until=1716034612300
+Retrieves positions nearby specified landmark ID.
+
+#### URL Parameters
+
+- `id` (required, number): Landmark ID.
+
+#### Response
+
+Returns a JSON array of positions.
+
+
+```json
+[
+  {
+    "latitude": 37.6411744198726,
+    "longitude": -122.405861053677,
+    "altitude": -28.0009404761905,
+    "estimated_speed": 28.7596985271999,
+    "eph": 0.359
+  },
+  {
+    "latitude": 37.6413001854137,
+    "longitude": -122.405890111928,
+    "altitude": -27.9415021459227,
+    "estimated_speed": 28.8591388162114,
+    "eph": 0.358763948497854
+  },
+  ...
+]
 ```
-
-Retrieves all landmarks observed between two timestamps (inclusive), in JSON format.
 
 ---

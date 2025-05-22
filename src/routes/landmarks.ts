@@ -22,7 +22,7 @@
  *   - **Parameters:**
  *       - `n` (path parameter): Specifies the number of landmarks to return.
  *
- * - **GET /:id**
+ * - **GET /id/:id**
  *   Retrieves all landmarks starting with the specified id (inclusive) along with their
  *   associated observation timestamps. If no landmark is found starting with the given id,
  *   the endpoint falls back to returning the last 5000 landmarks.
@@ -41,6 +41,7 @@ import {
   fetchLandmarksWithTimestampRange,
   fetchLastNLandmarks,
   fetchLandmarksFromId,
+  fetchLandmarkPositionContextById,
 } from 'sqlite/landmarks';
 
 const router = Router();
@@ -229,6 +230,32 @@ router.get('/latest', async (req, res) => {
   } catch (error) {
     console.error('Error fetching latest landmark or observation:', error);
     res.status(500).send({ error: 'An error occurred while fetching the latest data.' });
+  }
+});
+
+/**
+ * GET /landmarks/positionContext/:id
+ * @description Retrieves position context of the specified map feature id
+ *
+ * @param {string} id - The map feature identifier.
+ *
+ * @returns {Array<Object>} A list of position objects.
+ */
+router.get('/positionContext/:id', async (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    if (isNaN(id)) {
+      return res.status(400).send({ error: 'Invalid id provided' });
+    }
+    const positions = await fetchLandmarkPositionContextById(id);
+    if (!positions || positions.length === 0) {
+      return res.status(404).send({
+        error: 'Landmark or positions not found.',
+      });
+    }
+    res.send(positions);
+  } catch (error) {
+    res.status(500).send({ error });
   }
 });
 
