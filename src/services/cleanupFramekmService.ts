@@ -32,6 +32,11 @@ export const CleanupFramekmService: IService = {
         return;
       }
 
+      if (gnssSample.time_resolved !== 1) {
+        console.log('GPS time is not resolved, skipping cleanup');
+        return;
+      }
+
       cleanupRanOnce = true;
       console.log('GPS is locked, proceeding with cleanup');
 
