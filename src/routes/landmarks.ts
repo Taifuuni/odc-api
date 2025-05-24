@@ -44,7 +44,9 @@ import {
   fetchLandmarksFromId,
   fetchObservationsByLandmarkId,
   fetchLandmarkPositionContextById,
+  deleteAllLandmarks,
 } from 'sqlite/landmarks';
+
 import { existsSync, mkdirSync, readFileSync } from 'fs';
 import { basename, join } from 'path';
 import { CACHED_OBSERVATIONS_FOLDER } from 'config';
@@ -373,6 +375,31 @@ router.get('/positionContext/:id', async (req, res) => {
     res.send(positions);
   } catch (error) {
     res.status(500).send({ error });
+  }
+});
+
+// Delete all landmarks
+router.delete('/deleteAll', async (req, res) => {
+  const configPath = join('/data', 'external-plugin-config.json');
+
+  try {
+    const configRaw = readFileSync(configPath, 'utf8');
+    const config = JSON.parse(configRaw);
+
+    if (config.DEV_MODE !== 1) {
+      return res.status(403).json({ error: 'Not in dev mode. Deletion not allowed.' });
+    }
+  } catch (err) {
+    // File not found or parsing error
+    return res.status(403).json({ error: 'Not in dev mode. Deletion not allowed.' });
+  }
+
+  try {
+    await deleteAllLandmarks();
+    res.status(200).json({ message: 'All landmarks deleted.' });
+  } catch (err) {
+    console.error('Error deleting records:', err);
+    res.status(500).json({ error: 'Failed to delete landmarks' });
   }
 });
 

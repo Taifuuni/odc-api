@@ -366,3 +366,11 @@ WHERE NOT EXISTS (SELECT 1 FROM match_row);
     });
   });
 };
+
+export async function deleteAllLandmarks(): Promise<void> {
+
+  const db = await getDb();
+  db.run('DELETE FROM landmarks');
+  db.run('DELETE FROM map_features');
+
+}

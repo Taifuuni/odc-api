@@ -200,3 +200,16 @@ Upload up to three latest cached observation images for a given landmark to a pr
 Returns 400 if parameters invalid, 404 if no images to upload, or 500 on server error.
 
 ---
+
+### DELETE `/landmarks/deleteAll`
+
+Deletes all previously recorded landmark records.
+
+#### Response
+
+```json
+{
+  "message": "All landmarks deleted."
+}
+
+---
