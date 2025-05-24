@@ -11,6 +11,7 @@ import { CameraType } from 'types';
 import { allPlugins } from 'services/pluginService';
 import { PluginState } from './plugins';
 import { getCameraType } from 'util/sensor';
+import { deleteOldVisionAiEvents } from './aiEvents';
 
 export const CLEAN_STATS_TABLE = 'clean_stats_table';
 
@@ -276,6 +277,7 @@ export const initialise = async (db: Database): Promise<void> => {
     await insertIntoDeviceInfo(ANONYMOUS_ID_FIELD, anonymousId, db);
     await performSoftMigrations(db);
     await initializeStatsTable(db);
+    await deleteOldVisionAiEvents(db);
     console.log('LOG: migrated!');
   } catch (error) {
     console.error('Failed initialising DB', error);

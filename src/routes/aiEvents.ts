@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import {
-  deleteVisionAiEventsSince,
   fetchAiEventsSince,
-  fetchVisionAiEventsSince,
+  fetchLatestVisionEventId,
+  fetchVisionAiEventsSinceId,
 } from 'sqlite/aiEvents';
 const router = Router();
 
@@ -24,17 +24,24 @@ router.get('/getEvents', async (req, res) => {
   }
 });
 
-router.get('/getVisionEventsByTimestamp', async (req, res) => {
-  const { timestamp } = req.query;
+router.get('/getVisionEventsById', async (req, res) => {
+  const { id } = req.query;
 
   try {
-    if (!timestamp) {
-      return res.status(400).send({ error: 'Timestamp is missing' });
+    if (!id) {
+      return res.status(400).send({ error: 'ID is missing' });
     }
-
-    const rows = await fetchVisionAiEventsSince(timestamp as string);
+    const rows = await fetchVisionAiEventsSinceId(id as string);
     res.send(rows);
-    await deleteVisionAiEventsSince(timestamp as string);
+  } catch (error) {
+    res.status(500).send({ error });
+  }
+});
+
+router.get('/getLatestVisionEventId', async (req, res) => {
+  try {
+    const id: number = await fetchLatestVisionEventId();
+    res.send({ id });
   } catch (error) {
     res.status(500).send({ error });
   }
