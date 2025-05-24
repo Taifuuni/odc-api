@@ -12,6 +12,7 @@ export const FRAMEKM_ROOT_FOLDER = '/mnt/data/framekm';
 export const FRAMEKM_SHORT_ROOT_FOLDER = '/mnt/data/framekm_short';
 export const FRAMEKM_CUSTOM_ROOT_FOLDER = '/mnt/data/framekm_custom';
 export const UNPROCESSED_FRAMEKM_ROOT_FOLDER = '/mnt/data/unprocessed_framekm';
+export const CACHED_OBSERVATIONS_FOLDER = '/mnt/data/cached_observations';
 export const RAW_DATA_ROOT_FOLDER = '/mnt/data/raw';
 export const STREAM_REQUEST_FOLDER = '/mnt/data/request';
 export const DB_PATH = '/mnt/data/data-logger.v1.4.5.db';

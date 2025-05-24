@@ -14,6 +14,7 @@ export const FRAMEKM_SHORT_ROOT_FOLDER = '/data/recording/framekm_short';
 export const FRAMEKM_CUSTOM_ROOT_FOLDER = '/data/recording/framekm_custom';
 export const ML_METADATA_ROOT_FOLDER = '/data/recording/ml_metadata';
 export const UNPROCESSED_FRAMEKM_ROOT_FOLDER = '/data/recording/unprocessed_framekm';
+export const CACHED_OBSERVATIONS_FOLDER = '/data/recording/cached_observations';
 export const DB_PATH = '/data/recording/data-logger.v1.4.5.db';
 export const CONFIG_PATH = '/opt/dashcam/bin/config.json';
 export const FRAMES_LIST_FOLDER = '/tmp/recording/pics';

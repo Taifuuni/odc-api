@@ -264,6 +264,22 @@ export const fetchLandmarksFromId = async (
   });
 };
 
+/**
+ * Fetch all observations (landmarks) for a given map_feature_id.
+ */
+export const fetchObservationsByLandmarkId = async (
+  mapFeatureId: number,
+): Promise<Landmark[]> => {
+  const query = `SELECT * FROM landmarks WHERE map_feature_id = ?`;
+  try {
+    const rows: any = await getAsync(query, [mapFeatureId]);
+    return rows || [];
+  } catch (error) {
+    console.error('Error fetching landmarks by map_feature_id:', error);
+    return [];
+  }
+}
+
 export const fetchLandmarkPositionContextById = async (
   id: number,
 ): Promise<Array<MapFeaturePositionContext & { ts: number }>> => {

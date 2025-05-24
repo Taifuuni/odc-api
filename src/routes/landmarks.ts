@@ -35,14 +35,20 @@
  */
 
 import { Router } from 'express';
+import FormData from 'form-data';
 import {
   fetchLastLandmark,
   fetchLastMapFeature,
   fetchLandmarksWithTimestampRange,
   fetchLastNLandmarks,
   fetchLandmarksFromId,
+  fetchObservationsByLandmarkId,
   fetchLandmarkPositionContextById,
 } from 'sqlite/landmarks';
+import { existsSync, mkdirSync, readFileSync } from 'fs';
+import { basename, join } from 'path';
+import { CACHED_OBSERVATIONS_FOLDER } from 'config';
+import { proxyFetch } from 'util/api';
 
 const router = Router();
 const GLOBAL_LIMIT = 5000;
@@ -230,6 +236,117 @@ router.get('/latest', async (req, res) => {
   } catch (error) {
     console.error('Error fetching latest landmark or observation:', error);
     res.status(500).send({ error: 'An error occurred while fetching the latest data.' });
+  }
+});
+
+async function getObservationsImagePathsByLandmarkId(landmarkId: number) {
+  const observations = await fetchObservationsByLandmarkId(landmarkId);
+  console.log(observations.map(obs => obs.image_name));
+  if (!observations.length) return [];
+
+  const sortedObservations = observations
+    .slice()
+    .sort((a, b) => a.ts - b.ts);
+
+  const validPaths = [];
+  for (const obs of sortedObservations) {
+    const { image_name } = obs;
+    const filePath = join(
+      CACHED_OBSERVATIONS_FOLDER,
+      image_name
+    );
+    if (existsSync(filePath)) {
+      validPaths.push(filePath);
+    }
+  }
+  return validPaths;
+}
+
+router.get('/images/:id', async (req, res) => {
+  const landmarkId = parseInt(req.params.id, 10);
+  if (isNaN(landmarkId)) {
+    return res.status(400).send({ error: 'Invalid landmark_id' });
+  }
+
+  try {
+    const images = await getObservationsImagePathsByLandmarkId(landmarkId);
+    if (!images.length) {
+      return res.status(404).send({ error: `No images found for landmark ${landmarkId}` });
+    }
+
+    res.send(images);
+  } catch (err) {
+    console.error('Error in GET /images/:id:', err);
+    res.status(500).send({ error: 'Failed to retrieve images' });
+  }
+});
+
+router.post('/upload/:id', async (req, res) => {
+  const landmarkId = parseInt(req.params.id, 10);
+  const { url: targetUrl } = req.body;
+
+  if (isNaN(landmarkId) || typeof targetUrl !== 'string' || !targetUrl) {
+    return res
+      .status(400)
+      .send({ error: 'Must include landmark_id (number) and url (string)' });
+  }
+
+  try {
+    let toUpload = await getObservationsImagePathsByLandmarkId(landmarkId);
+    if (!toUpload.length) {
+      return res.status(404).send({ error: 'No valid images found to upload' });
+    }
+    toUpload = toUpload.slice(0, 3);
+
+    // ensure cache folder exists
+    if (!existsSync(CACHED_OBSERVATIONS_FOLDER)) {
+      mkdirSync(CACHED_OBSERVATIONS_FOLDER, { recursive: true });
+    }
+
+    const upload_status: any = {};
+    for (const filePath of toUpload) {
+      const form = new FormData();
+      const image_name = basename(filePath);
+      const fileBuf = readFileSync(filePath);
+      form.append('image',
+        fileBuf,
+        { filename: image_name, contentType: 'image/jpeg' }
+      );
+
+      try {
+        const { status, body } = await proxyFetch(
+          targetUrl,
+          'POST',
+          form,
+        );
+        if (status >= 200 && status < 300) {
+          console.log(`Uploaded ${image_name}`);
+          upload_status[image_name] = {
+            uploaded: true,
+            status,
+            body,
+          };
+        } else {
+          console.error(`Upload failed for ${image_name}:`, status, body);
+          upload_status[image_name] = {
+            uploaded: false,
+            status,
+            body,
+          };
+        }
+      } catch (err) {
+        console.error(`Error uploading ${image_name}:`, err);
+        upload_status[image_name] = {
+          uploaded: false,
+          error: err,
+        };
+      }
+    }
+
+    res.send({ result: upload_status });
+  } catch (err) {
+    console.error('Error in POST /upload/:id:', err);
+    res.status(500).send({ error: 'Failed to upload images' });
   }
 });
 

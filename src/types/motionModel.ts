@@ -175,6 +175,7 @@ export type LandmarkAttributesByFrame = Record<string, LandmarkAttributes>;
 export type Landmark = {
   map_feature_id: number;
   framekm_id: number;
+  ts: number;
   image_name: string;
   lat: number;
   lon: number;

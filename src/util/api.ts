@@ -1,8 +1,7 @@
-import os from 'os';
-import https from 'https';
-import fetch, { RequestInit, Response, HeadersInit } from 'node-fetch';
+import fetch, { RequestInit, Response } from 'node-fetch';
+import FormData from 'form-data';
 import { getAuthCookie } from 'services/getFrameKmsService';
-import { BASE_URL, getAgent, getIPAddressForLTE } from './lte';
+import { BASE_URL, getAgent } from './lte';
 
 const MAX_RETRIES = 3;
 const RETRY_DELAY = 300;
@@ -74,3 +73,54 @@ export async function callHmApi(
 
   throw lastError;
 }
+
+const PROXY_URL = 'https://bee-internet-gateway.hmworkers.workers.dev/';
+
+export interface ProxyFetchResult {
+  status: number;
+  body: any;
+}
+
+/**
+ * Routes any HTTP request through our Workers-based proxy.
+ *
+ * @param targetUrl  The real URL you want to hit.
+ * @param method     Any valid HTTP method, e.g. "GET", "POST", etc.
+ * @param body       A string or Buffer; can be JSON, form-data, whatever.
+ * @param headers    A plain object of { [headerName]: string }.
+ */
+export async function proxyFetch(
+  targetUrl: string,
+  method: string,
+  body: any,
+  headers: Record<string,string> = {}
+): Promise<ProxyFetchResult> {
+  if (body instanceof FormData) {
+    const passthroughHeaders = {
+      ...body.getHeaders(),
+      'x-target-url': targetUrl
+    };
+    const resp = await fetch(PROXY_URL, {
+      method: 'POST',
+      headers: passthroughHeaders,
+      body: body
+    });
+    const data = await resp.json();
+    console.log(data);
+    return { status: resp.status, body: data };
+  }
+
+  const proxyPayload = { url: targetUrl, method, body: 
+    typeof body === 'string' ? body : (body as Buffer).toString('base64'),
+    isBase64: !(typeof body === 'string'),
+    headers
+  };
+  const resp = await fetch(PROXY_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(proxyPayload)
+  });
+  const data = await resp.json();
+  return { status: resp.status, body: data };
+}
+

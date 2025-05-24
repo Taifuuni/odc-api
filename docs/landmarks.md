@@ -137,15 +137,66 @@ Returns a JSON array of positions.
     "estimated_speed": 28.7596985271999,
     "eph": 0.359
   },
-  {
-    "latitude": 37.6413001854137,
-    "longitude": -122.405890111928,
-    "altitude": -27.9415021459227,
-    "estimated_speed": 28.8591388162114,
-    "eph": 0.358763948497854
-  },
   ...
 ]
 ```
+
+---
+
+### GET `/landmarks/images/:id`
+Retrieve observation image file paths for a given landmark.
+
+#### URL Parameters
+- `id` (required, number): Landmark ID.
+
+#### Response
+A JSON array of image paths:
+```json
+[
+  "/data/cached_observations/12345/1746377551_043000_2945055.jpg",
+  ...
+]
+```
+
+Returns 400 if `id` is invalid, 404 if no images found, or 500 on server error.
+
+---
+
+### POST `/landmarks/upload/:id`
+Upload up to three latest cached observation images for a given landmark to a provided URL.
+
+#### URL Parameters
+- `id` (required, number): Landmark ID.
+
+#### Request Body (JSON)
+```json
+{
+  "url": "https://your-http-service/upload"
+}
+```
+
+#### Behavior
+1. Fetch up to three latest images
+2. For each image:
+   - Reads the file from dashcam
+   - Wraps it in `multipart/form-data` as field `image` with proper `filename` and `Content-Type`
+   - Streams each image to provided URL
+3. Aggregates upload status per file
+
+#### Response
+```json
+{
+  "result": {
+    "1746377551_043000_2945055.jpg": {
+      "uploaded": true,
+      "status": 200,
+      "body": { /* parsed JSON from external service */ }
+    },
+    ...
+  }
+}
+```
+
+Returns 400 if parameters invalid, 404 if no images to upload, or 500 on server error.
 
 ---
