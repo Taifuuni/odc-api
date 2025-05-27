@@ -75,20 +75,55 @@ export const checkIfLandmarksReady = async (
   });
 };
 
+function getClassFilterQuery(
+  classLabelSet: Set<string>,
+  subClassFilter?: any
+): { query: string; params: any[] } {
+  if (!classLabelSet || classLabelSet.size === 0) {
+    return { query: '', params: [] };
+  }
+
+  const classLabels = Array.from(classLabelSet);
+  let query = ' WHERE ';
+  const params: any[] = [];
+
+  for (let i = 0; i < classLabels.length; i++) {
+    const classLabel = classLabels[i];
+    query += `${i > 0 ? 'OR ' : ''}(class_label = ? `;
+    params.push(classLabel);
+    if (subClassFilter && subClassFilter[classLabel]) {
+      const labels = Object.values(subClassFilter[classLabel]);
+      if (labels.length) {
+        query += 'AND (';
+        for (let j = 0; j < labels.length; j++) {
+          const subClassLabel = labels[j];
+          query += `${j > 0 ? ' OR ' : ''}attributes LIKE ? `;
+          params.push(`%${subClassLabel}%`);
+        }
+        query += `)`;
+      }
+    }
+    query += `)`;
+  }
+
+  return { query, params };
+}
+
 export const fetchLastLandmark = async (
-  classLabelSet?: Set<string>
+  classLabelSet?: Set<string>,
+  subClassFilter?: any
 ): Promise<Landmark | undefined> => {
   const db = await getDb();
 
   let query = `SELECT id AS rowid, * FROM landmarks`;
   const queryParams: any[] = [];
 
-  // If classLabelSet is provided, filter by class_label
-  if (classLabelSet && classLabelSet.size > 0) {
-    const classLabels = Array.from(classLabelSet);
-    const placeholders = classLabels.map(() => '?').join(', ');
-    query += ` WHERE class_label IN (${placeholders})`;
-    queryParams.push(...classLabels);
+  if (classLabelSet && subClassFilter) {
+    const { query: classQuery, params: classParams } = getClassFilterQuery(classLabelSet, subClassFilter);
+    if (classQuery) {
+      query += classQuery;
+      queryParams.push(...classParams);
+    }
   }
 
   query += ` ORDER BY id DESC LIMIT 1`;
@@ -106,7 +141,8 @@ export const fetchLastLandmark = async (
 };
 
 export const fetchLastMapFeature = async (
-  classLabelSet?: Set<string>
+  classLabelSet?: Set<string>,
+  subClassFilter?: any
 ): Promise<MapFeature | undefined> => {
   const db = await getDb();
 
@@ -114,11 +150,12 @@ export const fetchLastMapFeature = async (
   const queryParams: any[] = [];
 
   // If classLabelSet is provided, filter by class_label
-  if (classLabelSet && classLabelSet.size > 0) {
-    const classLabels = Array.from(classLabelSet);
-    const placeholders = classLabels.map(() => '?').join(', ');
-    query += ` WHERE class_label IN (${placeholders})`;
-    queryParams.push(...classLabels);
+  if (classLabelSet && subClassFilter) {
+    const { query: classQuery, params: classParams } = getClassFilterQuery(classLabelSet, subClassFilter);
+    if (classQuery) {
+      query += classQuery;
+      queryParams.push(...classParams);
+    }
   }
 
   query += ` ORDER BY id DESC LIMIT 1`;
@@ -315,7 +352,7 @@ validated AS (
   FROM windowed
 ),
 final_rows AS (
-  SELECT latitude, longitude, altitude, speed AS estimated_speed, eph
+  SELECT time AS unix_timestamp, latitude, longitude, altitude, speed AS estimated_speed, eph
   FROM validated
   WHERE prev_fkm_id IS NULL OR abs(fkm_id - prev_fkm_id) <= 1
 )
@@ -326,7 +363,7 @@ SELECT * FROM final_rows
 UNION ALL
 
 -- Fallback to framekms only if packed_framekms has no match
-SELECT latitude, longitude, altitude, estimated_speed, eph
+SELECT unix_timestamp, latitude, longitude, altitude, estimated_speed, eph
 FROM (
   WITH numbered_frame AS (
     SELECT ROW_NUMBER() OVER () AS row_num, *
@@ -349,7 +386,7 @@ FROM (
            LAG(fkm_id) OVER (ORDER BY row_num) AS prev_fkm_id
     FROM windowed
   )
-  SELECT latitude, longitude, altitude, speed AS estimated_speed, eph
+  SELECT time AS unix_timestamp, latitude, longitude, altitude, speed AS estimated_speed, eph
   FROM validated
   WHERE prev_fkm_id IS NULL OR abs(fkm_id - prev_fkm_id) <= 1
 ) AS fallback

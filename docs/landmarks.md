@@ -32,6 +32,8 @@ Returns a JSON array of landmark objects:
     "alt": 15,
     "pos_confidence": 0.98,
     "azimuth": 120,
+    "width": 0.59,
+    "height": 0.72,
     "attributes": {
       "speed_label": 50,
       "speed_label_conf": 0.999674
@@ -131,11 +133,20 @@ Returns a JSON array of positions.
 ```json
 [
   {
+    "unix_timestamp" : 1745427610345,
     "latitude": 37.6411744198726,
     "longitude": -122.405861053677,
     "altitude": -28.0009404761905,
     "estimated_speed": 28.7596985271999,
     "eph": 0.359
+  },
+  {
+    "unix_timestamp" : 1745427611547,
+    "latitude": 37.6413001854137,
+    "longitude": -122.405890111928,
+    "altitude": -27.9415021459227,
+    "estimated_speed": 28.8591388162114,
+    "eph": 0.358763948497854
   },
   ...
 ]

@@ -62,6 +62,8 @@ const LANDMARK_FIELDS = [
   'lat',
   'lon',
   'alt',
+  'width',
+  'height',
   'pos_confidence',
   'azimuth',
 ];
@@ -80,6 +82,30 @@ const SUBCLASS_LANDMARK_FILTER: any = {
   },
 };
 
+function filterAttributes(mf: any): any {
+  const filtered: any = {};
+  let attrs: Record<string, any> | undefined = undefined;
+  if (mf.attributes) {
+    if (typeof mf.attributes === 'string') {
+      try {
+        attrs = JSON.parse(mf.attributes);
+      } catch {
+        //
+      }
+    } else if (typeof mf.attributes === 'object') {
+      attrs = mf.attributes;
+    }
+  }
+
+  for (const f of LANDMARK_FIELDS) {
+    if (mf[f] !== undefined) filtered[f] = mf[f];
+  }
+  if (attrs) {
+    filtered.attributes = attrs;
+  }
+  return filtered;
+}
+
 function filterLandmarks(landmarks: any[]): any[] {
   const out: any[] = [];
 
@@ -88,18 +114,12 @@ function filterLandmarks(landmarks: any[]): any[] {
     if (!HERE_LANDMARK_CLASS_OUTPUTS.has(cls)) continue;
 
     let attrs: Record<string, any> | undefined;
-    if (lm.attributes) {
-      if (typeof lm.attributes === 'string') {
-        try {
-          attrs = JSON.parse(lm.attributes);
-        } catch {
-          continue;
-        }
-      } else if (typeof lm.attributes === 'object') {
-        attrs = lm.attributes;
-      } else {
-        continue;
-      }
+
+    const filtered = filterAttributes(lm);
+    if (filtered.attributes) {
+      attrs = filtered.attributes;
+    } else {
+      continue;
     }
 
     // apply subclass rule if one exists
@@ -111,12 +131,6 @@ function filterLandmarks(landmarks: any[]): any[] {
       if (!keys.every(k => attrs![k] === req[k]))
         continue;
     }
-
-    const filtered: any = {};
-    for (const f of LANDMARK_FIELDS) {
-      if (lm[f] !== undefined) filtered[f] = lm[f];
-    }
-    if (attrs) filtered.attributes = attrs;
 
     out.push(filtered);
   }
@@ -216,8 +230,8 @@ router.get('/id/:id', async (req, res) => {
  */
 router.get('/latest', async (req, res) => {
   try {
-    const lastObservation = await fetchLastLandmark(HERE_LANDMARK_CLASS_OUTPUTS);
-    const lastLandmark = await fetchLastMapFeature(HERE_LANDMARK_CLASS_OUTPUTS);
+    const lastObservation = await fetchLastLandmark(HERE_LANDMARK_CLASS_OUTPUTS, SUBCLASS_LANDMARK_FILTER);
+    const lastLandmark = await fetchLastMapFeature(HERE_LANDMARK_CLASS_OUTPUTS, SUBCLASS_LANDMARK_FILTER);
 
     // Check if results are undefined before accessing rowid
     const lastObservationId = lastObservation ? lastObservation.rowid : null;
@@ -232,8 +246,8 @@ router.get('/latest', async (req, res) => {
 
     // Send the results with last_observation_id and last_landmark_id
     res.send({
-      last_observation: lastObservation,
-      last_landmark: lastLandmark,
+      last_observation: filterAttributes(lastObservation),
+      last_landmark: filterAttributes(lastLandmark),
     });
   } catch (error) {
     console.error('Error fetching latest landmark or observation:', error);
