@@ -99,8 +99,8 @@ export const CMD = {
   READ_DEVICE_INFO:
     '/opt/dashcam/bin/eeprom_access.py -r -f /tmp/dump.bin -o 0 -l 30',
   DEVICE_SSID: 'cat /sys/firmware/devicetree/base/serial-number',
-  DELETE_FIRMWARE_FILES:
-    `rm -rf ${LTE_FIRMWARE_ROOT}*.raucb && rm -rf ${APP_FIRMWARE_ROOT}*.raucb`,
+  DELETE_FIRMWARE_FILES: `rm -rf ${LTE_FIRMWARE_ROOT}*.raucb && rm -rf ${APP_FIRMWARE_ROOT}*.raucb`,
+  WIFI_CHECK: 'cat /data/lte_name',
 };
 
 export const configureOnBoot = async (req: Request, res: Response) => {

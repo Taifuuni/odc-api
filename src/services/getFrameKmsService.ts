@@ -36,6 +36,7 @@ import { callHmApi } from 'util/api';
 import { deleteFrameKmByName } from 'sqlite/framekm';
 import { MapFeature } from 'types/motionModel';
 import { packCustomFrameKm } from 'util/motionModel/packaging';
+import { isWifiDevice } from 'util/wifiModel';
 
 const DEFAULT_PART_SIZE = 6 * 1000 * 1000; // 6MB, smaller for less timeouts
 const LEGACY_PART_SIZE = 8 * 1000 * 1000; // 8MB, for backward compatibility with already initialised framekms
@@ -317,7 +318,7 @@ async function postFrameKmRequest(framekm_name: string) {
   return responseJson;
 }
 
-async function cleanup(framekm: string) {
+export async function cleanup(framekm: string) {
   await unlinkIfExists(path.join(FRAMEKM_ROOT_FOLDER, framekm));
   await unlinkIfExists(path.join(FRAMEKM_SHORT_ROOT_FOLDER, framekm));
   await unlinkIfExists(path.join(FRAMEKM_CUSTOM_ROOT_FOLDER, framekm));
@@ -764,6 +765,11 @@ let forceLTEUploadsDisabled = false;
 export const GetFrameKmsService: IService = {
   execute: async () => {
     if (busy) {
+      return;
+    }
+
+    if (await isWifiDevice()) {
+      isLTEUploadEnabled = false;
       return;
     }
 

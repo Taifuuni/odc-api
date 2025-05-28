@@ -2,7 +2,13 @@ import express, { Application } from 'express';
 import router from './routes';
 import { Server } from 'http';
 import busboy from 'connect-busboy';
-import { PUBLIC_FOLDER, PORT, TMP_PUBLIC_FOLDER, API_VERSION } from './config';
+import {
+  PUBLIC_FOLDER,
+  PORT,
+  TMP_PUBLIC_FOLDER,
+  API_VERSION,
+  CMD,
+} from './config';
 import { serviceRunner } from 'services';
 import { HeartBeatService } from 'services/heartBeat';
 import { InitIMUCalibrationService } from 'services/initIMUCalibration';
@@ -25,7 +31,10 @@ import { FrameKmPackagingController } from 'util/motionModel/packFrameKms';
 import { UsbStateCheckService } from 'services/usbStateCheck';
 import Bonjour from 'bonjour';
 import { closeWebSocketServer, createWebSocketServer } from 'websockets';
-import { GetFrameKmsService, initializeLTEStorage } from 'services/getFrameKmsService';
+import {
+  GetFrameKmsService,
+  initializeLTEStorage,
+} from 'services/getFrameKmsService';
 import { closeDb } from 'sqlite';
 import { PluginService } from 'services/pluginService';
 import { GnssAuthService } from 'services/gnssAuth';
@@ -35,7 +44,6 @@ import { LTEFirmwareUpdateService } from 'services/lteFirmwareUpdateService';
 import { LTEInstrumentationUploadService } from 'services/lteInstrumentationUploadService';
 import { connectToRedisServer } from 'util/redis';
 import { LogSystemctlStatus } from 'services/logSystemctlStatus';
-import { CleanupFramekmService } from 'services/cleanupFramekmService';
 
 export async function initAppServer(): Promise<Application> {
   const app: Application = express();

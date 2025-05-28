@@ -51,6 +51,8 @@ import { getDeviceInfo } from 'services/deviceInfo';
 import { getAnonymousID } from 'sqlite/deviceInfo';
 import { getIsLTEUploadEnabled } from 'services/getFrameKmsService';
 import { fetchGNSSLatestSample, isGpsLock } from 'services/heartBeat';
+import { getValueFromRedis, RedisLTEKeys } from './redis';
+import { isWifiDevice } from './wifiModel';
 
 const asyncExec = promisify(exec);
 
@@ -147,14 +149,14 @@ export const getTimeFromBoot = () => {
   return Math.round(elapsedTime);
 };
 
-export const  getUtcTimestampString = (): string => {
+export const getUtcTimestampString = (): string => {
   const now = new Date();
-  const isoStr = now.toISOString(); 
+  const isoStr = now.toISOString();
 
-  const datePart = isoStr.slice(0,10).replace(/-/g, ''); // YYYYMMDD
-  const timePart = isoStr.slice(11,19).replace(/:/g, ''); // HHMMSS
+  const datePart = isoStr.slice(0, 10).replace(/-/g, ''); // YYYYMMDD
+  const timePart = isoStr.slice(11, 19).replace(/:/g, ''); // HHMMSS
   return `${datePart}-${timePart}`;
-}
+};
 
 export const deleteLogsIfTooBig = () => {
   try {
@@ -806,7 +808,7 @@ export async function getDashcamInfo() {
   }
   const deviceInfo = getDeviceInfo();
   const deviceId = await getAnonymousID();
-  
+
   return {
     ...versionInfo,
     ...deviceInfo,
@@ -815,6 +817,7 @@ export async function getDashcamInfo() {
     deviceId,
     lteEnabled: getIsLTEUploadEnabled(),
     hasGnssLock: isGpsLock(await fetchGNSSLatestSample()),
+    isWifiDevice: await isWifiDevice(),
     build_date:
       versionInfo && versionInfo.build_date
         ? new Date(versionInfo.build_date).toISOString()

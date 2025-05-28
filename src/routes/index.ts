@@ -69,7 +69,7 @@ import {
   LTE_UPLOADS_LAST_HOUR,
   LTE_UPLOADS_TODAY,
 } from 'sqlite/stats';
-import { beekeeperPluginEnabled } from 'services/gnssAuth';
+import { isBKEnabledAndLteDevice } from 'services/gnssAuth';
 import { BASE_URL, getLTEServiceStatus } from 'util/lte';
 import { getLTEFirmwareUpdateStatus } from 'services/lteFirmwareUpdateService';
 import { callHmApi } from 'util/api';
@@ -330,7 +330,7 @@ router.get('/auth', async (req: Request, res: Response) => {
     return;
   }
 
-  if (await beekeeperPluginEnabled()) {
+  if (await isBKEnabledAndLteDevice()) {
     res
       .status(403)
       .json({ error: 'Beekeeper is enabled, cannot overwrite cookie' });

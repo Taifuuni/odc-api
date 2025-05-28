@@ -11,6 +11,7 @@ import {
 } from 'fs';
 import { concatFrames, getNumFramesFromChunkName } from 'util/framekm';
 import { exec } from 'child_process';
+import { cleanup } from 'services/getFrameKmsService';
 
 const router = Router();
 
@@ -201,12 +202,7 @@ router.get('/total', async (req: Request, res: Response) => {
 router.delete('/:name', async (req: Request, res: Response) => {
   try {
     const name = req.params.name;
-    if (existsSync(FRAMEKM_ROOT_FOLDER + '/' + name)) {
-      rmSync(FRAMEKM_ROOT_FOLDER + '/' + name);
-    }
-    if (existsSync(FRAMEKM_SHORT_ROOT_FOLDER + '/' + name)) {
-      rmSync(FRAMEKM_SHORT_ROOT_FOLDER + '/' + name);
-    }
+    await cleanup(name);
     
     res.json({
       deleted: true,

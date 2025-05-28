@@ -6,7 +6,9 @@ import fetch from 'node-fetch';
 import { BASE_URL, getAgent } from 'util/lte';
 import { getAuthCookie, getLastFleetId, passCookieToStorage, passLastFleetIdToStorage, passUserInfoToStorage } from './getFrameKmsService';
 import { callHmApi } from 'util/api';
-import { BEEKEEPER_PLUGIN } from 'config/bee';
+import { BEEKEEPER_PLUGIN, CMD } from 'config/bee';
+import { execSync } from 'child_process';
+import { isWifiDevice } from 'util/wifiModel';
 
 interface IApiOptions {
   headers?: Record<string, string>;
@@ -197,7 +199,11 @@ export const getFleetId = async () => {
   return result.json() as Promise<{ fleetId: string | null }>;
 };
 
-export const beekeeperPluginEnabled = async () => {
+export const isBKEnabledAndLteDevice = async () => {
+  if(await isWifiDevice()) {
+    //If the device is a wifi device, we don't need to check for Beekeeper plugin always let app's username upload fkms
+    return false;
+  }
   const pluginEnabled = await getAllPluginsForState(PluginState.ENABLED) || [];
   console.log('Enabled plugins:', pluginEnabled);
   return pluginEnabled.includes(BEEKEEPER_PLUGIN);
@@ -215,7 +221,7 @@ export const GnssAuthService: IService = {
     if (!busy) {
       try {
         busy = true;
-        const beekeeperEnabled = await beekeeperPluginEnabled();
+        const beekeeperEnabled = await isBKEnabledAndLteDevice();
         console.log('GNSS Auth - Beekeeper enabled:', beekeeperEnabled);
         if (!beekeeperEnabled) {
           console.log('GNSS Auth - Beekeeper plugin not enabled');
