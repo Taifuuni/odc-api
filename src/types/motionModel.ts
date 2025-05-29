@@ -192,6 +192,7 @@ export type Landmark = {
   confidence: number;
   pos_confidence: number;
   depth_confidence: number;
+  depth_azimuth: number;
   speed_label: number;
   speed_label_conf: number;
   rowid?: number;
