@@ -191,6 +191,7 @@ export type Landmark = {
   y2: number;
   confidence: number;
   pos_confidence: number;
+  depth_confidence: number;
   speed_label: number;
   speed_label_conf: number;
   rowid?: number;
@@ -208,6 +209,7 @@ export type MapFeature = {
   class_label: string;
   rowid?: number;
   pos_confidence?: number;
+  depth_confidence?: number;
   attributes?: LandmarkAttributes;
   observedFrameIndexes?: number[];
 };

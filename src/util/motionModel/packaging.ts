@@ -492,6 +492,7 @@ export const getLandmarksMetadataByFrame = async (landmarks: MergedLandmark[], f
         landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id] = landmark.attributes || {};
       }
       landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id].pos_confidence = landmark.pos_confidence ? +landmark.pos_confidence.toFixed(4) : 0;
+      landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id].depth_confidence = landmark.depth_confidence ? +landmark.depth_confidence.toFixed(4) : 0;
       
       // TODO: For legacy stack support, remove once fully migrated to 5.5.15+
       if (landmark.speed_label !== -1 && !landmark.attributes) {
