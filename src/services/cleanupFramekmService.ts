@@ -7,13 +7,7 @@ import { glob } from 'glob';
 import { unlinkIfExists } from 'util/lte';
 import path from 'path';
 import { Instrumentation } from 'util/instrumentation';
-
-const cleanupFrameKm = async (metadataName: string) => {
-  const framekm = path.basename(metadataName, '.json');
-  await unlinkIfExists(path.join(FRAMEKM_ROOT_FOLDER, framekm));
-  await unlinkIfExists(path.join(FRAMEKM_SHORT_ROOT_FOLDER, framekm));
-  await unlinkIfExists(path.join(METADATA_ROOT_FOLDER, framekm) + '.json');
-};
+import { cleanup } from './getFrameKmsService';
 
 const MAX_ELAPSED_TIME = 10 * 24 * 60 * 60 * 1000; // 10 days in milliseconds
 
@@ -72,7 +66,8 @@ export const CleanupFramekmService: IService = {
         if (currentGpsTime - timestampMs > MAX_ELAPSED_TIME) {
           deletedFrameKms.push(metadatafile);
           console.log(`Deleting framekm ${metadatafile} because it's older than 10 days`);
-          await cleanupFrameKm(metadatafile);
+          const framekm = path.basename(metadatafile, '.json');
+          await cleanup(framekm);
         }
       }
 
