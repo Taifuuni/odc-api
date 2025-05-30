@@ -1,15 +1,16 @@
-import { execSync } from 'child_process';
-import { CMD } from 'config/bee';
+import fs from 'fs/promises';
+
+// Wi-Fi only models contain this file with the content 'none'.
+// LTE models do not have this file
+export const DEVICE_LTE_CAPABILITY_FILE = '/data/lte_name';
 
 export const isWifiDevice = async () => {
+  let contents = '';
   try {
-    const lteNameFileContent = await execSync(CMD.WIFI_CHECK);
-    console.log("/data/lte_name content: ", lteNameFileContent);
-    const isWifiDevice = lteNameFileContent.toString().trim() === 'none';
-    console.log('Is wifi device:', isWifiDevice);
-    return isWifiDevice;
+    contents = await fs.readFile(DEVICE_LTE_CAPABILITY_FILE, 'utf8');
   } catch (err) {
-    console.log('Error in function isWifiDevice', err);
-    return false;
+    // If the file does not exist, we assume it's an LTE device
   }
+
+  return contents.trim() === 'none';
 };

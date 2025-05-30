@@ -44,10 +44,18 @@ import { LTEFirmwareUpdateService } from 'services/lteFirmwareUpdateService';
 import { LTEInstrumentationUploadService } from 'services/lteInstrumentationUploadService';
 import { connectToRedisServer } from 'util/redis';
 import { LogSystemctlStatus } from 'services/logSystemctlStatus';
+import { isWifiDevice } from 'util/wifiModel';
 
 export async function initAppServer(): Promise<Application> {
   const app: Application = express();
   const server = new Server(app);
+
+  try {
+    // Setting up logger
+    console_stamp(console);
+  } catch (e: unknown) {
+    console.log(e);
+  }
 
   createWebSocketServer();
 
@@ -80,6 +88,7 @@ export async function initAppServer(): Promise<Application> {
   console.log(
     `Dashcam API version ${API_VERSION} (process ${process.pid}) started and listening on ${PORT}`,
   );
+  console.log(`Device is ${await isWifiDevice() ? 'WiFi' : 'LTE'} dashcam`);
 
   const bonjour = Bonjour();
   const bonjourService = await bonjour.publish({
@@ -91,13 +100,6 @@ export async function initAppServer(): Promise<Application> {
   bonjourService.start();
 
   console.log('Bonjour service published');
-
-  try {
-    // Setting up logger
-    console_stamp(console);
-  } catch (e: unknown) {
-    console.log(e);
-  }
 
   try {
     setSessionId();

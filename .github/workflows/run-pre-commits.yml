@@ -42,3 +42,7 @@ jobs:
       - name: Try to compile odc-api
         run: npm run compile-gh --camera=bee
         if: ${{ always() }}
+
+      - name: Run odc-api tests
+        run: npx jest  __tests__/util/wifiModel.test.ts
+        if: ${{ always() }}
