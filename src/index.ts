@@ -45,6 +45,7 @@ import { LTEInstrumentationUploadService } from 'services/lteInstrumentationUplo
 import { connectToRedisServer } from 'util/redis';
 import { LogSystemctlStatus } from 'services/logSystemctlStatus';
 import { isWifiDevice } from 'util/wifiModel';
+import { CleanupFramekmService } from 'services/cleanupFramekmService';
 
 export async function initAppServer(): Promise<Application> {
   const app: Application = express();
@@ -145,6 +146,7 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(LTEInstrumentationUploadService);
     serviceRunner.add(LogSystemctlStatus);
     serviceRunner.add(GetConfigService);
+    serviceRunner.add(CleanupFramekmService)
 
     // Execute motion model
     MotionModelController();
