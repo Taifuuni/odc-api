@@ -53,6 +53,7 @@ import { getIsLTEUploadEnabled } from 'services/getFrameKmsService';
 import { fetchGNSSLatestSample, isGpsLock } from 'services/heartBeat';
 import { getValueFromRedis, RedisLTEKeys } from './redis';
 import { isWifiDevice } from './wifiModel';
+import { PLUGINS_LOCKED_KEY } from 'routes/plugin';
 
 const asyncExec = promisify(exec);
 
@@ -818,6 +819,7 @@ export async function getDashcamInfo() {
     lteEnabled: getIsLTEUploadEnabled(),
     hasGnssLock: isGpsLock(await fetchGNSSLatestSample()),
     isWifiDevice: await isWifiDevice(),
+    pluginsLocked: await getConfig(PLUGINS_LOCKED_KEY),
     build_date:
       versionInfo && versionInfo.build_date
         ? new Date(versionInfo.build_date).toISOString()

@@ -7,7 +7,7 @@ import { Instrumentation } from 'util/instrumentation';
 
 const router = Router();
 
-const PLUGINS_LOCKED_KEY = 'pluginsLocked';
+export const PLUGINS_LOCKED_KEY = 'pluginsLocked';
 
 const requirePluginsUnlocked = async (
   req: Request,
