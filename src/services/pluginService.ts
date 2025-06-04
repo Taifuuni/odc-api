@@ -1,15 +1,45 @@
 import { getAllPluginsForState, PluginState } from 'sqlite/plugins';
 import { IService } from '../types';
 import { execSync } from 'child_process';
-import { BEEKEEPER_PLUGIN } from 'config/bee';
+import { BEEKEEPER_PLUGIN, EXTERNAL_PLUGIN_CONFIG_PATH } from 'config/bee';
 import { Instrumentation } from 'util/instrumentation';
+import { readFile } from 'fs/promises';
 
 export const ENABLE_PLUGIN = 'systemctl enable ';
 export const START_PLUGIN = 'systemctl start ';
 export const DISABLE_PLUGIN = 'systemctl disable ';
 export const STOP_PLUGIN = 'systemctl stop ';
 
-export const allPlugins = [BEEKEEPER_PLUGIN];
+
+export let allPlugins: string[] = [BEEKEEPER_PLUGIN];
+export let updatablePlugins: PluginConfig[] = [];
+
+export interface PluginConfig {
+  name: string;
+  executable: string;
+  service: string;
+  updatable: boolean;
+}
+
+export const readAndUpdatePlugins = async () => {
+  allPlugins = [BEEKEEPER_PLUGIN];
+  updatablePlugins = [];
+  try {
+    const data = await readFile(EXTERNAL_PLUGIN_CONFIG_PATH, 'utf-8');
+    const plugins = (JSON.parse(data).plugins || []) as PluginConfig[];
+    for (const plugin of plugins) {
+      allPlugins.push(plugin.name);
+      if (plugin.updatable) {
+        updatablePlugins.push(plugin);
+      }
+    }
+  } catch (e) {
+    console.log('Error reading external plugin config:', e);
+    return;
+  }
+  console.log('All plugins:', allPlugins);
+  console.log('Updatable plugins:', updatablePlugins);
+};
 
 export const startPlugin = async (plugin: string) => {
   if (!plugin) {

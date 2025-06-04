@@ -36,7 +36,7 @@ import {
   initializeLTEStorage,
 } from 'services/getFrameKmsService';
 import { closeDb } from 'sqlite';
-import { PluginService } from 'services/pluginService';
+import { PluginService, readAndUpdatePlugins } from 'services/pluginService';
 import { GnssAuthService } from 'services/gnssAuth';
 import { NetworkLogService } from 'services/networkLogService';
 import { GetConfigService } from 'services/getConfigService';
@@ -46,6 +46,7 @@ import { connectToRedisServer } from 'util/redis';
 import { LogSystemctlStatus } from 'services/logSystemctlStatus';
 import { isWifiDevice } from 'util/wifiModel';
 import { CleanupFramekmService } from 'services/cleanupFramekmService';
+import { PluginUpdateService } from 'services/pluginUpdateService';
 
 export async function initAppServer(): Promise<Application> {
   const app: Application = express();
@@ -56,6 +57,12 @@ export async function initAppServer(): Promise<Application> {
     console_stamp(console);
   } catch (e: unknown) {
     console.log(e);
+  }
+
+  try {
+    await readAndUpdatePlugins();
+  } catch (e: unknown) {
+    console.log('Error reading and updating plugins:', e);
   }
 
   createWebSocketServer();
@@ -147,6 +154,7 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(LogSystemctlStatus);
     serviceRunner.add(GetConfigService);
     serviceRunner.add(CleanupFramekmService)
+    serviceRunner.add(PluginUpdateService);
 
     // Execute motion model
     MotionModelController();

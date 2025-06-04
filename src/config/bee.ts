@@ -86,6 +86,7 @@ export const FOLDER_PURGER_SERVICE = 'hivemapper-folder-purger';
 export const MOTION_MODEL_QUERY_WINDOW_SIZE = 8000;
 export const LTE_FIRMWARE_ROOT = '/data/lte-firmware/';
 export const APP_FIRMWARE_ROOT = '/data/';
+export const EXTERNAL_PLUGIN_CONFIG_PATH = '/opt/odc-api/odc-api-plugins.json';
 export const BEEKEEPER_PLUGIN = 'beekeeper-plugin';
 
 export const CAMERA_TYPE: CameraType = CameraType.Bee;
