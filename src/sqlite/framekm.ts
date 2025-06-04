@@ -517,6 +517,7 @@ export const addFramesToFrameKm = async (
 
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
+        const row_ts = Math.round(Number(row.time));
         if (await isPrivateLocation(row.latitude, row.longitude)) {
           console.log('PRIVATE ZONE. Ignored');
           continue;
@@ -538,11 +539,11 @@ export const addFramesToFrameKm = async (
               minFrameKmId = lastFkmId;
             }
             const forceFrameKmSwitch = force && i === 0;
-            fkm_id = forceFrameKmSwitch ? lastFkmId + 1 : lastFkmId;
+            fkm_id = forceFrameKmSwitch ? row_ts : lastFkmId;
             // sanity check for accidental insert of the wrong sample into framekm
             const distanceBetweenFrames = distance(last, row);
             if (row.dx !== last.dx) {
-              fkm_id++;
+              fkm_id = row_ts;
             } else if (
               distanceBetweenFrames > DX * cutoffIndex &&
               !forceFrameKmSwitch
@@ -551,21 +552,18 @@ export const addFramesToFrameKm = async (
                 'Distance between frames is more than allowed: ' +
                   distanceBetweenFrames,
               );
-              fkm_id++;
+              fkm_id = row_ts;
             }
             if (fkm_id === lastFkmId) {
               frame_idx = Number(last.frame_idx) + 1;
             }
             if (frame_idx > Math.round(FrameKmLengthMeters / DX)) {
               console.log('FRAMEKM IS COMPLETE!! SWITCHING TO NEXT ONE.');
-              fkm_id++;
+              fkm_id = row_ts;
               frame_idx = 1;
             }
           } else {
-            const landmark = await fetchLastLandmark();
-            if (landmark) {
-              fkm_id = landmark.framekm_id + 1;
-            }
+            fkm_id = row_ts;
           }
           // Move frame
           const destination = join(
