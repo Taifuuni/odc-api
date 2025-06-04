@@ -14,8 +14,15 @@
 
 import { Router, Request, Response } from 'express';
 import fs from 'fs';
-import { exec } from 'child_process';
+import { exec, spawn } from 'child_process';
 import path from 'path';
+import { readFileSync, readdir, unlink } from 'fs';
+import { join } from 'path';
+import { deleteAllLandmarks } from 'sqlite/landmarks';
+import { PUBLIC_FOLDER } from 'config';
+import { promisify } from 'util';
+
+const execAsync = promisify(exec);
 
 const router = Router();
 
@@ -207,5 +214,119 @@ router.get('/list', (req: Request, res: Response) => {
   }
 });
 
+// Reset collection to delete all landmarks and logs
+router.delete('/collection/reset', async (req, res) => {
+  const configPath = join('/data', 'external-plugin-config.json');
+
+  try {
+    const configRaw = readFileSync(configPath, 'utf8');
+    const config = JSON.parse(configRaw);
+
+    if (config.DEV_MODE !== 1) {
+      return res.status(403).json({ error: 'Not in dev mode. Deletion not allowed.' });
+    }
+  } catch (err) {
+    // File not found or parsing error
+    return res.status(403).json({ error: 'Not in dev mode. Deletion not allowed.' });
+  }
+
+  try {
+    await deleteAllLandmarks();
+
+    // delete all *.log* files in the /data/recording directory
+    readdir(PUBLIC_FOLDER, (err, files) => {
+    if (err) {
+      console.error(`Error reading directory: ${err.message}`);
+      return;
+    }
+    const logFiles = files.filter(file => file.match(/\.log(\.\d+)?$/));
+    if (logFiles.length === 0) {
+      console.log('No .log* files to delete.');
+      return;
+    }
+
+    for (const file of logFiles) {
+      const fullPath = path.join(PUBLIC_FOLDER, file);
+      unlink(fullPath, unlinkErr => {
+        if (unlinkErr) {
+          console.error(`Failed to delete ${fullPath}: ${unlinkErr.message}`);
+        } else {
+          console.log(`Deleted: ${fullPath}`);
+        }
+      });
+    }
+  });
+
+    res.status(200).json({ message: 'All landmarks and logs deleted.' });
+  } catch (err) {
+    console.error('Error deleting records:', err);
+    res.status(500).json({ error: 'Failed to delete landmarks and logs.' });
+  }
+});
+
+// Save collection data
+router.post('/collection/save', (req, res) => {
+  const configPath = join('/data', 'external-plugin-config.json');
+
+  try {
+    const configRaw = readFileSync(configPath, 'utf8');
+    const config = JSON.parse(configRaw);
+
+    if (config.DEV_MODE !== 1) {
+      return res.status(403).json({ error: 'Not in dev mode. Save not allowed.' });
+    }
+  } catch (err) {
+    return res.status(403).json({ error: 'Not in dev mode. Save not allowed.' });
+  }
+
+  spawn('systemd-run', [
+    '--unit=collection-save',
+    '--description=Save collection independently of odc-api',
+    '/opt/odc-api/collection-save.sh',
+  ], {
+    detached: true,
+    stdio: 'ignore',
+  }).unref();
+
+  res.status(200).json({ message: 'Save collection script launched in background.' });
+});
+
+// load collection data
+router.post('/collection/load/:cache_name', (req, res) => {
+  const { cache_name } = req.params;
+  console.log('Collection load request received for:', cache_name);
+
+  const configPath = join('/data', 'external-plugin-config.json');
+
+  try {
+    const configRaw = readFileSync(configPath, 'utf8');
+    const config = JSON.parse(configRaw);
+
+    if (config.DEV_MODE !== 1) {
+      return res.status(403).json({ error: 'Not in dev mode. Save not allowed.' });
+    }
+  } catch (err) {
+    return res.status(403).json({ error: 'Not in dev mode. Save not allowed.' });
+  }
+
+  const archivePath = join('/data/recording/', `${cache_name}.tar.gz`);
+  if (!fs.existsSync(archivePath)) {
+    return res.status(404).json({ error: 'Specified collection archive does not exist' });
+  }
+
+  // Launch restoration script in a separate systemd unit
+  const scriptPath = '/opt/odc-api/collection-load.sh';
+
+  spawn('systemd-run', [
+    '--unit=collection-load',
+    scriptPath,
+    archivePath,
+  ], {
+    detached: true,
+    stdio: 'ignore',
+  }).unref();
+
+  res.status(200).json({ message: 'Restore started in background' });
+});
 
 export default router;

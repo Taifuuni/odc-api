@@ -163,6 +163,106 @@ curl "http://192.168.0.10:5000/api/1/file/list"
 curl "http://192.168.0.10:5000/api/1/file/purge"
 {"message":"Plugin cache directory purged successfully."}
 
-curl "http://192.168.0.10:5000/api/1/file/list" 
+curl "http://192.168.0.10:5000/api/1/file/list"
 {"files":[]}
+```
+
+## Collection Management API
+
+These endpoints manage saved sensor data collections including deletion, saving, and restoration.
+
+---
+
+### DELETE `/collection/reset`
+
+Deletes all active landmarks and recording log files.
+
+#### Behavior
+- Only works if the system is in development mode. `DEV_MODE === 1` in `/data/external-plugin-config.json`. Example file:
+    ```
+    {
+      "DEV_MODE": 1
+    }
+    ```
+- Deletes:
+  - All `.log`, `.log.N`, and related files in `/data/recording/`
+  - Landmarks using `deleteAllLandmarks()`
+
+#### Response
+
+On success:
+```json
+{ "message": "All landmarks and logs deleted." }
+```
+
+On error:
+```json
+{ "error": "Failed to delete landmarks and logs" }
+```
+
+---
+
+### POST `/collection/save`
+
+Saves the current sensor data (logs, DB files, landmarks) to a compressed archive.
+
+#### Behavior
+- Only works if the system is in development mode. `DEV_MODE === 1` in `/data/external-plugin-config.json`. Example file:
+    ```
+    {
+      "DEV_MODE": 1
+    }
+    ```
+- Copies all relevant data from `/data/recording/` to a time-stamped directory
+- Archives the directory to `/data/recording/here/collection_<timestamp>.tar.gz`
+- Green LEDs turn on during the save process
+
+#### Response
+
+```json
+{ "message": "Save collection script launched in background." }
+```
+
+---
+
+### POST `/collection/load/:cache_name`
+
+Restores a previously saved collection archive.
+
+#### Parameters
+
+- `:cache_name` (string, required): The name of the saved collection archive without the `.tar.gz` extension (e.g. `collection_2025041505`)
+
+#### Behavior
+- Only works if the system is in development mode. `DEV_MODE === 1` in `/data/external-plugin-config.json`. Example file:
+    ```
+    {
+      "DEV_MODE": 1
+    }
+    ```
+- Finds the archive at `/data/recording/<cache_name>.tar.gz`
+- Deletes current log and DB files
+- Extracts the archive
+- Restores logs, databases, and landmarks
+- Green LEDs turn on during the save process
+
+#### Response
+
+```json
+{ "message": "Restore started in background" }
+```
+
+---
+
+### Examples
+
+```bash
+curl -X DELETE http://192.168.0.10:5000/collection/reset
+{"message":"All landmarks and logs deleted."}
+
+curl -X POST http://192.168.0.10:5000/collection/save
+{"message":"Save collection script launched in background."}
+
+curl -X POST http://192.168.0.10:5000/collection/load/collection_2025041505
+{"message":"Restore started in background"}
 ```
