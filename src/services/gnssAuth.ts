@@ -51,8 +51,6 @@ export const callApi = async <T>({
       console.log(`FROM API sending request to: ${host}${endpoint}`, {
         host,
         attempt: attempt + 1,
-        ...config,
-        ...customConfig,
       });
 
       const response = await fetch(`${host}${endpoint}`, config);
