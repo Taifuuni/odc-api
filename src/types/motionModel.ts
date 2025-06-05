@@ -25,15 +25,15 @@ export type GnssFilter = {
   minSatellites: number;
   eph?: number;
   cno?: number;
-}
+};
 export type SystemConfig = {
   DX: number;
   GnssFilter: GnssFilter;
   Privacy: {
-    numThreads?: number,
-    confThreshold?: number,
-    iouThreshold?: number,
-  }
+    numThreads?: number;
+    confThreshold?: number;
+    iouThreshold?: number;
+  };
   MaxPendingTime: number;
   isCornerDetectionEnabled: boolean;
   isLightCheckDisabled: boolean;
@@ -162,9 +162,23 @@ export type FramesMetadata = GnssMetadata & {
   hasImage?: boolean;
 };
 // detections: class, box (4 numbers), confidence
-export type DetectionsData = [string, number, number, number, number, number]; 
+export type DetectionsData = [string, number, number, number, number, number];
 // landmarks: [ map_feature_id, lat, lon, alt, azimuth, width, height, class_id, box (4 numbers), confidence] , ... , [ ... ] ]
-export type LandmarksData = [number, number, number, number, number, number, number, number, number, number, number, number, number];
+export type LandmarksData = [
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+];
 
 export type LandmarkAttributes = Record<number, Record<string, any>>;
 
@@ -221,7 +235,7 @@ export type MapFeaturePositionContext = {
   altitude: number;
   estimated_speed: number;
   eph: number;
-}
+};
 
 export type MergedLandmark = Landmark & {
   mf_lat: number;
@@ -259,7 +273,7 @@ export type DiskUsage = {
   ml?: number;
   pic?: number;
   total?: number;
-}
+};
 
 export type FrameKMTelemetry = {
   systemtime: number;
@@ -274,4 +288,4 @@ export type FrameKMTelemetry = {
   gyro_y?: number;
   gyro_z?: number;
   disk_used?: DiskUsage;
-}
+};

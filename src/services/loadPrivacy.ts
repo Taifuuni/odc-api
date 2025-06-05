@@ -9,7 +9,7 @@ let isInitialised = false;
 
 export const isPrivateZonesInitialised = () => {
   return isInitialised;
-}
+};
 
 export const LoadPrivacyService: IService = {
   execute: async () => {

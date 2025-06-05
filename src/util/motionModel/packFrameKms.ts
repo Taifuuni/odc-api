@@ -20,23 +20,29 @@ import { sleep } from 'util/index';
 
 let sessionTrimmed = false;
 
-async function getNextFrameKMToProcess(ignorePostponed = false): Promise<FrameKM | null> {
+async function getNextFrameKMToProcess(
+  ignorePostponed = false,
+): Promise<FrameKM | null> {
   const isDashcamMLEnabled = await getConfig('isDashcamMLEnabled');
   if (await isFrameKmComplete(isDashcamMLEnabled)) {
     const fkmId = await getFirstFrameKmId(isDashcamMLEnabled);
     if (CAMERA_TYPE === CameraType.Bee && fkmId) {
-      if (!await checkIfLandmarksReady(fkmId)) {
-        console.log('================== Landmarks not ready yet ==================');
+      if (!(await checkIfLandmarksReady(fkmId))) {
+        console.log(
+          '================== Landmarks not ready yet ==================',
+        );
         return null;
       }
     }
     return await getFrameKm(fkmId);
   } else {
-    let isTripTrimmingEnabled = await getConfig('isTripTrimmingEnabled');
+    const isTripTrimmingEnabled = await getConfig('isTripTrimmingEnabled');
 
     if (!sessionTrimmed && isTripTrimmingEnabled) {
       // END TRIP TRIMMING
-      console.log('Postponing last framekm for trip trimming (need to wait for time)');
+      console.log(
+        'Postponing last framekm for trip trimming (need to wait for time)',
+      );
       sessionTrimmed = true;
       const fkm_id = await getLastFrameKmId();
       console.log('FrameKM to trim', fkm_id);
@@ -55,7 +61,7 @@ async function getNextFrameKMToProcess(ignorePostponed = false): Promise<FrameKM
         Instrumentation.add({
           event: 'DashcamScheduledFrameKmToReprocess',
           message: JSON.stringify({
-            name
+            name,
           }),
         });
       }

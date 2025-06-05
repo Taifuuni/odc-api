@@ -1,6 +1,14 @@
 import { UPLOAD_PATH, ZOO_PATH } from '../config';
 import { Router } from 'express';
-import { createWriteStream, existsSync, rmSync, mkdirSync, writeFileSync, read, readdirSync } from 'fs';
+import {
+  createWriteStream,
+  existsSync,
+  rmSync,
+  mkdirSync,
+  writeFileSync,
+  read,
+  readdirSync,
+} from 'fs';
 import path from 'path';
 import { updateUploadedModelHash } from 'sqlite/modelZoo';
 
@@ -17,7 +25,7 @@ router.post('/', (req, res) => {
       try {
         try {
           if (existsSync(UPLOAD_PATH + filename)) {
-            rmSync(UPLOAD_PATH + filename)
+            rmSync(UPLOAD_PATH + filename);
           }
         } catch (e: unknown) {
           console.log('Failed deleting outdated file during upload');
@@ -79,7 +87,9 @@ router.post('/zoo/:model_id', (req, res) => {
     }
   } catch (err) {
     console.error(`Error creating directory ${modelUploadPath}`, err);
-    return res.status(500).json({ error: 'Failed to create upload directory.' });
+    return res
+      .status(500)
+      .json({ error: 'Failed to create upload directory.' });
   }
 
   req.pipe(req.busboy);
@@ -134,7 +144,8 @@ router.post('/zoo/:model_id', (req, res) => {
       metadataFilename = `${hash}-metadata.json`;
     } else {
       const dotIndex = filename.lastIndexOf('.');
-      const baseName = dotIndex !== -1 ? filename.substring(0, dotIndex) : filename;
+      const baseName =
+        dotIndex !== -1 ? filename.substring(0, dotIndex) : filename;
       metadataFilename = `${baseName}-metadata.json`;
     }
 
@@ -144,7 +155,10 @@ router.post('/zoo/:model_id', (req, res) => {
       try {
         rmSync(metadataPath);
       } catch (err) {
-        console.error(`Error removing existing metadata file: ${metadataPath}`, err);
+        console.error(
+          `Error removing existing metadata file: ${metadataPath}`,
+          err,
+        );
       }
     }
 
@@ -152,7 +166,9 @@ router.post('/zoo/:model_id', (req, res) => {
       writeFileSync(metadataPath, jsonData, {
         encoding: 'utf-8',
       });
-      console.log(`Metadata file '${metadataFilename}' saved for model '${model_id}'`);
+      console.log(
+        `Metadata file '${metadataFilename}' saved for model '${model_id}'`,
+      );
     } catch (err) {
       console.error('Error writing metadata file', err);
       return res.status(500).json({ error: 'Error writing metadata file' });

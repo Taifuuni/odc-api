@@ -16,7 +16,6 @@ import { glob } from 'glob';
 import path from 'path';
 import { promiseExec } from 'util/lte';
 
-
 export const tmpFrameName = 'cam0pipe.jpg';
 const USB_RECORDING_CONFIG_KEY = 'isUSBRecordingEnabled';
 const VIDEO_PATH = '/data/video';
@@ -98,22 +97,24 @@ router.get('/quality', async (req: Request, res: Response) => {
   }
 });
 
-router.post('/setIsUSBRecordingEnabled/:state', async (req: Request, res: Response) => {
-  try {
-    const state = req.params.state;
-    if (state !== 'true' && state !== 'false') {
-      return res.status(400).json({ error: 'Invalid state' });
+router.post(
+  '/setIsUSBRecordingEnabled/:state',
+  async (req: Request, res: Response) => {
+    try {
+      const state = req.params.state;
+      if (state !== 'true' && state !== 'false') {
+        return res.status(400).json({ error: 'Invalid state' });
+      }
+
+      // set config table
+      await setConfig(USB_RECORDING_CONFIG_KEY, state === 'true');
+      res.json({ state: state === 'true' });
+    } catch (error) {
+      console.error('Error setting USB recording state:', error);
+      return res.status(500).json({ error: 'Internal server error' });
     }
-
-    // set config table
-    await setConfig(USB_RECORDING_CONFIG_KEY, state === 'true');
-    res.json({ state: state === 'true' });
-
-  } catch (error) {
-    console.error('Error setting USB recording state:', error);
-    return res.status(500).json({ error: 'Internal server error' });
-  }
-});
+  },
+);
 
 router.get('/getIsUSBRecordingEnabled', async (req: Request, res: Response) => {
   try {
@@ -175,7 +176,6 @@ router.get('/getCameraControls', async (req: Request, res: Response) => {
   }
 });
 
-
 router.post('/video/setVideoSettings', async (req: Request, res: Response) => {
   let { video_width, video_height, bitrate_kbps } = req.body;
   video_width = parseInt(video_width);
@@ -184,7 +184,11 @@ router.post('/video/setVideoSettings', async (req: Request, res: Response) => {
   if (!video_width || !video_height || !bitrate_kbps) {
     return res.status(400).json({ error: 'Missing required parameters' });
   }
-  if (!Number.isInteger(video_width) || !Number.isInteger(video_height) || !Number.isInteger(bitrate_kbps)) {
+  if (
+    !Number.isInteger(video_width) ||
+    !Number.isInteger(video_height) ||
+    !Number.isInteger(bitrate_kbps)
+  ) {
     return res.status(400).json({ error: 'Parameters must be integers' });
   }
   if (video_width <= 0 || video_height <= 0 || bitrate_kbps <= 0) {

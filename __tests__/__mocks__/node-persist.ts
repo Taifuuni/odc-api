@@ -10,8 +10,8 @@ module.exports = {
         store[key] = value;
         return Promise.resolve();
       }),
-      getItem: jest.fn((key) => Promise.resolve(store[key])),
-      del: jest.fn((key) => {
+      getItem: jest.fn(key => Promise.resolve(store[key])),
+      del: jest.fn(key => {
         console.log('del', key);
         delete store[key];
         return Promise.resolve();
@@ -28,4 +28,3 @@ module.exports = {
     };
   }),
 };
-

@@ -14,7 +14,7 @@ export const isTimeSet = () => {
 
 export const setTime = () => {
   timeSet = true;
-}
+};
 
 let gnssTime = 0;
 export const setGnssTime = (_gnssTime: number) => {
@@ -23,7 +23,7 @@ export const setGnssTime = (_gnssTime: number) => {
   // See https://linear.app/hivemapper/issue/IMCO-166/investigate-hdc-recording-issue
   if (CAMERA_TYPE === CameraType.Hdc && !gnssOffsetWritten) {
     const gnssOffset = gnssTime - Date.now();
-    fs.writeFile('/tmp/gnss_time.txt', gnssOffset.toString(), (err) => {
+    fs.writeFile('/tmp/gnss_time.txt', gnssOffset.toString(), err => {
       if (!err) {
         gnssOffsetWritten = true;
       } else {
@@ -31,11 +31,11 @@ export const setGnssTime = (_gnssTime: number) => {
       }
     });
   }
-}
+};
 
 export const getLatestGnssTime = () => {
   return gnssTime;
-}
+};
 
 export const setLockTime = (ttff: number) => {
   lockTime = ttff;
@@ -46,4 +46,3 @@ export const getLockTime = () => {
     lockTime,
   };
 };
-

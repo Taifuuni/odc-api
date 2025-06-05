@@ -6,15 +6,19 @@ export const NetworkLogService: IService = {
 
   execute: async () => {
     console.log('📡 Capturing nethogs per-process bandwidth snapshot...');
-    exec('nethogs -t -c 1', { maxBuffer: 10 * 1024 * 1024 }, (err, stdout, stderr) => {
-      if (err) {
-        console.error('❌ Error running nethogs:', err);
-        return;
-      }
-      if (stderr) {
-        console.error('nethogs stderr:', stderr);
-      }
-      console.log(stdout.trim());
-    });
+    exec(
+      'nethogs -t -c 1',
+      { maxBuffer: 10 * 1024 * 1024 },
+      (err, stdout, stderr) => {
+        if (err) {
+          console.error('❌ Error running nethogs:', err);
+          return;
+        }
+        if (stderr) {
+          console.error('nethogs stderr:', stderr);
+        }
+        console.log(stdout.trim());
+      },
+    );
   },
 };

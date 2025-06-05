@@ -21,7 +21,7 @@ router.get('/refresh', async (req, res) => {
     });
   } catch (error) {
     res.json({
-      error
+      error,
     });
   }
 });

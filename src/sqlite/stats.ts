@@ -43,15 +43,18 @@ export const getStatsForKeyLike = async (keyPattern: string) => {
       value: string;
     }[];
 
-    const result = rows.reduce((acc, row) => {
-      try {
-        acc[row.key] = JSON.parse(row.value);
-      } catch (e) {
-        console.error('Error parsing value for key:', row.key, e);
-        acc[row.key] = row.value;
-      }
-      return acc;
-    }, {} as Record<string, any>);
+    const result = rows.reduce(
+      (acc, row) => {
+        try {
+          acc[row.key] = JSON.parse(row.value);
+        } catch (e) {
+          console.error('Error parsing value for key:', row.key, e);
+          acc[row.key] = row.value;
+        }
+        return acc;
+      },
+      {} as Record<string, any>,
+    );
 
     return result;
   } catch (error) {

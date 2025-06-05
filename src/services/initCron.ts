@@ -3,7 +3,12 @@ import { CameraType, IService } from '../types';
 import { fileExists } from 'util/index';
 import { scheduleCronJobs } from 'util/cron';
 import { exec } from 'child_process';
-import { CAMERA_TYPE, CRON_CONFIG, CRON_EXECUTED_TASKS_PATH, UNPROCESSED_FRAMEKM_ROOT_FOLDER } from 'config';
+import {
+  CAMERA_TYPE,
+  CRON_CONFIG,
+  CRON_EXECUTED_TASKS_PATH,
+  UNPROCESSED_FRAMEKM_ROOT_FOLDER,
+} from 'config';
 import { jsonrepair } from 'jsonrepair';
 
 export const InitCronService: IService = {

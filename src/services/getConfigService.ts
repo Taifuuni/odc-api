@@ -1,9 +1,6 @@
 import fetch from 'node-fetch';
 import { IService } from '../types';
-import {
-  BASE_URL,
-  isLTEHealthy,
-} from 'util/lte';
+import { BASE_URL, isLTEHealthy } from 'util/lte';
 import { getAuthCookie } from './getFrameKmsService';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import path from 'path';
@@ -57,10 +54,15 @@ export const GetConfigService: IService = {
         // try reading existing config first
         let needToUpdate = false;
 
-        if (existsSync(path.join(EMMC_CONFIG_DIR, "config.json"))) {
+        if (existsSync(path.join(EMMC_CONFIG_DIR, 'config.json'))) {
           try {
-            const existingConfig = JSON.parse(readFileSync(path.join(EMMC_CONFIG_DIR, "config.json"), 'utf8'));
-            if (existingConfig?.VERSION && existingConfig.VERSION < dashcamConfig.VERSION) {
+            const existingConfig = JSON.parse(
+              readFileSync(path.join(EMMC_CONFIG_DIR, 'config.json'), 'utf8'),
+            );
+            if (
+              existingConfig?.VERSION &&
+              existingConfig.VERSION < dashcamConfig.VERSION
+            ) {
               needToUpdate = true;
             }
           } catch (e) {
@@ -73,12 +75,16 @@ export const GetConfigService: IService = {
 
         // rewrite only if needed
         if (needToUpdate) {
-          writeFileSync(path.join(EMMC_CONFIG_DIR, "config.json"), JSON.stringify(dashcamConfig, null, 2), 'utf8');
+          writeFileSync(
+            path.join(EMMC_CONFIG_DIR, 'config.json'),
+            JSON.stringify(dashcamConfig, null, 2),
+            'utf8',
+          );
 
           Instrumentation.add({
             event: 'DashcamUpdatedConfig',
             message: JSON.stringify({
-              version: dashcamConfig.VERSION
+              version: dashcamConfig.VERSION,
             }),
           });
 

@@ -1,7 +1,10 @@
 import { getDb, runAsync } from 'sqlite';
 import { IImage } from 'types';
 
-export const getFramesFromDb = async (since: number, until?: number): Promise<IImage[]> => {
+export const getFramesFromDb = async (
+  since: number,
+  until?: number,
+): Promise<IImage[]> => {
   let query = `SELECT * FROM frames WHERE system_time > ?`;
   const args = [since];
 
@@ -11,7 +14,7 @@ export const getFramesFromDb = async (since: number, until?: number): Promise<II
   }
 
   const db = await getDb();
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     db.all(query, args, (err, rows: IImage[]) => {
       if (err) {
         console.error('Error fetching frames:', err);
@@ -29,7 +32,8 @@ export const insertFrames = async (frames: IImage[]): Promise<void> => {
   try {
     const sanitizedFrames = frames.filter(
       frame =>
-        typeof frame.system_time === 'number' && frame.system_time > 0 &&
+        typeof frame.system_time === 'number' &&
+        frame.system_time > 0 &&
         typeof frame.image_name === 'string',
     );
     insertedTimes++;

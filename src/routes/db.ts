@@ -29,7 +29,6 @@ router.get('/gnss/:n', async (req, res) => {
   }
 });
 
-
 router.get('/gnss_auth/:n', async (req, res) => {
   const { n } = req.params;
   try {

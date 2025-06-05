@@ -1,4 +1,9 @@
-import { Landmark, MapFeature, MergedLandmark, MapFeaturePositionContext} from 'types/motionModel';
+import {
+  Landmark,
+  MapFeature,
+  MergedLandmark,
+  MapFeaturePositionContext,
+} from 'types/motionModel';
 import { getAsync, getDb } from './index';
 
 export const fetchLandmarksWithMapFeatureData = async (
@@ -77,7 +82,7 @@ export const checkIfLandmarksReady = async (
 
 function getClassFilterQuery(
   classLabelSet: Set<string>,
-  subClassFilter?: any
+  subClassFilter?: any,
 ): { query: string; params: any[] } {
   if (!classLabelSet || classLabelSet.size === 0) {
     return { query: '', params: [] };
@@ -111,7 +116,7 @@ function getClassFilterQuery(
 
 export const fetchLastLandmark = async (
   classLabelSet?: Set<string>,
-  subClassFilter?: any
+  subClassFilter?: any,
 ): Promise<Landmark | undefined> => {
   const db = await getDb();
 
@@ -119,7 +124,10 @@ export const fetchLastLandmark = async (
   const queryParams: any[] = [];
 
   if (classLabelSet && subClassFilter) {
-    const { query: classQuery, params: classParams } = getClassFilterQuery(classLabelSet, subClassFilter);
+    const { query: classQuery, params: classParams } = getClassFilterQuery(
+      classLabelSet,
+      subClassFilter,
+    );
     if (classQuery) {
       query += classQuery;
       queryParams.push(...classParams);
@@ -142,7 +150,7 @@ export const fetchLastLandmark = async (
 
 export const fetchLastMapFeature = async (
   classLabelSet?: Set<string>,
-  subClassFilter?: any
+  subClassFilter?: any,
 ): Promise<MapFeature | undefined> => {
   const db = await getDb();
 
@@ -151,7 +159,10 @@ export const fetchLastMapFeature = async (
 
   // If classLabelSet is provided, filter by class_label
   if (classLabelSet && subClassFilter) {
-    const { query: classQuery, params: classParams } = getClassFilterQuery(classLabelSet, subClassFilter);
+    const { query: classQuery, params: classParams } = getClassFilterQuery(
+      classLabelSet,
+      subClassFilter,
+    );
     if (classQuery) {
       query += classQuery;
       queryParams.push(...classParams);
@@ -315,7 +326,7 @@ export const fetchObservationsByLandmarkId = async (
     console.error('Error fetching landmarks by map_feature_id:', error);
     return [];
   }
-}
+};
 
 export const fetchLandmarkPositionContextById = async (
   id: number,
@@ -405,9 +416,7 @@ WHERE NOT EXISTS (SELECT 1 FROM match_row);
 };
 
 export async function deleteAllLandmarks(): Promise<void> {
-
   const db = await getDb();
   db.run('DELETE FROM landmarks');
   db.run('DELETE FROM map_features');
-
 }

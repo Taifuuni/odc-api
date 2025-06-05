@@ -30,7 +30,9 @@ export const IntegrityCheckService: IService = {
     try {
       try {
         console.log('Running data integrity check');
-        const unprocessedFrameKms = readdirSync(UNPROCESSED_FRAMEKM_ROOT_FOLDER);
+        const unprocessedFrameKms = readdirSync(
+          UNPROCESSED_FRAMEKM_ROOT_FOLDER,
+        );
         if (unprocessedFrameKms.length > 0) {
           for (const frameKmId of unprocessedFrameKms) {
             if (Number(frameKmId) > 0) {

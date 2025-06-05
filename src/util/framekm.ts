@@ -170,9 +170,9 @@ export const concatFrames = async (
     const framesWithValidatedDistance = [];
     let prevFrame = null;
     for (const file of validFrames) {
-      let frame = frameKm.find(f => f.image_name === file.name);
+      const frame = frameKm.find(f => f.image_name === file.name);
       if (frame && prevFrame) {
-        let distanceBetweenFrames = distance(prevFrame, frame);
+        const distanceBetweenFrames = distance(prevFrame, frame);
         if (distanceBetweenFrames >= MAX_DISTANCE_BETWEEN_FRAMES) {
           // move the rest of frames to separate framekm
           // re-map relations with landmarks
@@ -188,8 +188,10 @@ export const concatFrames = async (
     try {
       if (!ignoreFull) {
         writeFileSync(outputFilePath, '');
-        const mainWriteStream = createWriteStream(outputFilePath, { flags: 'w' });
-        
+        const mainWriteStream = createWriteStream(outputFilePath, {
+          flags: 'w',
+        });
+
         for (const file of validFrames) {
           const filePath = frameRootFolder + '/' + file.name;
           // Pipe the file into the persistent stream without ending it
@@ -203,7 +205,7 @@ export const concatFrames = async (
           totalBytes += file.size;
           await sleep(20); // avoid blocking the event loop
         }
-        
+
         // Close the main write stream and wait until it finishes flushing
         await new Promise((resolve, reject) => {
           mainWriteStream.end();
@@ -211,7 +213,7 @@ export const concatFrames = async (
           mainWriteStream.on('error', reject);
         });
       }
-      
+
       // fsync to flush OS buffers to disk
       const fd = await open(outputFilePath, 'r');
       await fd.sync();
@@ -219,7 +221,9 @@ export const concatFrames = async (
 
       if (Object.keys(framesOfInterest).length > 0) {
         writeFileSync(outputShortFilePath, '');
-        const shortWriteStream = createWriteStream(outputShortFilePath, { flags: 'w' });
+        const shortWriteStream = createWriteStream(outputShortFilePath, {
+          flags: 'w',
+        });
         for (const file of validFrames) {
           const filePath = frameRootFolder + '/' + file.name;
           if (framesOfInterest[file.name]) {
@@ -242,12 +246,14 @@ export const concatFrames = async (
           shortWriteStream.on('error', reject);
         });
       }
-      
+
       await sleep(200);
 
       // VERY IMPORTANT STEP
       // Check file size to validate the full process
-      const { size } = await asyncStat(ignoreFull ? outputShortFilePath : outputFilePath);
+      const { size } = await asyncStat(
+        ignoreFull ? outputShortFilePath : outputFilePath,
+      );
       if (size !== totalBytes) {
         throw new Error('Concatenated file size does not match totalBytes');
       }
@@ -361,14 +367,17 @@ export const getNumFramesFromChunkName = (name: string) => {
 
 let infoEndpointWasUsed = false;
 export function setInfoEndpointWasUsed(value: boolean) {
-    infoEndpointWasUsed = value;
+  infoEndpointWasUsed = value;
 }
 
 export const getMetadataFiles = async (): Promise<ICameraFile[]> => {
   try {
     // New app versions support beekeeper uploads. We will know if it's a new app if
     // the beekeeper/info endpoint was used
-    if (getIsLTEUploadEnabled() || (await isBKEnabledAndLteDevice() && !infoEndpointWasUsed)) {
+    if (
+      getIsLTEUploadEnabled() ||
+      ((await isBKEnabledAndLteDevice()) && !infoEndpointWasUsed)
+    ) {
       return [];
     }
 

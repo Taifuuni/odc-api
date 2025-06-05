@@ -3,7 +3,10 @@ import { GNSS, GnssFilter } from 'types/motionModel';
 import { timeIsMostLikelyLight } from './daylight';
 import { getConfig } from 'sqlite/config';
 
-export const isGoodQualityGnssRecord = (gnss: GnssRecord, gnssFilter: GnssFilter): boolean => {
+export const isGoodQualityGnssRecord = (
+  gnss: GnssRecord,
+  gnssFilter: GnssFilter,
+): boolean => {
   let isValid = true;
 
   if ((!gnss.latitude && !gnss.longitude) || gnss.fix !== '3D') {

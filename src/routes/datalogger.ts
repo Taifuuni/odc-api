@@ -1,6 +1,12 @@
 import { Request, Response, Router } from 'express';
 import console from 'console';
-import { readdirSync, statSync, createReadStream, existsSync, rmSync } from 'fs';
+import {
+  readdirSync,
+  statSync,
+  createReadStream,
+  existsSync,
+  rmSync,
+} from 'fs';
 import { RAW_DATA_ROOT_FOLDER } from '../config';
 
 const router = Router();
@@ -24,19 +30,19 @@ router.get('/raw/:name', async (req: Request, res: Response) => {
 
     res.writeHead(200, {
       'Content-Type': 'application/x-gzip',
-      'Content-Length': stat.size
+      'Content-Length': stat.size,
     });
 
     const readStream = createReadStream(filepath);
     readStream.pipe(res);
   } catch (error: unknown) {
-    console.error(`fetching file ${req.params.name}`)
-    res.json('')
+    console.error(`fetching file ${req.params.name}`);
+    res.json('');
   }
 });
 
 // Delete the contents of the file named :name under RAW_DATA_ROOT_FOLDER
-router.delete('/raw/:name', async(req: Request, res: Response) => {
+router.delete('/raw/:name', async (req: Request, res: Response) => {
   try {
     const filepath = `${RAW_DATA_ROOT_FOLDER}/${req.params.name}`;
     if (existsSync(filepath)) {

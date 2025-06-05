@@ -1,5 +1,14 @@
 import { spawn } from 'child_process';
-import { FRAMEKM_ROOT_FOLDER, FRAMEKM_SHORT_ROOT_FOLDER, FRAMES_ROOT_FOLDER, GPS_ROOT_FOLDER, IMU_ROOT_FOLDER, METADATA_ROOT_FOLDER, PUBLIC_FOLDER, UNPROCESSED_FRAMEKM_ROOT_FOLDER } from 'config';
+import {
+  FRAMEKM_ROOT_FOLDER,
+  FRAMEKM_SHORT_ROOT_FOLDER,
+  FRAMES_ROOT_FOLDER,
+  GPS_ROOT_FOLDER,
+  IMU_ROOT_FOLDER,
+  METADATA_ROOT_FOLDER,
+  PUBLIC_FOLDER,
+  UNPROCESSED_FRAMEKM_ROOT_FOLDER,
+} from 'config';
 
 import { IService } from '../types';
 import { DiskUsage } from 'types/motionModel';
@@ -16,10 +25,7 @@ export const LogDiskUsageService: IService = {
     try {
       let output = '';
       const command = 'sh';
-      const args = [
-        '-c',
-        `du -b ${PUBLIC_FOLDER}`
-      ];
+      const args = ['-c', `du -b ${PUBLIC_FOLDER}`];
       const diskUsageCmd = spawn(command, args);
 
       diskUsageCmd.stdout.on('data', data => {

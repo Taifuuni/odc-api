@@ -1,9 +1,19 @@
 import { exec, spawn } from 'child_process';
-import { FRAMEKM_CLEANUP_SCRIPT, FRAMEKM_ROOT_FOLDER, FRAMEKM_SHORT_ROOT_FOLDER, METADATA_ROOT_FOLDER, PUBLIC_FOLDER } from 'config';
+import {
+  FRAMEKM_CLEANUP_SCRIPT,
+  FRAMEKM_ROOT_FOLDER,
+  FRAMEKM_SHORT_ROOT_FOLDER,
+  METADATA_ROOT_FOLDER,
+  PUBLIC_FOLDER,
+} from 'config';
 import { Instrumentation } from 'util/instrumentation';
 import { IService } from '../types';
 import { isIntegrityCheckDone } from './integrityCheck';
-import { deleteFrameKm, getFirstRecord, getFrameKmsCount } from 'sqlite/framekm';
+import {
+  deleteFrameKm,
+  getFirstRecord,
+  getFrameKmsCount,
+} from 'sqlite/framekm';
 
 const SPACE_LEFT_WATERMARK_GB = 2;
 const SPACE_LEFT_WARNING_GB = SPACE_LEFT_WATERMARK_GB + 3;
@@ -35,10 +45,12 @@ export const TrackDownloadDebtService: IService = {
             event: 'DashcamDiskFreeSpace',
             size: freeSpace,
           });
-          
-          const freeThresholdBytes = SPACE_LEFT_WATERMARK_GB * 1024 * 1024 * 1024;
-          const warningThresholdBytes = SPACE_LEFT_WARNING_GB * 1024 * 1024 * 1024;
-          
+
+          const freeThresholdBytes =
+            SPACE_LEFT_WATERMARK_GB * 1024 * 1024 * 1024;
+          const warningThresholdBytes =
+            SPACE_LEFT_WARNING_GB * 1024 * 1024 * 1024;
+
           // If free space is below warning threshold, mark that an app connection is required.
           if (freeSpace < warningThresholdBytes) {
             isAppConnectionRequired = true;
@@ -62,7 +74,10 @@ export const TrackDownloadDebtService: IService = {
                   }
                   Instrumentation.add({
                     event: 'DashcamFreeUpSpace',
-                    message: JSON.stringify({ freeSpace, count: countFrameKms }),
+                    message: JSON.stringify({
+                      freeSpace,
+                      count: countFrameKms,
+                    }),
                   });
                 }
               } catch (error: unknown) {

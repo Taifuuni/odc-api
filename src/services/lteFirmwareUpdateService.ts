@@ -50,7 +50,7 @@ const checkForTargetedFirmwareUrl = async (): Promise<string | null> => {
     method: 'GET',
     headers: {
       deviceid: await getAnonymousID(),
-    }
+    },
   });
 
   if (!result.ok) {
@@ -95,7 +95,9 @@ const getMinFirmwareUrl = async () => {
 const checkForDeltaFirmwareImageUrl = async (fullUrl: string) => {
   const target_version = versionFromUrl(fullUrl).replace(/\./g, '-');
   const current_version = API_VERSION.replace(/\./g, '-');
-  console.log(`target_version: ${target_version}, current_version: ${current_version}`);
+  console.log(
+    `target_version: ${target_version}, current_version: ${current_version}`,
+  );
   const delta_url = `https://dashcam-firmware.s3.us-west-2.amazonaws.com/beedelta/${current_version}_to_${target_version}.raucb`;
   console.log(`Checking for delta update at ${delta_url}`);
   const result = await fetch(delta_url, { method: 'HEAD', agent: getAgent() });
@@ -107,7 +109,7 @@ const checkForDeltaFirmwareImageUrl = async (fullUrl: string) => {
     );
     return delta_url;
   }
-  
+
   console.log('No delta update found', result.status, result.statusText);
   return null;
 };
@@ -128,7 +130,9 @@ const checkForUpdates = async () => {
   const deltaImageUrl = await checkForDeltaFirmwareImageUrl(fullImageUrl);
 
   if (deltaImageUrl && lteFirmwareUpdateStatus.deltaUpdateAttempts < 3) {
-    console.log(`Delta update available, attempt #${lteFirmwareUpdateStatus.deltaUpdateAttempts}`);
+    console.log(
+      `Delta update available, attempt #${lteFirmwareUpdateStatus.deltaUpdateAttempts}`,
+    );
     lteFirmwareUpdateStatus.deltaUpdateAttempts++;
     return deltaImageUrl;
   }
@@ -387,7 +391,10 @@ const getContentLengthAndMd5Hash = async (url: string) => {
   );
 
   // Debug info for delta updates
-  if (response.headers.has('x-amz-source-firmware') || response.headers.has('x-amz-target-firmware')) {
+  if (
+    response.headers.has('x-amz-source-firmware') ||
+    response.headers.has('x-amz-target-firmware')
+  ) {
     console.log(
       `Source firmware: ${response.headers.get('x-amz-source-firmware')}, target firmware: ${response.headers.get('x-amz-target-firmware')}`,
     );

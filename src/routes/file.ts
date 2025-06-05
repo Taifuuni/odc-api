@@ -150,7 +150,9 @@ router.get('/purge', async (req: Request, res: Response) => {
         .status(500)
         .json({ error: 'Error purging plugin cache directory.' });
     }
-    res.status(200).json({ message: 'Plugin cache directory purged successfully.' });
+    res
+      .status(200)
+      .json({ message: 'Plugin cache directory purged successfully.' });
   });
 });
 
@@ -193,7 +195,7 @@ router.get('/list', (req: Request, res: Response) => {
     function listFilesRecursively(dir: string): string[] {
       let results: string[] = [];
       const list = fs.readdirSync(dir);
-      list.forEach((file) => {
+      list.forEach(file => {
         const filePath = path.join(dir, file);
         const stat = fs.statSync(filePath);
         if (stat.isDirectory()) {
@@ -223,11 +225,15 @@ router.delete('/collection/reset', async (req, res) => {
     const config = JSON.parse(configRaw);
 
     if (config.DEV_MODE !== 1) {
-      return res.status(403).json({ error: 'Not in dev mode. Deletion not allowed.' });
+      return res
+        .status(403)
+        .json({ error: 'Not in dev mode. Deletion not allowed.' });
     }
   } catch (err) {
     // File not found or parsing error
-    return res.status(403).json({ error: 'Not in dev mode. Deletion not allowed.' });
+    return res
+      .status(403)
+      .json({ error: 'Not in dev mode. Deletion not allowed.' });
   }
 
   try {
@@ -235,27 +241,27 @@ router.delete('/collection/reset', async (req, res) => {
 
     // delete all *.log* files in the /data/recording directory
     readdir(PUBLIC_FOLDER, (err, files) => {
-    if (err) {
-      console.error(`Error reading directory: ${err.message}`);
-      return;
-    }
-    const logFiles = files.filter(file => file.match(/\.log(\.\d+)?$/));
-    if (logFiles.length === 0) {
-      console.log('No .log* files to delete.');
-      return;
-    }
+      if (err) {
+        console.error(`Error reading directory: ${err.message}`);
+        return;
+      }
+      const logFiles = files.filter(file => file.match(/\.log(\.\d+)?$/));
+      if (logFiles.length === 0) {
+        console.log('No .log* files to delete.');
+        return;
+      }
 
-    for (const file of logFiles) {
-      const fullPath = path.join(PUBLIC_FOLDER, file);
-      unlink(fullPath, unlinkErr => {
-        if (unlinkErr) {
-          console.error(`Failed to delete ${fullPath}: ${unlinkErr.message}`);
-        } else {
-          console.log(`Deleted: ${fullPath}`);
-        }
-      });
-    }
-  });
+      for (const file of logFiles) {
+        const fullPath = path.join(PUBLIC_FOLDER, file);
+        unlink(fullPath, unlinkErr => {
+          if (unlinkErr) {
+            console.error(`Failed to delete ${fullPath}: ${unlinkErr.message}`);
+          } else {
+            console.log(`Deleted: ${fullPath}`);
+          }
+        });
+      }
+    });
 
     res.status(200).json({ message: 'All landmarks and logs deleted.' });
   } catch (err) {
@@ -273,22 +279,32 @@ router.post('/collection/save', (req, res) => {
     const config = JSON.parse(configRaw);
 
     if (config.DEV_MODE !== 1) {
-      return res.status(403).json({ error: 'Not in dev mode. Save not allowed.' });
+      return res
+        .status(403)
+        .json({ error: 'Not in dev mode. Save not allowed.' });
     }
   } catch (err) {
-    return res.status(403).json({ error: 'Not in dev mode. Save not allowed.' });
+    return res
+      .status(403)
+      .json({ error: 'Not in dev mode. Save not allowed.' });
   }
 
-  spawn('systemd-run', [
-    '--unit=collection-save',
-    '--description=Save collection independently of odc-api',
-    '/opt/odc-api/collection-save.sh',
-  ], {
-    detached: true,
-    stdio: 'ignore',
-  }).unref();
+  spawn(
+    'systemd-run',
+    [
+      '--unit=collection-save',
+      '--description=Save collection independently of odc-api',
+      '/opt/odc-api/collection-save.sh',
+    ],
+    {
+      detached: true,
+      stdio: 'ignore',
+    },
+  ).unref();
 
-  res.status(200).json({ message: 'Save collection script launched in background.' });
+  res
+    .status(200)
+    .json({ message: 'Save collection script launched in background.' });
 });
 
 // load collection data
@@ -303,25 +319,27 @@ router.post('/collection/load/:cache_name', (req, res) => {
     const config = JSON.parse(configRaw);
 
     if (config.DEV_MODE !== 1) {
-      return res.status(403).json({ error: 'Not in dev mode. Save not allowed.' });
+      return res
+        .status(403)
+        .json({ error: 'Not in dev mode. Save not allowed.' });
     }
   } catch (err) {
-    return res.status(403).json({ error: 'Not in dev mode. Save not allowed.' });
+    return res
+      .status(403)
+      .json({ error: 'Not in dev mode. Save not allowed.' });
   }
 
   const archivePath = join('/data/recording/', `${cache_name}.tar.gz`);
   if (!fs.existsSync(archivePath)) {
-    return res.status(404).json({ error: 'Specified collection archive does not exist' });
+    return res
+      .status(404)
+      .json({ error: 'Specified collection archive does not exist' });
   }
 
   // Launch restoration script in a separate systemd unit
   const scriptPath = '/opt/odc-api/collection-load.sh';
 
-  spawn('systemd-run', [
-    '--unit=collection-load',
-    scriptPath,
-    archivePath,
-  ], {
+  spawn('systemd-run', ['--unit=collection-load', scriptPath, archivePath], {
     detached: true,
     stdio: 'ignore',
   }).unref();

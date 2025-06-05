@@ -9,13 +9,44 @@ import {
   METADATA_ROOT_FOLDER,
   UNPROCESSED_FRAMEKM_ROOT_FOLDER,
 } from 'config';
-import { existsSync, mkdirSync, renameSync, readFileSync, writeFileSync, stat, rmSync } from 'fs';
+import {
+  existsSync,
+  mkdirSync,
+  renameSync,
+  readFileSync,
+  writeFileSync,
+  stat,
+  rmSync,
+} from 'fs';
 import { promisify } from 'util';
 import { join } from 'path';
-import { clearAll, deleteFrameKm, deleteFrameKmByName, getFrameKmByName, getFrameKmName, getFrameKmsCount, getFramesCount, markAsPacked, postponeFrameKm } from 'sqlite/framekm';
-import { DetectionsByFrame, FrameKMTelemetry, FramesMetadata, ILandmarkDetectionTrimmed, LandmarkAttributesByFrame, LandmarksByFrame, MergedLandmark } from 'types/motionModel';
+import {
+  clearAll,
+  deleteFrameKm,
+  deleteFrameKmByName,
+  getFrameKmByName,
+  getFrameKmName,
+  getFrameKmsCount,
+  getFramesCount,
+  markAsPacked,
+  postponeFrameKm,
+} from 'sqlite/framekm';
+import {
+  DetectionsByFrame,
+  FrameKMTelemetry,
+  FramesMetadata,
+  ILandmarkDetectionTrimmed,
+  LandmarkAttributesByFrame,
+  LandmarksByFrame,
+  MergedLandmark,
+} from 'types/motionModel';
 import { FrameKM, FrameKmRecord, GnssAuthRecord } from 'types/sqlite';
-import { promiseWithTimeout, getQuality, getCpuUsage, getSystemTemp } from 'util/index';
+import {
+  promiseWithTimeout,
+  getQuality,
+  getCpuUsage,
+  getSystemTemp,
+} from 'util/index';
 import {
   MAX_PER_FRAME_BYTES,
   MIN_PER_FRAME_BYTES,
@@ -36,7 +67,10 @@ import { getLatestGnssTime } from 'util/lock';
 import { repairCameraBridge } from 'util/index';
 import { CameraType } from 'types';
 import { exec } from 'child_process';
-import { fetchLandmarksWithMapFeatureData, fetchMapFeaturesByFrameKmId } from 'sqlite/landmarks';
+import {
+  fetchLandmarksWithMapFeatureData,
+  fetchMapFeaturesByFrameKmId,
+} from 'sqlite/landmarks';
 import { countUniqueMapFeatures } from 'util/landmarks';
 import { getLastYaw } from 'sqlite/yaw';
 
@@ -51,11 +85,15 @@ const INTEGRITY_CHECK_RESULT = {
   FAULTY_CONTENT: '[Integrity check] Faulty metadata content',
   FAILED_RUNNING: '[Integrity check] Error running integrity check',
   OK: '',
-}
+};
 
 const frameKmPackingErrorCounts = new Map<string, number>();
 
-export const packCustomFrameKm = async (frameKmName: string, frameIndexes: number[], id: number): Promise<boolean> => {
+export const packCustomFrameKm = async (
+  frameKmName: string,
+  frameIndexes: number[],
+  id: number,
+): Promise<boolean> => {
   try {
     const frameKm = await getFrameKmByName(frameKmName);
     if (!frameKm || !frameKm.length) {
@@ -76,7 +114,7 @@ export const packCustomFrameKm = async (frameKmName: string, frameIndexes: numbe
     }
     // unduplicating
     frameIndexes = [...new Set(frameIndexes)];
-    
+
     const framesOfInterest: { [key: string]: boolean } = {};
     frameKm.forEach((frame, i) => {
       if (frameIndexes.includes(i)) {
@@ -84,7 +122,7 @@ export const packCustomFrameKm = async (frameKmName: string, frameIndexes: numbe
         frame.hasImage = true;
       }
     });
-    let bytesMap = await promiseWithTimeout(
+    const bytesMap = await promiseWithTimeout(
       concatFrames(
         frameKm.map((item: FrameKmRecord) => item.image_name || ''),
         frameKmName,
@@ -133,14 +171,14 @@ export const packCustomFrameKm = async (frameKmName: string, frameIndexes: numbe
     });
     return false;
   }
-}
+};
 
 export const packFrameKm = async (frameKm: FrameKM) => {
   console.log('Ready to pack ' + frameKm.length + ' frames');
   if (!frameKm.length) {
     return;
   }
-  
+
   let finalBundleName: string | undefined;
   let frameKmName: string | undefined;
   const deviceId = await getAnonymousID();
@@ -162,39 +200,57 @@ export const packFrameKm = async (frameKm: FrameKM) => {
       return;
     }
 
-    const { isDashcamMLEnabled, isBrokenImageFixForHdcsEnabled, isDebugLogEnabled } = await getConfig([
+    const {
+      isDashcamMLEnabled,
+      isBrokenImageFixForHdcsEnabled,
+      isDebugLogEnabled,
+    } = await getConfig([
       'isDashcamMLEnabled',
       'isBrokenImageFixForHdcsEnabled',
-      'isDebugLogEnabled'
+      'isDebugLogEnabled',
     ]);
-    const frameWithError = frameKm.find((f) => f.error);
-    const framesWithMissedML = frameKm.find((f) => !f.ml_model_hash);
+    const frameWithError = frameKm.find(f => f.error);
+    const framesWithMissedML = frameKm.find(f => !f.ml_model_hash);
     const errorFrame = frameWithError || framesWithMissedML;
     if (isDashcamMLEnabled && errorFrame?.fkm_id) {
-      console.log('Error found, postponing Framekm: ', frameKmName, errorFrame.error);
+      console.log(
+        'Error found, postponing Framekm: ',
+        frameKmName,
+        errorFrame.error,
+      );
       await postponeFrameKm(errorFrame.fkm_id);
       Instrumentation.add({
         event: 'DashcamMLPostponed',
         size: frameKm.length,
         message: JSON.stringify({
           error: errorFrame.error,
-          name: frameKmName
+          name: frameKmName,
         }),
       });
       return;
     }
-    let frameNameSet: Set<string> = new Set();
-    for (let frame of frameKm) {
+    const frameNameSet: Set<string> = new Set();
+    for (const frame of frameKm) {
       frameNameSet.add(frame.image_name);
     }
-    const privacyDetectionsByFrame = await getDetectionsByFrame(finalBundleName, frameKm);
-    const landmarks: MergedLandmark[] = await fetchLandmarksWithMapFeatureData(frameKm[0].fkm_id || 0);
+    const privacyDetectionsByFrame = await getDetectionsByFrame(
+      finalBundleName,
+      frameKm,
+    );
+    const landmarks: MergedLandmark[] = await fetchLandmarksWithMapFeatureData(
+      frameKm[0].fkm_id || 0,
+    );
     console.log('Related landmarks:', landmarks?.length);
 
-    const { landmarksByFrame, landmarkAttributesByFrame } = await getLandmarksMetadataByFrame(landmarks, frameNameSet);
-    const exifByFrame = prepareExifPerFrame(privacyDetectionsByFrame, landmarksByFrame, landmarkAttributesByFrame);
+    const { landmarksByFrame, landmarkAttributesByFrame } =
+      await getLandmarksMetadataByFrame(landmarks, frameNameSet);
+    const exifByFrame = prepareExifPerFrame(
+      privacyDetectionsByFrame,
+      landmarksByFrame,
+      landmarkAttributesByFrame,
+    );
 
-    const framesOfInterest: { [key: string]: boolean } = {}
+    const framesOfInterest: { [key: string]: boolean } = {};
     for (let i = 0; i < frameKm.length; i++) {
       const frame = frameKm[i];
       const exif = exifByFrame[frame.image_name];
@@ -218,7 +274,7 @@ export const packFrameKm = async (frameKm: FrameKM) => {
     }
 
     const start = getLatestGnssTime();
-    let bytesMap = await promiseWithTimeout(
+    const bytesMap = await promiseWithTimeout(
       concatFrames(
         frameKm.map((item: FrameKmRecord) => item.image_name || ''),
         finalBundleName,
@@ -226,7 +282,7 @@ export const packFrameKm = async (frameKm: FrameKM) => {
         0,
         framesFolder,
         exifByFrame,
-        framesOfInterest
+        framesOfInterest,
       ),
       30000,
     );
@@ -252,16 +308,25 @@ export const packFrameKm = async (frameKm: FrameKM) => {
       if (numFrames < frameKm.length) {
         const prevFrameKmName = finalBundleName;
         finalBundleName = frameKmName + '_' + numFrames + '_0';
-        renameSync(FRAMEKM_ROOT_FOLDER + '/' + prevFrameKmName, FRAMEKM_ROOT_FOLDER + '/' + finalBundleName);
+        renameSync(
+          FRAMEKM_ROOT_FOLDER + '/' + prevFrameKmName,
+          FRAMEKM_ROOT_FOLDER + '/' + finalBundleName,
+        );
         if (existsSync(FRAMEKM_SHORT_ROOT_FOLDER + '/' + prevFrameKmName)) {
-          renameSync(FRAMEKM_SHORT_ROOT_FOLDER + '/' + prevFrameKmName, FRAMEKM_SHORT_ROOT_FOLDER + '/' + finalBundleName);
+          renameSync(
+            FRAMEKM_SHORT_ROOT_FOLDER + '/' + prevFrameKmName,
+            FRAMEKM_SHORT_ROOT_FOLDER + '/' + finalBundleName,
+          );
         }
       }
       totalBytes = (Object.values(bytesMap) as number[]).reduce(
         (acc: number, curr: number | undefined) => acc + (Number(curr) || 0),
         0,
       );
-      if (totalBytes < AVG_MIN_FRAME_SIZE * numFrames && isBrokenImageFixForHdcsEnabled) {
+      if (
+        totalBytes < AVG_MIN_FRAME_SIZE * numFrames &&
+        isBrokenImageFixForHdcsEnabled
+      ) {
         Instrumentation.add({
           event: 'DashcamFailedPackingFrameKm',
           message: JSON.stringify({
@@ -276,7 +341,12 @@ export const packFrameKm = async (frameKm: FrameKM) => {
           const frameKmCount = await getFrameKmsCount();
           await clearAll();
           exec('systemctl stop camera-bridge');
-          repairCameraBridge({ reason: 'broken images', numFrames, totalBytes, frameKmCount });
+          repairCameraBridge({
+            reason: 'broken images',
+            numFrames,
+            totalBytes,
+            frameKmCount,
+          });
         }
       } else {
         await promiseWithTimeout(
@@ -285,7 +355,9 @@ export const packFrameKm = async (frameKm: FrameKM) => {
         );
         const result = await runIntegrityCheck(finalBundleName);
         if (result !== INTEGRITY_CHECK_RESULT.OK) {
-          console.log(`Integrity check failed for ${finalBundleName}: ${result}. Retrying...`);
+          console.log(
+            `Integrity check failed for ${finalBundleName}: ${result}. Retrying...`,
+          );
           Instrumentation.add({
             event: 'DashcamMetadataFailed',
             message: JSON.stringify({
@@ -306,12 +378,13 @@ export const packFrameKm = async (frameKm: FrameKM) => {
           const imageNames = frameKm
             .map(f => f.image_name)
             .filter(name => bytesMap[name] !== undefined);
-          
+
           imageNames.forEach((imageName, frameIndex) => {
             const features = landmarksByFrame[imageName] || [];
             const attrsForFrame = landmarkAttributesByFrame[imageName] || {};
 
             for (const feat of features) {
+              // prettier-ignore
               const [
                 mapFeatureId,
                 mf_lat,
@@ -338,7 +411,9 @@ export const packFrameKm = async (frameKm: FrameKM) => {
               }
               if (!featureMap[id].observedFrameIndexes.includes(frameIndex)) {
                 featureMap[id].observedFrameIndexes.push(frameIndex);
-                featureMap[id].attributes.push(attrsForFrame?.[mapFeatureId] || {});
+                featureMap[id].attributes.push(
+                  attrsForFrame?.[mapFeatureId] || {},
+                );
               }
             }
           });
@@ -349,9 +424,9 @@ export const packFrameKm = async (frameKm: FrameKM) => {
             mkdirSync(LANDMARKS_METADATA_ROOT_FOLDER);
           }
           writeFileSync(
-            LANDMARKS_METADATA_ROOT_FOLDER + '/' + finalBundleName + '.json', 
-            JSON.stringify(landmarksWithAttributes), 
-            { encoding: 'utf-8' }
+            LANDMARKS_METADATA_ROOT_FOLDER + '/' + finalBundleName + '.json',
+            JSON.stringify(landmarksWithAttributes),
+            { encoding: 'utf-8' },
           );
           console.log('Landmarks JSON successfully written');
         } catch (error: unknown) {
@@ -405,22 +480,33 @@ export const packFrameKm = async (frameKm: FrameKM) => {
         failCount: frameKmPackingErrorCounts.get(String(frameId)),
       }),
     });
-    
+
     // If failed 3 times, delete the FrameKM.
     if (frameKmPackingErrorCounts.get(String(frameId))! >= 3) {
-      console.log(`FrameKM ${frameId} failed packing ${frameKmPackingErrorCounts.get(String(frameId))} times. Deleting framekm.`);
+      console.log(
+        `FrameKM ${frameId} failed packing ${frameKmPackingErrorCounts.get(String(frameId))} times. Deleting framekm.`,
+      );
       await deleteFrameKm(frameId);
     }
-    
+
     try {
       // Clean up any partially created files
-      if (finalBundleName && existsSync(METADATA_ROOT_FOLDER + '/' + finalBundleName + '.json')) {
+      if (
+        finalBundleName &&
+        existsSync(METADATA_ROOT_FOLDER + '/' + finalBundleName + '.json')
+      ) {
         rmSync(METADATA_ROOT_FOLDER + '/' + finalBundleName + '.json');
       }
-      if (finalBundleName && existsSync(FRAMEKM_ROOT_FOLDER + '/' + finalBundleName)) {
+      if (
+        finalBundleName &&
+        existsSync(FRAMEKM_ROOT_FOLDER + '/' + finalBundleName)
+      ) {
         rmSync(FRAMEKM_ROOT_FOLDER + '/' + finalBundleName);
       }
-      if (finalBundleName && existsSync(FRAMEKM_SHORT_ROOT_FOLDER + '/' + finalBundleName)) {
+      if (
+        finalBundleName &&
+        existsSync(FRAMEKM_SHORT_ROOT_FOLDER + '/' + finalBundleName)
+      ) {
         rmSync(FRAMEKM_SHORT_ROOT_FOLDER + '/' + finalBundleName);
       }
     } catch (e: unknown) {
@@ -430,7 +516,9 @@ export const packFrameKm = async (frameKm: FrameKM) => {
   }
 };
 
-export const runIntegrityCheck = async (frameKmName: string): Promise<string> => {
+export const runIntegrityCheck = async (
+  frameKmName: string,
+): Promise<string> => {
   try {
     // check that metadata file exists
     const metadataPath = METADATA_ROOT_FOLDER + '/' + frameKmName + '.json';
@@ -446,7 +534,8 @@ export const runIntegrityCheck = async (frameKmName: string): Promise<string> =>
     let metadata: any = {};
     try {
       metadata = JSON.parse(readFileSync(metadataPath, { encoding: 'utf-8' }));
-      const isValidMetadata = metadata && metadata.bundle && metadata.bundle.name === frameKmName;
+      const isValidMetadata =
+        metadata && metadata.bundle && metadata.bundle.name === frameKmName;
       if (!isValidMetadata) {
         return INTEGRITY_CHECK_RESULT.FAULTY_CONTENT;
       }
@@ -459,13 +548,19 @@ export const runIntegrityCheck = async (frameKmName: string): Promise<string> =>
     console.log(e);
     return INTEGRITY_CHECK_RESULT.FAILED_RUNNING;
   }
-}
+};
 
-export const getLandmarksMetadataByFrame = async (landmarks: MergedLandmark[], frameNameSet: Set<string>): Promise<{ landmarksByFrame: LandmarksByFrame, landmarkAttributesByFrame: LandmarkAttributesByFrame }> => {
+export const getLandmarksMetadataByFrame = async (
+  landmarks: MergedLandmark[],
+  frameNameSet: Set<string>,
+): Promise<{
+  landmarksByFrame: LandmarksByFrame;
+  landmarkAttributesByFrame: LandmarkAttributesByFrame;
+}> => {
   const landmarksByFrame: LandmarksByFrame = {};
   const landmarkAttributesByFrame: LandmarkAttributesByFrame = {};
-  
-  for (let landmark of landmarks) {
+
+  for (const landmark of landmarks) {
     if (landmark.map_feature_id && frameNameSet.has(landmark.image_name)) {
       if (!landmarksByFrame[landmark.image_name]) {
         landmarksByFrame[landmark.image_name] = [];
@@ -483,33 +578,63 @@ export const getLandmarksMetadataByFrame = async (landmarks: MergedLandmark[], f
         landmark.y1,
         landmark.x2,
         landmark.y2,
-        +landmark.confidence.toFixed(4)
+        +landmark.confidence.toFixed(4),
       ]);
       if (!landmarkAttributesByFrame[landmark.image_name]) {
         landmarkAttributesByFrame[landmark.image_name] = {};
       }
-      if (!landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id]) {
-        landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id] = landmark.attributes || {};
+      if (
+        !landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id]
+      ) {
+        landmarkAttributesByFrame[landmark.image_name][
+          landmark.map_feature_id
+        ] = landmark.attributes || {};
       }
-      landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id].pos_confidence = landmark.pos_confidence ? +landmark.pos_confidence.toFixed(4) : 0;
-      landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id].depth_confidence = landmark.depth_confidence ? +landmark.depth_confidence.toFixed(4) : 0;
-      landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id].depth_azimuth = landmark.depth_azimuth ? 
-        +landmark.depth_azimuth.toFixed(4) : +landmark.mf_azimuth.toFixed(4);
-      
+      landmarkAttributesByFrame[landmark.image_name][
+        landmark.map_feature_id
+      ].pos_confidence = landmark.pos_confidence
+        ? +landmark.pos_confidence.toFixed(4)
+        : 0;
+      landmarkAttributesByFrame[landmark.image_name][
+        landmark.map_feature_id
+      ].depth_confidence = landmark.depth_confidence
+        ? +landmark.depth_confidence.toFixed(4)
+        : 0;
+      landmarkAttributesByFrame[landmark.image_name][
+        landmark.map_feature_id
+      ].depth_azimuth = landmark.depth_azimuth
+        ? +landmark.depth_azimuth.toFixed(4)
+        : +landmark.mf_azimuth.toFixed(4);
+
       // TODO: For legacy stack support, remove once fully migrated to 5.5.15+
       if (landmark.speed_label !== -1 && !landmark.attributes) {
-        if (!landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id]) {
-          landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id] = {};
+        if (
+          !landmarkAttributesByFrame[landmark.image_name][
+            landmark.map_feature_id
+          ]
+        ) {
+          landmarkAttributesByFrame[landmark.image_name][
+            landmark.map_feature_id
+          ] = {};
         }
-        landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id].speed_label = Number(landmark.speed_label);
-        landmarkAttributesByFrame[landmark.image_name][landmark.map_feature_id].speed_label_conf = landmark.speed_label_conf ? +landmark.speed_label_conf.toFixed(4) : 0;
+        landmarkAttributesByFrame[landmark.image_name][
+          landmark.map_feature_id
+        ].speed_label = Number(landmark.speed_label);
+        landmarkAttributesByFrame[landmark.image_name][
+          landmark.map_feature_id
+        ].speed_label_conf = landmark.speed_label_conf
+          ? +landmark.speed_label_conf.toFixed(4)
+          : 0;
       }
     }
   }
   return { landmarksByFrame, landmarkAttributesByFrame };
-}
+};
 
-export const getDetectionsByFrame = async (name: string, framesMetadata: FrameKM): Promise<DetectionsByFrame> => {
+export const getDetectionsByFrame = async (
+  name: string,
+  framesMetadata: FrameKM,
+): Promise<DetectionsByFrame> => {
   const privacyDetections: DetectionsByFrame = {};
   let privacyModelHash = undefined;
   const metrics = {
@@ -549,19 +674,18 @@ export const getDetectionsByFrame = async (name: string, framesMetadata: FrameKM
       }
     }
   }
-  const framesLength = Object.keys(privacyDetections).length
+  const framesLength = Object.keys(privacyDetections).length;
   if (framesLength) {
     const firstFrame = framesMetadata[0];
     const lastFrame = framesMetadata[framesMetadata.length - 1];
-    const {
-      load_time,
-      inference_time,
-      write_time,
-      blur_time
-    } = metrics;
-    const total_time = (load_time + inference_time + write_time + blur_time) / 6; // 6 threads
+    const { load_time, inference_time, write_time, blur_time } = metrics;
+    const total_time =
+      (load_time + inference_time + write_time + blur_time) / 6; // 6 threads
 
-    const { PrivacyConfThreshold, PrivacyNmsThreshold } = await getConfig(['PrivacyConfThreshold', 'PrivacyNmsThreshold']);
+    const { PrivacyConfThreshold, PrivacyNmsThreshold } = await getConfig([
+      'PrivacyConfThreshold',
+      'PrivacyNmsThreshold',
+    ]);
     const deviceId = await getAnonymousID();
     const queue_size = await getFramesCount();
 
@@ -577,21 +701,25 @@ export const getDetectionsByFrame = async (name: string, framesMetadata: FrameKM
         per_frame_ml: Math.round(total_time / framesLength),
         grid: JSON.stringify(grid),
         num_detections: metrics.num_detections,
-        per_frame_col: Math.round((lastFrame.time - firstFrame.time) / framesLength),
-        processing_delay: Math.round((lastFrame.ml_processed_at || 0) - (lastFrame.created_at || 0)),
+        per_frame_col: Math.round(
+          (lastFrame.time - firstFrame.time) / framesLength,
+        ),
+        processing_delay: Math.round(
+          (lastFrame.ml_processed_at || 0) - (lastFrame.created_at || 0),
+        ),
         free_ram: Math.round(freemem() / 1024 / 1024),
         cpu_usage: getCpuUsage(),
         conf_threshold: PrivacyConfThreshold || 0.3,
         nms_threshold: PrivacyNmsThreshold || 0.9,
         queue_size,
         deviceId,
-        name
+        name,
       }),
     });
   }
 
   return privacyDetections;
-}
+};
 
 export const sanitizeDetections = (ml_detections: any) => {
   let detections = [];
@@ -602,31 +730,33 @@ export const sanitizeDetections = (ml_detections: any) => {
   }
 
   if (detections?.length) {
-    const sanitizedDetections = detections.filter((d: any) => d && d.length === 3 && d[0].length === 4).map((d: any) => {
-      let class_name = 'unknown';
-      try {
-        class_name = CLASS_NAMES[d[2]]
-      } catch {
-        //
-      }
-      return [
-        class_name,
-        Math.max(0, Math.floor(d[0][0])),
-        Math.max(0, Math.floor(d[0][1])),
-        Math.ceil(d[0][2]),
-        Math.ceil(d[0][3]),
-        d[1]
-      ];
-    });
+    const sanitizedDetections = detections
+      .filter((d: any) => d && d.length === 3 && d[0].length === 4)
+      .map((d: any) => {
+        let class_name = 'unknown';
+        try {
+          class_name = CLASS_NAMES[d[2]];
+        } catch {
+          //
+        }
+        return [
+          class_name,
+          Math.max(0, Math.floor(d[0][0])),
+          Math.max(0, Math.floor(d[0][1])),
+          Math.ceil(d[0][2]),
+          Math.ceil(d[0][3]),
+          d[1],
+        ];
+      });
     if (sanitizedDetections.length) {
       return sanitizedDetections;
     }
   }
   return [];
-}
+};
 
 export const getAverageMetrics = (framesMetadata: FrameKM) => {
-  let metrics = {
+  const metrics = {
     pdop: 0,
     hdop: 0,
     vdop: 0,
@@ -658,9 +788,18 @@ export const getAverageMetrics = (framesMetadata: FrameKM) => {
     cno: metrics.cno / numFrames,
     speed: metrics.speed / numFrames,
   };
-}
+};
 
-const CLASS_NAMES = ['face', 'person', 'license-plate', 'car', 'bus', 'truck', 'motorcycle', 'bicycle']
+const CLASS_NAMES = [
+  'face',
+  'person',
+  'license-plate',
+  'car',
+  'bus',
+  'truck',
+  'motorcycle',
+  'bicycle',
+];
 
 export const packMetadata = async (
   name: string,
@@ -719,11 +858,12 @@ export const packMetadata = async (
     const DX = getDX();
     const deviceId = await getAnonymousID();
     const startTime = validatedFrames[0]?.t || getLatestGnssTime();
-    const endTime = validatedFrames[validatedFrames.length - 1]?.t || getLatestGnssTime();
+    const endTime =
+      validatedFrames[validatedFrames.length - 1]?.t || getLatestGnssTime();
 
-    let gnssAuth : GnssAuthRecord | undefined;
+    let gnssAuth: GnssAuthRecord | undefined;
     let publicKey = undefined;
-    if (Math.random() < await getConfig('ChanceOfGnssAuthCheck')) {
+    if (Math.random() < (await getConfig('ChanceOfGnssAuthCheck'))) {
       gnssAuth = (await fetchGnssAuthLogsByTime(startTime, endTime, 1))[0];
       publicKey = await getPublicKeyFromEeprom();
     }

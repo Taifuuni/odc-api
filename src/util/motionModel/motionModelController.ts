@@ -11,14 +11,14 @@ export async function MotionModelController() {
     // Do not query sensor data if dashcam session is not ready
     const iterationStarted = Date.now();
     if (!session.ready()) {
-      console.log("Waiting for session to be ready");
+      console.log('Waiting for session to be ready');
       setTimeout(MotionModelController, MOTION_MODEL_QUERY_WINDOW_SIZE);
       return;
     }
     if (!session.started) {
       session.start();
     }
-    console.log("Iterating...");
+    console.log('Iterating...');
 
     // if (await getConfig('isDashcamMLEnabled')) {
     //   // Repair ML job if needed
@@ -26,9 +26,11 @@ export async function MotionModelController() {
     // }
 
     const { gnss, imu, images } = await querySensorData(
-      await session.getLastTime(), undefined, true
+      await session.getLastTime(),
+      undefined,
+      true,
     );
-    
+
     await session.ingestData(gnss, imu, images);
     await session.getSamplesAndSyncWithDb();
     await session.doHealthCheck();

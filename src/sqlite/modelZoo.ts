@@ -32,8 +32,8 @@ export const getCurrentModels = async (): Promise<Record<string, string>> => {
       row.uploaded_hash && row.uploaded_hash.trim() !== ''
         ? row.uploaded_hash
         : row.current_hash && row.current_hash.trim() !== ''
-        ? row.current_hash
-        : null;
+          ? row.current_hash
+          : null;
     if (hash) {
       models[row.model_id] = hash;
     }

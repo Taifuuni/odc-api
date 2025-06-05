@@ -13,7 +13,8 @@ export const FRAMEKM_ROOT_FOLDER = '/data/recording/framekm';
 export const FRAMEKM_SHORT_ROOT_FOLDER = '/data/recording/framekm_short';
 export const FRAMEKM_CUSTOM_ROOT_FOLDER = '/data/recording/framekm_custom';
 export const ML_METADATA_ROOT_FOLDER = '/data/recording/ml_metadata';
-export const UNPROCESSED_FRAMEKM_ROOT_FOLDER = '/data/recording/unprocessed_framekm';
+export const UNPROCESSED_FRAMEKM_ROOT_FOLDER =
+  '/data/recording/unprocessed_framekm';
 export const CACHED_OBSERVATIONS_FOLDER = '/data/recording/cached_observations';
 export const DB_PATH = '/data/recording/data-logger.v1.4.5.db';
 export const CONFIG_PATH = '/opt/dashcam/bin/config.json';
@@ -27,7 +28,8 @@ export const STREAM_REQUEST_FOLDER =
 export const GPS_ROOT_FOLDER = '/data/recording/gps';
 export const METADATA_ROOT_FOLDER = '/data/recording/metadata';
 export const LANDMARKS_METADATA_ROOT_FOLDER = '/data/recording/landmarks';
-export const UNPROCESSED_METADATA_ROOT_FOLDER = '/data/recording/unprocessed_metadata';
+export const UNPROCESSED_METADATA_ROOT_FOLDER =
+  '/data/recording/unprocessed_metadata';
 export const GPS_LATEST_SAMPLE =
   __dirname + '/../../../data/recording/gps/latest.log';
 export const IMU_ROOT_FOLDER = '/data/recording/imu';
@@ -95,8 +97,7 @@ export const CMD = {
   READ_DEVICE_INFO:
     '/opt/dashcam/bin/eeprom_access.py -r -f /tmp/dump.bin -o 0 -l 30',
   DEVICE_SSID: 'cat /sys/firmware/devicetree/base/serial-number',
-    DELETE_FIRMWARE_FILES:
-      `rm -rf ${LTE_FIRMWARE_ROOT}*.raucb && rm -rf ${APP_FIRMWARE_ROOT}*.raucb`,
+  DELETE_FIRMWARE_FILES: `rm -rf ${LTE_FIRMWARE_ROOT}*.raucb && rm -rf ${APP_FIRMWARE_ROOT}*.raucb`,
 };
 
 export const configureOnBoot = async (req: Request, res: Response) => {

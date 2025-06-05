@@ -131,13 +131,17 @@ export const LTEInstrumentationUploadService: IService = {
           const resp = await callHmApi(INSTRUMENTATION_ENDPOINT, {
             method: 'POST',
             headers: {
-              'Content-Type': 'application/json'
+              'Content-Type': 'application/json',
             },
             body: JSON.stringify(transformedEvents),
           });
 
           if (!resp.ok) {
-            console.log('Error uploading lte instrumentation', resp.status, resp.statusText);
+            console.log(
+              'Error uploading lte instrumentation',
+              resp.status,
+              resp.statusText,
+            );
             return;
           }
         } catch (e) {

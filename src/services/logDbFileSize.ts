@@ -10,9 +10,8 @@ export const DB_HIGHWATERMARK = 300 * 1024 * 1024; // 300MB
 export const LogDbFileSize: IService = {
   execute: async () => {
     if (await getConfig('isEndToEndTestingEnabled')) return;
-    
-    try {
 
+    try {
       const dbPath = getDbPath(DB_KEY.ODC_API);
       if (dbPath) {
         exec(`du -b ${dbPath}`, (error, stdout) => {
@@ -21,7 +20,7 @@ export const LogDbFileSize: IService = {
             return;
           }
           const dbFileSize = parseInt(stdout.split('\t')[0]);
-  
+
           if (dbFileSize > DB_HIGHWATERMARK) {
             resetSensorData();
             Instrumentation.add({

@@ -171,11 +171,11 @@ export const updateLED = async (
                 //
               }
             }
-  
+
             const frames = framesLED ? { ...leds[0], ...framesLED } : leds[0];
             const gps = gpsLED ? { ...leds[1], ...gpsLED } : leds[1];
             const app = appLED ? { ...leds[2], ...appLED } : leds[2];
-  
+
             writeFile(
               LED_CONFIG_PATH,
               JSON.stringify({
@@ -204,13 +204,36 @@ export const updateLED = async (
 };
 
 export const updateLEDHdcS = (red: number, green: number, blue: number) => {
-  if (red >= 0 && red <= 255 && green >= 0 && green <= 255 && blue >= 0 && blue <= 255) {
-    exec(`echo ${red} > /sys/class/leds/led_2_red/brightness; echo ${green} > /sys/class/leds/led_2_green/brightness; echo ${blue} > /sys/class/leds/led_2_blue/brightness;`);
+  if (
+    red >= 0 &&
+    red <= 255 &&
+    green >= 0 &&
+    green <= 255 &&
+    blue >= 0 &&
+    blue <= 255
+  ) {
+    exec(
+      `echo ${red} > /sys/class/leds/led_2_red/brightness; echo ${green} > /sys/class/leds/led_2_green/brightness; echo ${blue} > /sys/class/leds/led_2_blue/brightness;`,
+    );
   }
-}
+};
 
-export const updateLEDBee = (red: number, green: number, blue: number, index: number) => {
-  if (red >= 0 && red <= 255 && green >= 0 && green <= 255 && blue >= 0 && blue <= 255) {
-    exec(`echo ${red} > /sys/class/leds/led_${index}_red/brightness; echo ${green} > /sys/class/leds/led_${index}_green/brightness; echo ${blue} > /sys/class/leds/led_${index}_blue/brightness;`);
+export const updateLEDBee = (
+  red: number,
+  green: number,
+  blue: number,
+  index: number,
+) => {
+  if (
+    red >= 0 &&
+    red <= 255 &&
+    green >= 0 &&
+    green <= 255 &&
+    blue >= 0 &&
+    blue <= 255
+  ) {
+    exec(
+      `echo ${red} > /sys/class/leds/led_${index}_red/brightness; echo ${green} > /sys/class/leds/led_${index}_green/brightness; echo ${blue} > /sys/class/leds/led_${index}_blue/brightness;`,
+    );
   }
-}
+};

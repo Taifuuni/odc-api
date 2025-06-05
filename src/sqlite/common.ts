@@ -18,8 +18,15 @@ let biggestGnssTimeDelta = 0;
 let biggestTimeFixDelta = 0;
 
 export const querySensorData = async (
-  since: number, until?: number, ignoreMagnetometer?: boolean
-): Promise<{ gnss: GnssRecord[]; imu: ImuRecord[]; images: IImage[]; magnetometer: MagnetometerRecord[] }> => {
+  since: number,
+  until?: number,
+  ignoreMagnetometer?: boolean,
+): Promise<{
+  gnss: GnssRecord[];
+  imu: ImuRecord[];
+  images: IImage[];
+  magnetometer: MagnetometerRecord[];
+}> => {
   try {
     if (!since) {
       return { gnss: [], imu: [], images: [], magnetometer: [] };
@@ -35,34 +42,44 @@ export const querySensorData = async (
 
     const gnss = (await fetchGnssLogsByTime(since, until)).filter(g => g);
     if (gnss.length) {
-        const imuSince = gnss[0].system_time;
-        const imuUntil = gnss[gnss.length - 1].system_time;
-        const session = gnss[0].session;
-        const imu = await fetchImuLogsByTime(imuSince, imuUntil, session);
-        const images = await getFramesFromFS(imuSince, imuUntil);
-        let magnetometer: MagnetometerRecord[] = [];
-        if (!ignoreMagnetometer) {
-          magnetometer = await fetchMagnetometerLogsByTime(imuSince, imuUntil, session);
-        }
-        const duration = (imuUntil - imuSince) / 1000;
+      const imuSince = gnss[0].system_time;
+      const imuUntil = gnss[gnss.length - 1].system_time;
+      const session = gnss[0].session;
+      const imu = await fetchImuLogsByTime(imuSince, imuUntil, session);
+      const images = await getFramesFromFS(imuSince, imuUntil);
+      let magnetometer: MagnetometerRecord[] = [];
+      if (!ignoreMagnetometer) {
+        magnetometer = await fetchMagnetometerLogsByTime(
+          imuSince,
+          imuUntil,
+          session,
+        );
+      }
+      const duration = (imuUntil - imuSince) / 1000;
       if (duration > 0 && imu.length > 0) {
         const GnssFreq = gnss.length / duration;
         const ImuFreq = imu.length / duration;
         const ImageFreq = images.length / duration;
-        const gnssSystemTimeDelta = gnss.reduce((maxDelta, current, index, array) => {
-          if (index === 0) return maxDelta; // Skip the first element to avoid out of bounds
-          const delta = current.system_time - array[index - 1].system_time;
-          return delta > maxDelta ? delta : maxDelta;
-        }, 0);
+        const gnssSystemTimeDelta = gnss.reduce(
+          (maxDelta, current, index, array) => {
+            if (index === 0) return maxDelta; // Skip the first element to avoid out of bounds
+            const delta = current.system_time - array[index - 1].system_time;
+            return delta > maxDelta ? delta : maxDelta;
+          },
+          0,
+        );
         const gnssTimeDelta = gnss.reduce((maxDelta, current, index, array) => {
           if (index === 0) return maxDelta; // Skip the first element to avoid out of bounds
           const delta = current.utc_time - array[index - 1].utc_time;
           return delta > maxDelta ? delta : maxDelta;
         }, 0);
-        const gnssSystemTimeFixDelta = gnss.reduce((maxDelta, current, index, array) => {
-          const delta = Math.abs(current.system_time - current.utc_time);
-          return delta > maxDelta ? delta : maxDelta;
-        }, 0);
+        const gnssSystemTimeFixDelta = gnss.reduce(
+          (maxDelta, current, index, array) => {
+            const delta = Math.abs(current.system_time - current.utc_time);
+            return delta > maxDelta ? delta : maxDelta;
+          },
+          0,
+        );
         if (gnssSystemTimeDelta > biggestGnssSystemTimeDelta) {
           biggestGnssSystemTimeDelta = gnssSystemTimeDelta;
         }
@@ -72,13 +89,13 @@ export const querySensorData = async (
         if (gnssSystemTimeFixDelta > biggestTimeFixDelta) {
           biggestTimeFixDelta = gnssSystemTimeFixDelta;
         }
-  
+
         accumulated++;
         accumDuration += duration;
         accumGnssFreq += GnssFreq;
         accumImuFreq += ImuFreq;
         accumImageFreq += ImageFreq;
-  
+
         if (accumulated >= 100) {
           Instrumentation.add({
             event: 'DashcamSensorDataFreq',
@@ -112,7 +129,7 @@ export const querySensorData = async (
             console.log(e);
           }
         }
-  
+
         console.log(
           `Sensor data queried: ${gnss.length} GNSS, ${imu.length} IMU, ${
             images.length
@@ -125,7 +142,9 @@ export const querySensorData = async (
 
         return { gnss, imu, images, magnetometer };
       } else {
-        console.log('No valuable IMU data fetched. Waiting for buffer to catch up');
+        console.log(
+          'No valuable IMU data fetched. Waiting for buffer to catch up',
+        );
         return { gnss: [], imu: [], images: [], magnetometer: [] };
       }
     } else {
@@ -180,4 +199,4 @@ export const resetSensorData = async () => {
   } catch (error) {
     console.error('Error clearing tables:', error);
   }
-}
+};

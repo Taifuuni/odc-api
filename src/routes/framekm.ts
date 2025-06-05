@@ -1,4 +1,9 @@
-import { FRAMEKM_ROOT_FOLDER, FRAMEKM_SHORT_ROOT_FOLDER, STREAM_REQUEST_FOLDER, UNPROCESSED_FRAMEKM_ROOT_FOLDER } from '../config';
+import {
+  FRAMEKM_ROOT_FOLDER,
+  FRAMEKM_SHORT_ROOT_FOLDER,
+  STREAM_REQUEST_FOLDER,
+  UNPROCESSED_FRAMEKM_ROOT_FOLDER,
+} from '../config';
 import { Request, Response, Router } from 'express';
 import {
   createReadStream,
@@ -26,7 +31,9 @@ router.get('/', async (req: Request, res: Response) => {
 
 router.get('/unprocessed', async (req: Request, res: Response) => {
   try {
-    const files = (await promises.readdir(UNPROCESSED_FRAMEKM_ROOT_FOLDER)).filter((f) => f.startsWith('km_'));
+    const files = (
+      await promises.readdir(UNPROCESSED_FRAMEKM_ROOT_FOLDER)
+    ).filter(f => f.startsWith('km_'));
     let frames = 0;
     for (const file of files) {
       try {
@@ -40,7 +47,7 @@ router.get('/unprocessed', async (req: Request, res: Response) => {
     }
     res.json({
       count: files.length,
-      frames
+      frames,
     });
   } catch (error) {
     res.json([]);
@@ -203,7 +210,7 @@ router.delete('/:name', async (req: Request, res: Response) => {
   try {
     const name = req.params.name;
     await cleanup(name);
-    
+
     res.json({
       deleted: true,
     });

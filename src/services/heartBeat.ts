@@ -12,7 +12,13 @@ import { jsonrepair } from 'jsonrepair';
 import { CameraType, IService } from 'types';
 import { GNSS } from 'types/motionModel';
 import { Instrumentation } from 'util/instrumentation';
-import { getLatestGnssTime, isTimeSet, setGnssTime, setLockTime, setTime } from 'util/lock';
+import {
+  getLatestGnssTime,
+  isTimeSet,
+  setGnssTime,
+  setLockTime,
+  setTime,
+} from 'util/lock';
 import { isEnoughLightForGnss } from 'util/gnss';
 import { BEE_COLORS, COLORS, updateLED } from '../util/led';
 import {
@@ -138,7 +144,8 @@ export const isGpsLock = (gpsSample: any) => {
     gpsSample.dop &&
     Number(gpsSample.dop.hdop) &&
     gpsSample.dop.hdop < 5 &&
-    (Number(gpsSample.eph) && gpsSample.eph < 15);
+    Number(gpsSample.eph) &&
+    gpsSample.eph < 15;
   return lock;
 };
 
@@ -160,7 +167,7 @@ export const HeartBeatService: IService = {
       if (CAMERA_TYPE === CameraType.Bee) {
         // No need to track GPS and camera status for Bee. It's cool by itself
         const gpsSample = await fetchGNSSLatestSample();
-        
+
         if (gpsSample && gpsSample.time_resolved === 1) {
           wasTimeResolved = true;
           setGnssTime(new Date(gpsSample.timestamp).getTime());
@@ -174,7 +181,7 @@ export const HeartBeatService: IService = {
         } else {
           cameraLED = BEE_COLORS.WHITE;
         }
-        // TODO: Uncomment if you want to immediately show LTE status 
+        // TODO: Uncomment if you want to immediately show LTE status
         // if (!await isLTEHealthy()) {
         //   cameraLED = BEE_COLORS.YELLOW;
         // }
@@ -182,7 +189,9 @@ export const HeartBeatService: IService = {
         if (isGpsLock(gpsSample)) {
           gpsLED = BEE_COLORS.BLUE;
           lastSuccessfulLock = Date.now();
-          if (await isPrivateLocation(gpsSample.latitude, gpsSample.longitude)) {
+          if (
+            await isPrivateLocation(gpsSample.latitude, gpsSample.longitude)
+          ) {
             lastTimeCheckWasPrivate = true;
             gpsLED = BEE_COLORS.RED;
           } else {
@@ -193,7 +202,10 @@ export const HeartBeatService: IService = {
             const gpsLostPeriod = lastSuccessfulLock
               ? Math.abs(Date.now() - lastSuccessfulLock)
               : 70000;
-            if (gpsLostPeriod > DIM_GPS_LIGHT_DELAY && !lastTimeCheckWasPrivate) {
+            if (
+              gpsLostPeriod > DIM_GPS_LIGHT_DELAY &&
+              !lastTimeCheckWasPrivate
+            ) {
               gpsLED = BEE_COLORS.WHITE;
             }
           }
@@ -241,7 +253,6 @@ export const HeartBeatService: IService = {
           }
 
           gpsLED = COLORS.GREEN;
-
         } else if (gpsSample) {
           const gpsLostPeriod = lastSuccessfulLock
             ? Math.abs(Date.now() - lastSuccessfulLock)
@@ -253,7 +264,8 @@ export const HeartBeatService: IService = {
               hasBeenLocked = false;
               exec(CMD.STOP_CAMERA);
               console.log(
-                'Camera intentionally stopped cause Lock was lost once. Lets repair', Date.now()
+                'Camera intentionally stopped cause Lock was lost once. Lets repair',
+                Date.now(),
               );
             }
           }
@@ -264,7 +276,8 @@ export const HeartBeatService: IService = {
           if (isCameraActive && (!hasBeenLocked || !isTimeSet())) {
             exec(CMD.STOP_CAMERA);
             console.log(
-              'Camera intentionally stopped cause Lock is not there yet or Time is not set', Date.now()
+              'Camera intentionally stopped cause Lock is not there yet or Time is not set',
+              Date.now(),
             );
           }
         }
@@ -288,7 +301,9 @@ export const HeartBeatService: IService = {
             lastTimeCheckWasPrivate = false;
           } else {
             if (isCameraActive && gpsSample && isGpsLock(gpsSample)) {
-              if (await isPrivateLocation(gpsSample.latitude, gpsSample.longitude)) {
+              if (
+                await isPrivateLocation(gpsSample.latitude, gpsSample.longitude)
+              ) {
                 lastTimeCheckWasPrivate = true;
                 cameraLED = COLORS.PINK;
               } else {

@@ -3,21 +3,23 @@ import { IService } from '../types';
 import { execAsync } from 'util/index';
 
 export const LogSystemctlStatus: IService = {
-  execute: async () => {    
+  execute: async () => {
     try {
       const services = [
-            'odc-api',
-            'lte',
-            'hivemapper-data-logger',
-            'redis',
-            'redis-handler',
-            'map-ai',
-            BEEKEEPER_PLUGIN,
-            'depthai_gate',
-            'hivemapper-folder-purger',
-            'cpu-mem-logger',
-          ];
-      const stdout = await execAsync(`systemctl status ${services.join(' ')} --no-pager --lines=0 | grep '\\sLoaded: ' -C 1 || true`);
+        'odc-api',
+        'lte',
+        'hivemapper-data-logger',
+        'redis',
+        'redis-handler',
+        'map-ai',
+        BEEKEEPER_PLUGIN,
+        'depthai_gate',
+        'hivemapper-folder-purger',
+        'cpu-mem-logger',
+      ];
+      const stdout = await execAsync(
+        `systemctl status ${services.join(' ')} --no-pager --lines=0 | grep '\\sLoaded: ' -C 1 || true`,
+      );
       console.log('Service statuses: \n', stdout);
     } catch (e) {
       console.log(`Error getting services status ${e}`);

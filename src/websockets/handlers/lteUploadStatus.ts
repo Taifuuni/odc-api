@@ -1,5 +1,10 @@
 import { getLTEUploadStatus } from 'services/getFrameKmsService';
-import { getStatsForKeyLike, LTE_UPLOADS_BY_WEEK, LTE_UPLOADS_LAST_HOUR, LTE_UPLOADS_TODAY } from 'sqlite/stats';
+import {
+  getStatsForKeyLike,
+  LTE_UPLOADS_BY_WEEK,
+  LTE_UPLOADS_LAST_HOUR,
+  LTE_UPLOADS_TODAY,
+} from 'sqlite/stats';
 import { WebSocketHandler, WebSocketMessage } from 'websockets/types';
 import WebSocket from 'ws';
 

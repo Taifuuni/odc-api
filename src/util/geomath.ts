@@ -19,8 +19,8 @@ export function catmullRomCurve(
       const v3 = new THREE.Vector3(0, 0, 0);
       const [a, b, c] = keys;
       const x = (p[a] as number) ?? 0;
-      const y = b ? (p[b] as number) ?? 0 : 0;
-      const z = c ? (p[c] as number) ?? 0 : 0;
+      const y = b ? ((p[b] as number) ?? 0) : 0;
+      const z = c ? ((p[c] as number) ?? 0) : 0;
       v3.set(x, y, z);
       if (convertToECEF) {
         latLonToECEF(x, y, z, v3);

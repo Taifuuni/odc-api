@@ -338,14 +338,12 @@ router.get('/auth', async (req: Request, res: Response) => {
   }
 
   // authenticate with cookie
-  const fetchRes = await callHmApi('/companion/session',
-    {
-      method: 'GET',
-      headers: {
-        Cookie: cookie,
-      },
+  const fetchRes = await callHmApi('/companion/session', {
+    method: 'GET',
+    headers: {
+      Cookie: cookie,
     },
-  );
+  });
   if (fetchRes.status === 200) {
     console.log('Authenticated with Hivemapper');
     await passCookieToStorage(cookie);
@@ -373,14 +371,12 @@ router.get('/lte-debug-check-auth', async (req: Request, res: Response) => {
   }
 
   try {
-    const fetchRes = await callHmApi('/companion/session',
-      {
-        method: 'GET',
-        headers: {
-          Cookie: cookie,
-        },
+    const fetchRes = await callHmApi('/companion/session', {
+      method: 'GET',
+      headers: {
+        Cookie: cookie,
       },
-    );
+    });
 
     if (fetchRes.status === 200) {
       const fetchJson: any = await fetchRes.json();

@@ -3242,8 +3242,9 @@ export const mockMetadata = [
         gyro_x: 2.3194067201757864,
         gyro_y: -8.056886501663259,
         gyro_z: 2.807702871791742,
-      }],
-  }
+      },
+    ],
+  },
 ];
 
-export type TestMetadataFormat = typeof mockMetadata[0];
+export type TestMetadataFormat = (typeof mockMetadata)[0];

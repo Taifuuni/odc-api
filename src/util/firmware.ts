@@ -129,7 +129,7 @@ class FirmwareManager {
   }
 
   public installFirmware(firmwareFile: string, isLte = false) {
-    if(this.currentStatus === InstallStatus.Installing) {
+    if (this.currentStatus === InstallStatus.Installing) {
       return { output: 'received install command' };
     }
     try {

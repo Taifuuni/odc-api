@@ -163,7 +163,10 @@ export async function getLTEUploadStatus() {
         };
         results.push(result);
       } catch (e) {
-        console.log('JSON parse fkmStorage error for key ' + key + ', item: ' + item, e);
+        console.log(
+          'JSON parse fkmStorage error for key ' + key + ', item: ' + item,
+          e,
+        );
       }
     }
     return results;
@@ -212,7 +215,7 @@ async function getFrameKmUploadRejections() {
       'LTE - Framekm upload rejections empty or expired, attempting fetch',
     );
     const response = await callHmApi('/companion/globalconfig', {
-      method: 'GET'
+      method: 'GET',
     });
     if (!response.ok) {
       throw new Error(
@@ -476,8 +479,8 @@ async function processFrameKms(requestRejectionMessages: string[]) {
           type === 'short'
             ? FRAMEKM_SHORT_ROOT_FOLDER
             : type === 'dataSaver'
-            ? FRAMEKM_CUSTOM_ROOT_FOLDER
-            : FRAMEKM_ROOT_FOLDER,
+              ? FRAMEKM_CUSTOM_ROOT_FOLDER
+              : FRAMEKM_ROOT_FOLDER,
           framekm,
         );
         let fileSizeInMB = 0;
@@ -560,7 +563,7 @@ async function processFrameKms(requestRejectionMessages: string[]) {
         console.log('FrameKmUploadError', e);
         // We're assuming all 400 errors are due to expired tokens, but that's not necessarily true
         // We should add an error message check in the future to be safe.
-        if ((e.status === 400 || e.status === 403)) {
+        if (e.status === 400 || e.status === 403) {
           console.log(
             `Token possibly expired with error ${e.status}, resetting framekm entry to initial state`,
             framekm,

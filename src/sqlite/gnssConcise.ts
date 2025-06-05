@@ -60,7 +60,9 @@ export const fetchLastNValidGnssConciseRecords = async (
   });
 };
 
-export const fetchLatestValidGnssConciseRecordForSession = async (): Promise<Partial<GnssConciseRecord>> => {
+export const fetchLatestValidGnssConciseRecordForSession = async (): Promise<
+  Partial<GnssConciseRecord>
+> => {
   const db = await getFusionDb();
 
   // First, retrieve the session from the last row in the gnss table
@@ -89,7 +91,7 @@ export const fetchLatestValidGnssConciseRecordForSession = async (): Promise<Par
     ORDER BY id DESC
     LIMIT 1`;
 
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     db.get(query, [sessionRow.session], (err, row: GnssConciseRecord) => {
       if (err) {
         console.log(err);

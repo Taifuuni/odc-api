@@ -30,9 +30,7 @@ router.post('/load', async (req: Request, res: Response) => {
 
 router.get('/clear', async (req: Request, res: Response) => {
   try {
-    await asyncExec(
-      `rm -rf ${FULL_ACL_FILE_PATH}`,
-    );
+    await asyncExec(`rm -rf ${FULL_ACL_FILE_PATH}`);
     res.json({ output: 'cleared' });
   } catch (error: unknown) {
     res.json({ error });

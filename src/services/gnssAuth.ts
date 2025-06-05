@@ -4,7 +4,13 @@ import { getAllPluginsForState, PluginState } from 'sqlite/plugins';
 import { readFileSync } from 'fs';
 import fetch from 'node-fetch';
 import { BASE_URL, getAgent } from 'util/lte';
-import { getAuthCookie, getLastFleetId, passCookieToStorage, passLastFleetIdToStorage, passUserInfoToStorage } from './getFrameKmsService';
+import {
+  getAuthCookie,
+  getLastFleetId,
+  passCookieToStorage,
+  passLastFleetIdToStorage,
+  passUserInfoToStorage,
+} from './getFrameKmsService';
 import { callHmApi } from 'util/api';
 import { BEEKEEPER_PLUGIN, CMD } from 'config/bee';
 import { execSync } from 'child_process';
@@ -35,7 +41,7 @@ export const callApi = async <T>({
   ...customConfig
 }: IApiOptions): Promise<T> => {
   let lastError: any;
-  
+
   const config = {
     ...customConfig,
     method,
@@ -68,6 +74,7 @@ export const callApi = async <T>({
       if (contentType && contentType.includes('application/json')) {
         const respJson = await response.json();
         console.log('FROM API response json:', respJson);
+        // prettier-ignore
         const setCookie = response.headers.raw()['set-cookie'][0].split(';')[0].replace("\"", "");
         console.log('Cookie is set!');
         return setCookie as unknown as T;
@@ -93,10 +100,10 @@ export const callApi = async <T>({
   throw lastError;
 };
 
-let forceGnssAuth = true; // Should always get a new cookie on boot if beekeeper enabled 
+let forceGnssAuth = true; // Should always get a new cookie on boot if beekeeper enabled
 export const forceGnssLogin = async () => {
   forceGnssAuth = true;
-}
+};
 
 const lastAuth = new Date(Date.now() - 6 * 60 * 1000);
 const authenticateWithHivemapper = async (cookie: string) => {
@@ -105,15 +112,12 @@ const authenticateWithHivemapper = async (cookie: string) => {
     return true;
   }
 
-  const fetchRes = await callHmApi(
-    '/companion/session',
-    {
-      method: 'GET',
-      headers: {
-        Cookie: cookie,
-      },
+  const fetchRes = await callHmApi('/companion/session', {
+    method: 'GET',
+    headers: {
+      Cookie: cookie,
     },
-  );
+  });
 
   if (fetchRes.status !== 200) {
     console.error(
@@ -125,17 +129,22 @@ const authenticateWithHivemapper = async (cookie: string) => {
 
   const fetchJson: any = await fetchRes.json();
   if (fetchJson?.loginProvider !== 'gnss') {
-    console.log('GNSS Auth - Invalid login provider:', fetchJson?.loginProvider);
+    console.log(
+      'GNSS Auth - Invalid login provider:',
+      fetchJson?.loginProvider,
+    );
     return false;
   }
 
   console.log('Authenticated with Hivemapper');
   console.log('Username is', fetchJson?.username || 'unknown');
 
-  await passUserInfoToStorage(JSON.stringify({
-    cookie,
-    sessionResponse: fetchJson,
-  }));
+  await passUserInfoToStorage(
+    JSON.stringify({
+      cookie,
+      sessionResponse: fetchJson,
+    }),
+  );
   lastAuth.setTime(Date.now());
   return true;
 };
@@ -198,11 +207,12 @@ export const getFleetId = async () => {
 };
 
 export const isBKEnabledAndLteDevice = async () => {
-  if(await isWifiDevice()) {
+  if (await isWifiDevice()) {
     //If the device is a wifi device, we don't need to check for Beekeeper plugin always let app's username upload fkms
     return false;
   }
-  const pluginEnabled = await getAllPluginsForState(PluginState.ENABLED) || [];
+  const pluginEnabled =
+    (await getAllPluginsForState(PluginState.ENABLED)) || [];
   console.log('Enabled plugins:', pluginEnabled);
   return pluginEnabled.includes(BEEKEEPER_PLUGIN);
 };
@@ -233,8 +243,10 @@ export const GnssAuthService: IService = {
           return;
         }
 
-        const lastFleetId = JSON.parse(await getLastFleetId() || '{}');
-        console.log(`GNSS Auth - FleetId response: ${fleetIdResponse?.fleetId}, last fleetId: ${lastFleetId?.fleetId}`);
+        const lastFleetId = JSON.parse((await getLastFleetId()) || '{}');
+        console.log(
+          `GNSS Auth - FleetId response: ${fleetIdResponse?.fleetId}, last fleetId: ${lastFleetId?.fleetId}`,
+        );
         if (
           fleetIdResponse &&
           fleetIdResponse.fleetId &&
@@ -249,7 +261,9 @@ export const GnssAuthService: IService = {
 
         const oldCookie = await getAuthCookie();
         if (forceGnssAuth) {
-          console.log('GNSS Auth - Forcing GNSS Auth by skipping old cookie check');
+          console.log(
+            'GNSS Auth - Forcing GNSS Auth by skipping old cookie check',
+          );
         } else if (oldCookie && (await authenticateWithHivemapper(oldCookie))) {
           console.log(
             'GNSS Auth - Already authenticated with Hivemapper, cookie still works',
@@ -269,7 +283,7 @@ export const GnssAuthService: IService = {
           console.log('GNSS Auth - Fetching device session token');
 
           let gnssAuthJson = {};
-          
+
           try {
             gnssAuthJson = JSON.stringify({
               ...gnssAuthCredentials,
@@ -296,19 +310,17 @@ export const GnssAuthService: IService = {
           }
 
           if (!(await authenticateWithHivemapper(result))) {
-            console.log(
-              'GNSS Auth - Failed to authenticate with Hivemapper',
-            );
+            console.log('GNSS Auth - Failed to authenticate with Hivemapper');
             return;
           }
 
           await passCookieToStorage(result);
-          
+
           // Note: There is a race condition where forceGnssAuth may have been externally set to true
-          //       in the middle of running this function, and we would be setting it back to false here. 
-          //       This should be fine, because if we just got a fresh cookie, we don't need 
+          //       in the middle of running this function, and we would be setting it back to false here.
+          //       This should be fine, because if we just got a fresh cookie, we don't need
           //       to force getting a new one.
-          forceGnssAuth = false; 
+          forceGnssAuth = false;
         }
       } finally {
         busy = false;

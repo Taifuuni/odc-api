@@ -2,9 +2,16 @@ import { CAMERA_TYPE, FRAMES_LIST_FOLDER } from 'config';
 import { readdir } from 'fs';
 import { tmpFrameName } from 'routes/recordings';
 import { CameraType, IImage } from 'types';
-import { getClockFromFilename, getDateFromUnicodeTimestamp, getUnicodeTimestamp } from 'util/index';
+import {
+  getClockFromFilename,
+  getDateFromUnicodeTimestamp,
+  getUnicodeTimestamp,
+} from 'util/index';
 
-export const getFramesFromFS = async (from: number, to: number): Promise<IImage[]> => {
+export const getFramesFromFS = async (
+  from: number,
+  to: number,
+): Promise<IImage[]> => {
   return new Promise(resolve => {
     try {
       readdir(
@@ -30,10 +37,16 @@ export const getFramesFromFS = async (from: number, to: number): Promise<IImage[
               let filteredFiles = jpgFiles.filter((file: IImage) => {
                 return !(file.system_time < from || file.system_time > to);
               });
-              let buffer = jpgFiles.length - filteredFiles.length;
-              if (buffer < 20 && jpgFiles.length > 290 && CAMERA_TYPE === CameraType.Bee) {
+              const buffer = jpgFiles.length - filteredFiles.length;
+              if (
+                buffer < 20 &&
+                jpgFiles.length > 290 &&
+                CAMERA_TYPE === CameraType.Bee
+              ) {
                 // console.log("WARNING: Buffer is full!! Preventing first frame selection. They're about to be removed from RAM:");
-                filteredFiles = filteredFiles.sort((a, b) => a.system_time - b.system_time).slice(20);
+                filteredFiles = filteredFiles
+                  .sort((a, b) => a.system_time - b.system_time)
+                  .slice(20);
               }
 
               resolve(filteredFiles);

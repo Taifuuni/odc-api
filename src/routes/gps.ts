@@ -181,7 +181,7 @@ router.get('/mgaoffine/hash', async (req: Request, res: Response) => {
     let hash = readFileSync(GPS_MGA_OFFLINE_HASH, { encoding: 'utf-8' });
     hash = hash.trim();
     console.log("hash: '" + hash + "'");
-    res.json({ hash } );
+    res.json({ hash });
   } catch (error: unknown) {
     res.json({ error, hash: '' });
   }
@@ -190,7 +190,6 @@ router.get('/mgaoffine/hash', async (req: Request, res: Response) => {
 router.delete('/mgaoffine', async (req: Request, res: Response) => {
   console.log('DELETE: /mgaoffine: deleting');
   try {
-
     rmSync(GPS_MGA_OFFLINE_FILE);
     console.log('DELETE: /mgaoffine: file deleted');
   } catch (e) {

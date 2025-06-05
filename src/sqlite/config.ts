@@ -41,7 +41,10 @@ const defaultConfig: SystemConfig = {
 
 const cachedConfig: { [key: string]: any } = {};
 
-export const getConfig = async (keys: string | string[], ignoreCache = false) => {
+export const getConfig = async (
+  keys: string | string[],
+  ignoreCache = false,
+) => {
   const selectSQL = Array.isArray(keys)
     ? `SELECT key, value FROM config WHERE key IN (${keys
         .map(() => '?')
@@ -59,7 +62,7 @@ export const getConfig = async (keys: string | string[], ignoreCache = false) =>
     if (Array.isArray(keys)) {
       // Return an object with key-value pairs
       return rows.reduce((acc: any, row: any) => {
-        let value = row?.value  ? JSON.parse(row.value) : undefined;
+        let value = row?.value ? JSON.parse(row.value) : undefined;
         if ((value === undefined || value === null) && !ignoreCache) {
           value = getCachedValue(row.key);
         } else {
@@ -85,10 +88,12 @@ export const getConfig = async (keys: string | string[], ignoreCache = false) =>
     if (ignoreCache) {
       return undefined;
     }
-    return Array.isArray(keys) ? keys.reduce((acc: any, key: any) => {
-      acc[key] = getCachedValue(key);
-      return acc;
-    }, {}) : getCachedValue(keys);
+    return Array.isArray(keys)
+      ? keys.reduce((acc: any, key: any) => {
+          acc[key] = getCachedValue(key);
+          return acc;
+        }, {})
+      : getCachedValue(keys);
   }
 };
 
@@ -127,9 +132,7 @@ export const setConfig = async (key: string, value: any) => {
   }
 };
 
-export const updateConfig = async (
-  configItems: SystemConfig
-) => {
+export const updateConfig = async (configItems: SystemConfig) => {
   let insertSQL = `INSERT OR REPLACE INTO config (key, value) VALUES `;
 
   const valueTuples = [];
@@ -142,7 +145,10 @@ export const updateConfig = async (
 
   for (const key of Object.keys(configItems)) {
     valueTuples.push(`(?, ?)`);
-    queryParams.push(key, JSON.stringify(configItems[key as keyof SystemConfig]));
+    queryParams.push(
+      key,
+      JSON.stringify(configItems[key as keyof SystemConfig]),
+    );
   }
   insertSQL += valueTuples.join(', ');
 
@@ -159,11 +165,11 @@ export const shouldRestartServices = async (configItems: SystemConfig) => {
 
   // If any of those keys updated, we need to restart object-detection service
   const objectDetectionConfigKeys = [
-    'isDashcamMLEnabled', 
-    // 'PrivacyModelPath', 
-    // 'PrivacyModelHash', 
-    // 'PrivacyConfThreshold', 
-    // 'PrivacyNmsThreshold', 
+    'isDashcamMLEnabled',
+    // 'PrivacyModelPath',
+    // 'PrivacyModelHash',
+    // 'PrivacyConfThreshold',
+    // 'PrivacyNmsThreshold',
     // 'PrivacyNumThreads'
   ];
   // const dataLoggerConfigKeys = ['...']
@@ -180,12 +186,12 @@ export const shouldRestartServices = async (configItems: SystemConfig) => {
     //   ...
     // }
   }
-  
+
   if (servicesToRestart.objectDetection) {
     console.log('Config updated for object-detection service. Restaring');
     exec('systemctl restart object-detection');
   }
-}
+};
 
 export const updateConfigKey = async (key: string, value: any) => {
   const insertSQL = `INSERT OR REPLACE INTO config (key, value) VALUES (?, ?)`;
@@ -206,12 +212,14 @@ export const getDefaultConfig = (): SystemConfig => {
  * The purpose of this function to provide a safe-check for cases,
  * when SQLite read operation fails, and we can return the result of last successful read
  * Random BUSY or LOCKED errors are common for SQLite
- * @param key 
+ * @param key
  * @returns cached value if exists, otherwise default value
  */
 export const getCachedValue = (key: string) => {
-  return cachedConfig[key] !== undefined ? cachedConfig[key] : defaultConfig[key as keyof SystemConfig];
-}
+  return cachedConfig[key] !== undefined
+    ? cachedConfig[key]
+    : defaultConfig[key as keyof SystemConfig];
+};
 
 let FAST_SPEED_COLLECTION_MODE = false;
 export const getDX = () => {
@@ -220,11 +228,11 @@ export const getDX = () => {
     dx *= 1.5;
   }
   return Math.round(dx);
-}
+};
 
 export const setFastSpeedCollectionMode = (value: boolean) => {
   FAST_SPEED_COLLECTION_MODE = value;
-}
+};
 
 export const getCutoffIndex = (currentDx: number) => {
   // let dx = getCachedValue('DX');
@@ -233,7 +241,7 @@ export const getCutoffIndex = (currentDx: number) => {
   // }
   // Temporarily change to 2 for frame drop investigation
   return 2;
-}
+};
 
 export const isValidConfig = (_config: SystemConfig) => {
   const isValid =
@@ -247,4 +255,3 @@ export const isValidConfig = (_config: SystemConfig) => {
   _config.isLightCheckDisabled = false;
   return isValid;
 };
-

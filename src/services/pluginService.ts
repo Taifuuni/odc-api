@@ -10,7 +10,6 @@ export const START_PLUGIN = 'systemctl start ';
 export const DISABLE_PLUGIN = 'systemctl disable ';
 export const STOP_PLUGIN = 'systemctl stop ';
 
-
 export let allPlugins: string[] = [BEEKEEPER_PLUGIN];
 export let updatablePlugins: PluginConfig[] = [];
 

@@ -96,7 +96,7 @@ export async function initAppServer(): Promise<Application> {
   console.log(
     `Dashcam API version ${API_VERSION} (process ${process.pid}) started and listening on ${PORT}`,
   );
-  console.log(`Device is ${await isWifiDevice() ? 'WiFi' : 'LTE'} dashcam`);
+  console.log(`Device is ${(await isWifiDevice()) ? 'WiFi' : 'LTE'} dashcam`);
 
   const bonjour = Bonjour();
   const bonjourService = await bonjour.publish({
@@ -153,7 +153,7 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(LTEInstrumentationUploadService);
     serviceRunner.add(LogSystemctlStatus);
     serviceRunner.add(GetConfigService);
-    serviceRunner.add(CleanupFramekmService)
+    serviceRunner.add(CleanupFramekmService);
     serviceRunner.add(PluginUpdateService);
 
     // Execute motion model

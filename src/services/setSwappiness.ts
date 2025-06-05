@@ -21,7 +21,11 @@ export const SetSwappinessService: IService = {
           return;
       }
       const swappiness = await getConfig(param);
-      if (Number.isInteger(swappiness) && swappiness >= 0 && swappiness <= 100) {
+      if (
+        Number.isInteger(swappiness) &&
+        swappiness >= 0 &&
+        swappiness <= 100
+      ) {
         exec(`sysctl vm.swappiness=${swappiness}`);
       }
     } catch (error: unknown) {

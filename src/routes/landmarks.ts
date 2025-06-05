@@ -128,8 +128,7 @@ function filterLandmarks(landmarks: any[]): any[] {
       if (!attrs) continue;
       const keys = Object.keys(req);
       // must match every key/value, and have no extras
-      if (!keys.every(k => attrs![k] === req[k]))
-        continue;
+      if (!keys.every(k => attrs![k] === req[k])) continue;
     }
 
     out.push(filtered);
@@ -230,8 +229,14 @@ router.get('/id/:id', async (req, res) => {
  */
 router.get('/latest', async (req, res) => {
   try {
-    const lastObservation = await fetchLastLandmark(HERE_LANDMARK_CLASS_OUTPUTS, SUBCLASS_LANDMARK_FILTER);
-    const lastLandmark = await fetchLastMapFeature(HERE_LANDMARK_CLASS_OUTPUTS, SUBCLASS_LANDMARK_FILTER);
+    const lastObservation = await fetchLastLandmark(
+      HERE_LANDMARK_CLASS_OUTPUTS,
+      SUBCLASS_LANDMARK_FILTER,
+    );
+    const lastLandmark = await fetchLastMapFeature(
+      HERE_LANDMARK_CLASS_OUTPUTS,
+      SUBCLASS_LANDMARK_FILTER,
+    );
 
     // Check if results are undefined before accessing rowid
     const lastObservationId = lastObservation ? lastObservation.rowid : null;
@@ -240,7 +245,8 @@ router.get('/latest', async (req, res) => {
     // Handle case where either ID is missing
     if (lastObservationId === null || lastLandmarkId === null) {
       return res.status(404).send({
-        error: 'No observations or landmarks found within the given class label set.',
+        error:
+          'No observations or landmarks found within the given class label set.',
       });
     }
 
@@ -251,7 +257,9 @@ router.get('/latest', async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching latest landmark or observation:', error);
-    res.status(500).send({ error: 'An error occurred while fetching the latest data.' });
+    res
+      .status(500)
+      .send({ error: 'An error occurred while fetching the latest data.' });
   }
 });
 
@@ -260,17 +268,12 @@ async function getObservationsImagePathsByLandmarkId(landmarkId: number) {
   console.log(observations.map(obs => obs.image_name));
   if (!observations.length) return [];
 
-  const sortedObservations = observations
-    .slice()
-    .sort((a, b) => a.ts - b.ts);
+  const sortedObservations = observations.slice().sort((a, b) => a.ts - b.ts);
 
   const validPaths = [];
   for (const obs of sortedObservations) {
     const { image_name } = obs;
-    const filePath = join(
-      CACHED_OBSERVATIONS_FOLDER,
-      image_name
-    );
+    const filePath = join(CACHED_OBSERVATIONS_FOLDER, image_name);
     if (existsSync(filePath)) {
       validPaths.push(filePath);
     }
@@ -287,7 +290,9 @@ router.get('/images/:id', async (req, res) => {
   try {
     const images = await getObservationsImagePathsByLandmarkId(landmarkId);
     if (!images.length) {
-      return res.status(404).send({ error: `No images found for landmark ${landmarkId}` });
+      return res
+        .status(404)
+        .send({ error: `No images found for landmark ${landmarkId}` });
     }
 
     res.send(images);
@@ -324,17 +329,13 @@ router.post('/upload/:id', async (req, res) => {
       const form = new FormData();
       const image_name = basename(filePath);
       const fileBuf = readFileSync(filePath);
-      form.append('image',
-        fileBuf,
-        { filename: image_name, contentType: 'image/jpeg' }
-      );
+      form.append('image', fileBuf, {
+        filename: image_name,
+        contentType: 'image/jpeg',
+      });
 
       try {
-        const { status, body } = await proxyFetch(
-          targetUrl,
-          'POST',
-          form,
-        );
+        const { status, body } = await proxyFetch(targetUrl, 'POST', form);
         if (status >= 200 && status < 300) {
           console.log(`Uploaded ${image_name}`);
           upload_status[image_name] = {
@@ -401,11 +402,15 @@ router.delete('/deleteAll', async (req, res) => {
     const config = JSON.parse(configRaw);
 
     if (config.DEV_MODE !== 1) {
-      return res.status(403).json({ error: 'Not in dev mode. Deletion not allowed.' });
+      return res
+        .status(403)
+        .json({ error: 'Not in dev mode. Deletion not allowed.' });
     }
   } catch (err) {
     // File not found or parsing error
-    return res.status(403).json({ error: 'Not in dev mode. Deletion not allowed.' });
+    return res
+      .status(403)
+      .json({ error: 'Not in dev mode. Deletion not allowed.' });
   }
 
   try {

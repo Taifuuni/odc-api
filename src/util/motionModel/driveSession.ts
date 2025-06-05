@@ -56,7 +56,10 @@ export class DriveSession {
       .filter(s => s)
       .sort((a, b) => a.system_time - b.system_time);
 
-    const { GnssFilter, MaxPendingTime } = await getConfig(['GnssFilter', 'MaxPendingTime']);
+    const { GnssFilter, MaxPendingTime } = await getConfig([
+      'GnssFilter',
+      'MaxPendingTime',
+    ]);
 
     for (const data of sensorData) {
       if (!this.dataIsGoodEnough(data, GnssFilter, MaxPendingTime)) {
@@ -84,20 +87,26 @@ export class DriveSession {
       ignoreTrimStart();
       Instrumentation.add({
         event: 'DashcamReboot',
-        size: Math.abs(now - lastTimeIterated)
-      })
+        size: Math.abs(now - lastTimeIterated),
+      });
     } else {
       // trim last framekm (end trip trimming)
       const frameKmToTrim = await getPostponedEndTrim();
       const TrimDistance = await getConfig('TrimDistance');
       const DX = getDX();
 
-      const framesToTrim = Math.min(Math.round(TrimDistance / DX), frameKmToTrim.length);
+      const framesToTrim = Math.min(
+        Math.round(TrimDistance / DX),
+        frameKmToTrim.length,
+      );
 
       for (let i = 0; i < framesToTrim; i++) {
         const frameToRemove = frameKmToTrim.pop();
         if (frameToRemove?.image_name) {
-          await deleteFrame(frameToRemove.image_name, frameToRemove.image_path || '');
+          await deleteFrame(
+            frameToRemove.image_name,
+            frameToRemove.image_path || '',
+          );
         }
       }
       await restoreEndTrim();
@@ -146,10 +155,15 @@ export class DriveSession {
     }
   }
 
-  dataIsGoodEnough(data: SensorData, gnssFilter: GnssFilter, maxPendingTime: number) {
+  dataIsGoodEnough(
+    data: SensorData,
+    gnssFilter: GnssFilter,
+    maxPendingTime: number,
+  ) {
     if (isGnss(data)) {
       const gnss: GnssRecord = data as GnssRecord;
-      const isGoodEnough = isGoodQualityGnssRecord(gnss, gnssFilter) &&
+      const isGoodEnough =
+        isGoodQualityGnssRecord(gnss, gnssFilter) &&
         timeIsMostLikelyLight(
           new Date(gnss.utc_time),
           gnss.longitude,
@@ -157,7 +171,7 @@ export class DriveSession {
         );
       const now = getLatestGnssTime();
       if (now) {
-        return isGoodEnough && gnss.utc_time > now - maxPendingTime
+        return isGoodEnough && gnss.utc_time > now - maxPendingTime;
       } else {
         return isGoodEnough;
       }
@@ -238,10 +252,10 @@ export class DriveSession {
             await deleteFrameKm(firstKmId);
             Instrumentation.add({
               event: 'DashcamUnblocked',
-              message: JSON.stringify({ 
+              message: JSON.stringify({
                 count: framekms,
                 firstId: firstKmId,
-               }),
+              }),
             });
             exec('systemctl restart object-detection');
           }
@@ -252,7 +266,7 @@ export class DriveSession {
       }
       const now = getLatestGnssTime();
       if (now) {
-        await setConfig('lastTimeIterated', now); 
+        await setConfig('lastTimeIterated', now);
       }
     } catch (e: unknown) {
       console.log('Error during health check:', e);
@@ -286,7 +300,7 @@ export class DriveSession {
       const result = spawnSync('systemctl', ['is-active', 'object-detection'], {
         encoding: 'utf-8',
       });
-  
+
       if (result.error) {
         console.log('failed to check if camera running:', result.error);
         return false;

@@ -2,7 +2,11 @@
 
 import { IService } from 'types';
 import { fetchGNSSLatestSample, isGpsLock } from './heartBeat';
-import { FRAMEKM_ROOT_FOLDER, FRAMEKM_SHORT_ROOT_FOLDER, METADATA_ROOT_FOLDER } from 'config';
+import {
+  FRAMEKM_ROOT_FOLDER,
+  FRAMEKM_SHORT_ROOT_FOLDER,
+  METADATA_ROOT_FOLDER,
+} from 'config';
 import { glob } from 'glob';
 import { unlinkIfExists } from 'util/lte';
 import path from 'path';
@@ -53,19 +57,23 @@ export const CleanupFramekmService: IService = {
         // Convert to a format JavaScript Date can parse: "2024-03-18T16:29:13"
         const formatted = datetimeStr.replace(
           /(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})/,
-          "$1-$2-$3T$4:$5:$6"
+          '$1-$2-$3T$4:$5:$6',
         );
-      
+
         const timestampMs = new Date(formatted).getTime();
         if (isNaN(timestampMs)) {
           skippedFrameKms.push(metadatafile);
-          console.log(`Invalid date format in file name: ${metadatafile}, skipping`);
+          console.log(
+            `Invalid date format in file name: ${metadatafile}, skipping`,
+          );
           continue;
         }
 
         if (currentGpsTime - timestampMs > MAX_ELAPSED_TIME) {
           deletedFrameKms.push(metadatafile);
-          console.log(`Deleting framekm ${metadatafile} because it's older than 10 days`);
+          console.log(
+            `Deleting framekm ${metadatafile} because it's older than 10 days`,
+          );
           const framekm = path.basename(metadatafile, '.json');
           await cleanup(framekm);
         }
@@ -75,10 +83,10 @@ export const CleanupFramekmService: IService = {
         event: 'DashcamFrameKmCleanupSuccess',
         message: JSON.stringify({
           deletedFrameKms,
-          skippedFrameKms
+          skippedFrameKms,
         }),
       });
-      
+
       console.log('CleanupFramekmService finished');
     } catch (e: unknown) {
       console.log(e);
@@ -91,4 +99,4 @@ export const CleanupFramekmService: IService = {
     }
   },
   interval: 60000,
-}
+};

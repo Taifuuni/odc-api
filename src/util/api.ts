@@ -61,7 +61,10 @@ export async function callHmApi(
       }
       return response;
     } catch (error: any) {
-      console.error(`fetch attempt ${attempt + 1} failed for ${BASE_URL}/api${url}:`, error);
+      console.error(
+        `fetch attempt ${attempt + 1} failed for ${BASE_URL}/api${url}:`,
+        error,
+      );
       lastError = error;
       if (attempt < MAX_RETRIES) {
         const delay = RETRY_DELAY * Math.pow(2, attempt);
@@ -93,34 +96,35 @@ export async function proxyFetch(
   targetUrl: string,
   method: string,
   body: any,
-  headers: Record<string,string> = {}
+  headers: Record<string, string> = {},
 ): Promise<ProxyFetchResult> {
   if (body instanceof FormData) {
     const passthroughHeaders = {
       ...body.getHeaders(),
-      'x-target-url': targetUrl
+      'x-target-url': targetUrl,
     };
     const resp = await fetch(PROXY_URL, {
       method: 'POST',
       headers: passthroughHeaders,
-      body: body
+      body: body,
     });
     const data = await resp.json();
     console.log(data);
     return { status: resp.status, body: data };
   }
 
-  const proxyPayload = { url: targetUrl, method, body: 
-    typeof body === 'string' ? body : (body as Buffer).toString('base64'),
+  const proxyPayload = {
+    url: targetUrl,
+    method,
+    body: typeof body === 'string' ? body : (body as Buffer).toString('base64'),
     isBase64: !(typeof body === 'string'),
-    headers
+    headers,
   };
   const resp = await fetch(PROXY_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(proxyPayload)
+    body: JSON.stringify(proxyPayload),
   });
   const data = await resp.json();
   return { status: resp.status, body: data };
 }
-

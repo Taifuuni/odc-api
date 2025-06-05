@@ -2,64 +2,74 @@ import { exec } from 'child_process';
 import { ACL_FILES_PATH, ACL_TOOL_PATH } from '../../config';
 import { promisify } from 'util';
 import { NextFunction, Request, Response } from 'express';
-import {
-  fromString as fromHexString,
-} from 'hex-array';
+import { fromString as fromHexString } from 'hex-array';
 import { parseCookie } from 'util/index';
 import { Instrumentation } from 'util/instrumentation';
 const execPromise = promisify(exec);
 
-export async function ensureAclPassed(req: Request, res: Response, next: NextFunction) {
+export async function ensureAclPassed(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
   try {
     const accessControlList = await getAccessControlListFromCamera();
     let aclResult = {
-        acl: null
+      acl: null,
     };
     let fleetEntityId = null;
     if (accessControlList && req?.headers?.cookie) {
-        fleetEntityId = parseCookie(req.headers.cookie, 'aclId');
-        const data = fromHexString(accessControlList);
-        try {
-            aclResult = JSON.parse(String.fromCharCode(...data));
+      fleetEntityId = parseCookie(req.headers.cookie, 'aclId');
+      const data = fromHexString(accessControlList);
+      try {
+        aclResult = JSON.parse(String.fromCharCode(...data));
+      } catch (e) {
+        // console.log('Error parsing ACL JSON:', e);
+      }
+      if (
+        aclResult?.acl &&
+        fleetEntityId &&
+        typeof fleetEntityId === 'string'
+      ) {
+        const isAclPassed = isWhitelisted(fleetEntityId, aclResult?.acl);
+        if (isAclPassed) {
+          next();
+          return;
         }
-        catch (e) {
-            // console.log('Error parsing ACL JSON:', e);
-        }
-        if (aclResult?.acl && fleetEntityId && typeof fleetEntityId === 'string') {
-            const isAclPassed = isWhitelisted(fleetEntityId, aclResult?.acl);
-            if (isAclPassed) {
-                next();
-                return;
-            }
-        }
-        if (!aclResult?.acl) {
-            next();
-            return;
-        }
-    }
-    else {
+      }
+      if (!aclResult?.acl) {
         next();
         return;
+      }
+    } else {
+      next();
+      return;
     }
-    console.log("[ACL] Control reached middleware ensureAclPassed returning empty array", req?.headers?.cookie, aclResult?.acl);
+    console.log(
+      '[ACL] Control reached middleware ensureAclPassed returning empty array',
+      req?.headers?.cookie,
+      aclResult?.acl,
+    );
     res.json([]);
-}
-catch (error) {
+  } catch (error) {
     console.log('Error processing ACL', error);
     next();
-}
+  }
 }
 
 export const getAccessControlListFromCamera = async () => {
   try {
-    const { stdout, stderr } = await execPromise(`${ACL_TOOL_PATH} load ${ACL_FILES_PATH}`, { encoding: 'utf-8' });
+    const { stdout, stderr } = await execPromise(
+      `${ACL_TOOL_PATH} load ${ACL_FILES_PATH}`,
+      { encoding: 'utf-8' },
+    );
     if (stderr) {
       throw new Error(stderr);
     }
 
     return stdout;
   } catch (error: unknown) {
-    console.log("Error reading ACL file from acl.ts middleware");
+    console.log('Error reading ACL file from acl.ts middleware');
     return null;
   }
 };

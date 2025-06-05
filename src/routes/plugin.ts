@@ -15,9 +15,7 @@ const requirePluginsUnlocked = async (
   next: () => void,
 ) => {
   const pluginsLocked = await getConfig(PLUGINS_LOCKED_KEY);
-  console.log(
-    `Plugins locked: ${pluginsLocked}, request path: ${req.path}`,
-  );
+  console.log(`Plugins locked: ${pluginsLocked}, request path: ${req.path}`);
   if (await getConfig(PLUGINS_LOCKED_KEY)) {
     res.status(403).json({
       status: 'error',
@@ -69,8 +67,7 @@ router.post(
   },
 );
 
-router.get('/getPluginState/:plugin', 
-  async (req: Request, res: Response) => {
+router.get('/getPluginState/:plugin', async (req: Request, res: Response) => {
   const plugin = req.params.plugin;
   const state = await getPluginState(plugin);
 
@@ -97,7 +94,6 @@ router.post('/setPluginLockState', async (req: Request, res: Response) => {
     });
     return;
   }
-
 
   await setConfig(PLUGINS_LOCKED_KEY, lockState);
   res.json({

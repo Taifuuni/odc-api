@@ -1,5 +1,10 @@
 import { execSync, spawn } from 'child_process';
-import { API_VERSION, CAMERA_TYPE, CRON_CONFIG, CRON_EXECUTED_TASKS_PATH } from 'config';
+import {
+  API_VERSION,
+  CAMERA_TYPE,
+  CRON_CONFIG,
+  CRON_EXECUTED_TASKS_PATH,
+} from 'config';
 import { appendFile, writeFile } from 'fs';
 import {
   ICronConditionMethod,
@@ -8,7 +13,11 @@ import {
   ICronJobConfig,
 } from 'types';
 import { Instrumentation } from './instrumentation';
-import { resetDB, resetFrameKmwithCutoff, resetSensorData } from 'sqlite/common';
+import {
+  resetDB,
+  resetFrameKmwithCutoff,
+  resetSensorData,
+} from 'sqlite/common';
 import { setConfig } from 'sqlite/config';
 import { SystemConfig } from 'types/motionModel';
 
@@ -156,7 +165,7 @@ export const resolveCondition = async (
           event: 'DashcamCommandExecuted',
           message: JSON.stringify({
             command: condition.cmd || '',
-          })
+          }),
         });
         let output = '';
         child.stdout.setEncoding('utf8');
@@ -228,7 +237,9 @@ export const createCronJobExecutor = (
       return;
     }
     if (config.firmware && config.firmware !== API_VERSION) {
-      console.log(`Command ${cmd} is set to be executed on ${config.firmware} but dashcam has ${API_VERSION}`);
+      console.log(
+        `Command ${cmd} is set to be executed on ${config.firmware} but dashcam has ${API_VERSION}`,
+      );
       return;
     }
     try {
@@ -250,8 +261,8 @@ export const createCronJobExecutor = (
         event: 'DashcamCommandExecuted',
         message: JSON.stringify({
           command: cmd || '',
-          id: config.id
-        })
+          id: config.id,
+        }),
       });
       let timeout: any;
       if (config.timeout) {
