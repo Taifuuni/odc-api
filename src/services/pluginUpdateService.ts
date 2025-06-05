@@ -6,12 +6,20 @@ import fetch from 'node-fetch';
 import fs from 'fs';
 import path from 'path';
 import { updatablePlugins, PluginConfig } from './pluginService';
+import { Instrumentation } from 'util/instrumentation';
+
+const PLUGIN_CHECK_URL = 'https://beemaps.com/api/plugins';
+
+interface PluginUpdateInfo {
+  url: string;
+  hash: string;
+}
 
 const getPathsForPlugin = (plugin: PluginConfig) => {
   const pluginName = plugin.name;
   const pluginExecutableName = plugin.executable;
   const pluginServiceName = plugin.service;
-  const pluginExecutableBucketURL = `https://${plugin.name}.s3.us-west-2.amazonaws.com/${pluginExecutableName}`;
+  const pluginCheckUrl = `${PLUGIN_CHECK_URL}/${pluginName}`;
   const pluginExecutableDirectory = path.join('/data/plugins/', pluginName);
   const pluginExecutablePath = path.join(
     pluginExecutableDirectory,
@@ -22,7 +30,7 @@ const getPathsForPlugin = (plugin: PluginConfig) => {
     pluginName,
     pluginExecutableName,
     pluginServiceName,
-    pluginExecutableBucketURL,
+    pluginCheckUrl,
     pluginExecutableDirectory,
     pluginExecutablePath,
     pluginTempPath,
@@ -49,6 +57,12 @@ export const isUpdatablePluginEnabled = async (pluginName: string) => {
   return pluginEnabled.includes(pluginName);
 };
 
+// 1. Check PLUGIN_CHECK_URL for the plugin download URL and SHA256 hash
+// 2. If the hash does not match the current plugin executable, download the new plugin
+// 3. Verify the downloaded file's SHA256 hash matches the expected hash
+// 4. Move the downloaded file to the plugin executable path
+// 5. Set executable permissions on the plugin executable file
+// 6. Restart the plugin service using systemctl
 export const PluginUpdateService: IService = {
   execute: async () => {
     if (updatablePlugins.length === 0) {
@@ -63,7 +77,7 @@ export const PluginUpdateService: IService = {
     const {
       pluginName,
       pluginServiceName,
-      pluginExecutableBucketURL,
+      pluginCheckUrl,
       pluginExecutableDirectory,
       pluginExecutablePath,
       pluginTempPath,
@@ -94,17 +108,35 @@ export const PluginUpdateService: IService = {
       return;
     }
 
-    const response = await fetch(pluginExecutableBucketURL, {
+    const pluginUpdateInfoResponse = await fetch(pluginCheckUrl, {
       agent: getAgent(),
     });
-    if (!response.ok) {
+    if (!pluginUpdateInfoResponse.ok) {
       console.error(
         'Failed to fetch external plugin update information:',
-        response.statusText,
+        pluginUpdateInfoResponse.statusText,
       );
       return;
     }
-    const headerChecksum = await response.headers.get('x-amz-meta-sha256sum');
+
+    const pluginUpdateInfo: PluginUpdateInfo =
+      (await pluginUpdateInfoResponse.json()) as PluginUpdateInfo;
+
+    if (!pluginUpdateInfo.url) {
+      console.error(
+        'No update URL found in external plugin update information',
+      );
+      return;
+    }
+
+    if (!pluginUpdateInfo.hash) {
+      console.error(
+        'No SHA256 hash found in external plugin update information',
+      );
+      return;
+    }
+
+    const headerChecksum = pluginUpdateInfo.hash;
     if (!headerChecksum) {
       console.error(
         'No SHA256 checksum found in external plugin update response headers',
@@ -119,15 +151,31 @@ export const PluginUpdateService: IService = {
       return;
     }
 
-    if (!response.body) {
+    console.log(
+      'Downloading external plugin update from:',
+      pluginUpdateInfo.url,
+    );
+    const pluginDownloadResponse = await fetch(pluginUpdateInfo.url, {
+      agent: getAgent(),
+    });
+
+    if (!pluginDownloadResponse.ok) {
       console.error(
-        'No response body found in updatable plugin update response',
+        'Failed to download external plugin update:',
+        pluginDownloadResponse.statusText,
+      );
+      return;
+    }
+
+    if (!pluginDownloadResponse.body) {
+      console.error(
+        'No response body found in external plugin update download',
       );
       return;
     }
 
     const fileStream = fs.createWriteStream(pluginTempPath);
-    response.body.pipe(fileStream);
+    pluginDownloadResponse.body.pipe(fileStream);
 
     await new Promise<void>((resolve, reject) => {
       fileStream.on('finish', () => {
@@ -176,6 +224,15 @@ export const PluginUpdateService: IService = {
       );
       return;
     }
+
+    await Instrumentation.add({
+      event: 'DashcamPluginUpdateSuccess',
+      message: JSON.stringify({
+        pluginName,
+        previousChecksum,
+        newChecksum: downloadedFileChecksum,
+      }),
+    });
 
     // systemctl restart
     try {
