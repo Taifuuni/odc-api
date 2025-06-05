@@ -13,9 +13,8 @@ export interface ImuRecord {
 }
 
 export interface GnssRecord {
-  time: number;
   system_time: number;
-  actual_system_time: number;
+  utc_time: number;
   fix: string;
   ttff: number;
   latitude: number;
@@ -27,11 +26,7 @@ export interface GnssRecord {
   satellites_seen: number;
   satellites_used: number;
   eph: number;
-  cno?: number;
-  horizontal_accuracy: number;
-  vertical_accuracy: number;
-  heading_accuracy: number;
-  speed_accuracy: number;
+  cno: number;
   hdop: number;
   vdop: number;
   xdop: number;
@@ -39,20 +34,12 @@ export interface GnssRecord {
   tdop: number;
   pdop: number;
   gdop: number;
-  rf_jamming_state: string;
-  rf_ant_status: string;
-  rf_ant_power: string;
-  rf_post_status: number;
-  rf_noise_per_ms: number;
-  rf_agc_cnt: number;
   rf_jam_ind: number;
-  rf_ofs_i: number;
-  rf_mag_i: number;
-  rf_ofs_q: number;
-  gga: string;
-  rxm_measx: string;
   session: string;
-  pos_confidence?: number;
+  time_resolved: number;
+  gnss_fix_ok: number;
+  pr_residuals_m: string;
+  pos_confidence: number;
 }
 
 export interface GnssAuthRecord {
@@ -171,6 +158,9 @@ export interface GnssConciseRecord {
   cno: number;
   time_resolved: number;
   gnss_fix_ok: number;
+  ttff?: number;
+  pr_residuals_m?: string;
+  pos_confidence?: number;
 }
 
 export interface SensorAIEventRecord {

@@ -151,13 +151,13 @@ export class DriveSession {
       const gnss: GnssRecord = data as GnssRecord;
       const isGoodEnough = isGoodQualityGnssRecord(gnss, gnssFilter) &&
         timeIsMostLikelyLight(
-          new Date(gnss.time),
+          new Date(gnss.utc_time),
           gnss.longitude,
           gnss.latitude,
         );
       const now = getLatestGnssTime();
       if (now) {
-        return isGoodEnough && gnss.time > now - maxPendingTime
+        return isGoodEnough && gnss.utc_time > now - maxPendingTime
       } else {
         return isGoodEnough;
       }

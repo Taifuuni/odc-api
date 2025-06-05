@@ -102,7 +102,11 @@ export const getFullConfig = async () => {
     const config: { [key: string]: any } = {};
     rows.forEach(row => {
       if (row && row.value !== undefined) {
-        config[row.key] = JSON.parse(row.value); 
+        try {
+          config[row.key] = JSON.parse(row.value);
+        } catch (e) {
+          config[row.key] = row.value;
+        }
       }
     });
     return config;

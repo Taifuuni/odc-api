@@ -60,7 +60,7 @@ export class DraftFrameKm {
       }
 
       const gnss = data as GnssRecord;
-      const deltaTime = gnss.time - this.lastGnss.time;
+      const deltaTime = gnss.utc_time - this.lastGnss.utc_time;
       const distance = latLonDistance(
         this.lastGnss.latitude,
         gnss.latitude,
@@ -135,8 +135,8 @@ export class DraftFrameKm {
             ', ' +
             deltaTime +
             ', CUTTING =====',
-          this.lastGnss.time,
-          gnss.time,
+          this.lastGnss.utc_time,
+          gnss.utc_time,
         );
         return false;
       }
@@ -208,7 +208,7 @@ export class DraftFrameKm {
     if (this.data.length) {
       const lastGps = this.getGpsData()?.pop();
       if (lastGps) {
-        return lastGps.time;
+        return lastGps.utc_time;
       } else {
         return 0;
       }
@@ -351,14 +351,17 @@ export class DraftFrameKm {
               indx,
             );
 
-            res.push({
+            const newItem: FrameKmRecord = {
               ...lastIMU, // imu
               ...interpolatedGnssMetadata, // linear-interpolated gnss metadata, like hdop etc
               ...closestFrame, // frame name and system time, and clock (optional)
               ...frameCoordinates, // lat and lon from curve
               dx: DX,
               orientation: isUpsideDown ? 3 : 1,
-            });
+            };
+            newItem.time = interpolatedGnssMetadata.utc_time;
+            res.push(newItem);
+
             closestFrame = null;
             prevSelected = res[res.length - 1];
           }

@@ -120,7 +120,7 @@ def transform_db(testname: str) -> None:
 
     # Get the original date from the first entry in the gnss table
     old_gnss_date_str = cursor.execute(
-        "SELECT time FROM gnss ORDER BY id ASC LIMIT 1").fetchone()[0]
+        "SELECT utc_time FROM gnss ORDER BY id ASC LIMIT 1").fetchone()[0]
     old_gnss_date = transform_to_datetime(old_gnss_date_str)
 
 

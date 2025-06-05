@@ -56,11 +56,11 @@ export const querySensorData = async (
         }, 0);
         const gnssTimeDelta = gnss.reduce((maxDelta, current, index, array) => {
           if (index === 0) return maxDelta; // Skip the first element to avoid out of bounds
-          const delta = current.time - array[index - 1].time;
+          const delta = current.utc_time - array[index - 1].utc_time;
           return delta > maxDelta ? delta : maxDelta;
         }, 0);
         const gnssSystemTimeFixDelta = gnss.reduce((maxDelta, current, index, array) => {
-          const delta = Math.abs(current.system_time - current.actual_system_time);
+          const delta = Math.abs(current.system_time - current.utc_time);
           return delta > maxDelta ? delta : maxDelta;
         }, 0);
         if (gnssSystemTimeDelta > biggestGnssSystemTimeDelta) {
