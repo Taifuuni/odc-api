@@ -119,11 +119,11 @@ export class DraftFrameKm {
         this.highSpeedRecordsInARow = 0;
       }
 
-      if (this.highSpeedRecordsInARow > 100) {
-        // 15 seconds of moving fast
+      if (this.highSpeedRecordsInARow >= 56) {
+        // 7 seconds of moving fast
         setFastSpeedCollectionMode(true);
-      } else if (this.lowSpeedRecordsInARow > 70) {
-        // 10 seconds of moving slow. We cannot switch immediately, cause it will cut FrameKMs a lot
+      } else if (this.lowSpeedRecordsInARow >= 56) {
+        // 7 seconds of moving slow. We cannot switch immediately, cause it will cut FrameKMs a lot
         setFastSpeedCollectionMode(false);
       }
 
