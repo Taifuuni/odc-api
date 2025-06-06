@@ -77,8 +77,14 @@ export function interpolate(
   for (const key of keys) {
     const firstVal = first[key] || 0;
     const secondVal = second[key] || 0;
-    // @ts-ignore
-    res[key] = +firstVal + (+secondVal - +firstVal) * indx;
+    // Handle heading interpolation with wrapping
+    if (key === 'heading') {
+      const diff = ((+secondVal - +firstVal + 540) % 360) - 180;
+      res[key] = (+firstVal + diff * indx + 360) % 360;
+    } else {
+      // @ts-ignore
+      res[key] = +firstVal + (+secondVal - +firstVal) * indx;
+    }
   }
   return res;
 }
