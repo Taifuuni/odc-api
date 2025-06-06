@@ -45,7 +45,9 @@ import {
   fetchObservationsByLandmarkId,
   fetchLandmarkPositionContextById,
   deleteAllLandmarks,
+  getObservation,
 } from 'sqlite/landmarks';
+import { Jimp } from 'jimp';
 
 import { existsSync, mkdirSync, readFileSync } from 'fs';
 import { basename, join } from 'path';
@@ -419,6 +421,68 @@ router.delete('/deleteAll', async (req, res) => {
   } catch (err) {
     console.error('Error deleting records:', err);
     res.status(500).json({ error: 'Failed to delete landmarks' });
+  }
+});
+
+router.get('/:id/chips', async (req, res) => {
+  const landmarkId = parseInt(req.params.id, 10);
+  if (isNaN(landmarkId)) {
+    return res.status(400).json({ error: 'Invalid landmark ID' });
+  }
+
+  try {
+    const observations = await fetchObservationsByLandmarkId(landmarkId);
+    if (!observations || observations.length === 0) {
+      return res
+        .status(404)
+        .json({ error: `No observations found for landmark ${landmarkId}` });
+    }
+
+    const chips = observations.map((obs: any) => ({
+      chip_id: obs.id,
+      path: `/landmarks/${landmarkId}/chips/${obs.id}`,
+    }));
+
+    return res.json(chips);
+  } catch (error) {
+    console.error(
+      `Error in GET /landmarks/landmark/${landmarkId}/chips:`,
+      error,
+    );
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+router.get('/:id/chips/:chip_id', async (req, res) => {
+  const chipId = parseInt(req.params.chip_id, 10);
+  if (isNaN(chipId)) {
+    return res.status(400).send('Invalid chip ID');
+  }
+
+  try {
+    const obs = await getObservation(chipId);
+    if (!obs) {
+      return res.status(404).send('Observation not found');
+    }
+    const { image_name, x1, y1, x2, y2 } = obs;
+
+    const fullImagePath = join(CACHED_OBSERVATIONS_FOLDER, image_name);
+    if (!existsSync(fullImagePath)) {
+      return res.status(404).send('Base image not found');
+    }
+
+    const left = Math.max(0, Number(x1));
+    const top = Math.max(0, Number(y1));
+    const width = Math.max(1, Number(x2) - Number(x1));
+    const height = Math.max(1, Number(y2) - Number(y1));
+    const image: any = await Jimp.read(fullImagePath);
+    const jpegBuffer = await image
+      .crop({ x: left, y: top, w: width, h: height })
+      .getBuffer('image/jpeg');
+    res.set('Content-Type', 'image/jpeg');
+    return res.send(jpegBuffer);
+  } catch (error) {
+    return res.status(500).send('Internal server error');
   }
 });
 

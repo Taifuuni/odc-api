@@ -61,6 +61,19 @@ export const fetchMapFeaturesByFrameKmId = async (
   }
 };
 
+export const getObservation = async (
+  observationId: number,
+): Promise<Landmark | undefined> => {
+  const query = `SELECT * FROM landmarks WHERE id = ?`;
+  try {
+    const rows: any = await getAsync(query, [observationId]);
+    return rows.length > 0 ? rows[0] : undefined;
+  } catch (error) {
+    console.error('Error fetching observation:', error);
+    return undefined;
+  }
+};
+
 export const checkIfLandmarksReady = async (
   frameKmId: number,
 ): Promise<boolean> => {

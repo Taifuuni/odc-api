@@ -87,7 +87,7 @@ export const getFirstFrameKmId = async (
       mlEnabled ? ' WHERE postponed = 0 AND packed = 0' : ''
     } ORDER BY time LIMIT 1;`;
     const firstFkmIdRow: any = await getAsync(query);
-    return firstFkmIdRow.length ? firstFkmIdRow[0].fkm_id : null;
+    return firstFkmIdRow.length ? firstFkmIdRow[0].fkm_id : undefined;
   } catch (error) {
     console.error('Error fetching first fkm_id:', error);
     return undefined;
@@ -98,7 +98,7 @@ export const getLastFrameKmId = async (): Promise<number | undefined> => {
   try {
     const query = `SELECT fkm_id FROM framekms WHERE packed = 0 ORDER BY time DESC LIMIT 1;`;
     const lastFkmIdRow: any = await getAsync(query);
-    return lastFkmIdRow.length ? lastFkmIdRow[0].fkm_id : null;
+    return lastFkmIdRow.length ? lastFkmIdRow[0].fkm_id : undefined;
   } catch (error) {
     console.error('Error fetching first fkm_id:', error);
     return undefined;
@@ -112,7 +112,7 @@ export const getFirstPostponedFrameKm = async (): Promise<
     const firstPostponed: any = await getAsync(
       `SELECT fkm_id AS firstFkmId FROM framekms WHERE postponed = 1 AND packed = 0 ORDER BY time LIMIT 1;`,
     );
-    return firstPostponed.length ? firstPostponed[0].fkm_id : null;
+    return firstPostponed.length ? firstPostponed[0].fkm_id : undefined;
   } catch (error) {
     console.error('Error fetching postponed fkm_id:', error);
     return undefined;
@@ -437,7 +437,7 @@ export const getLastRecord = async (): Promise<any> => {
     const row: any = await getAsync(
       'SELECT * FROM framekms ORDER BY time DESC LIMIT 1;',
     );
-    return row && row.length && row[0].fkm_id ? row[0] : null;
+    return row && row.length && row[0].fkm_id ? row[0] : undefined;
   } catch (error) {
     console.error('Error fetching last inserted record:', error);
     return null;
@@ -449,7 +449,7 @@ export const getFirstRecord = async (): Promise<any> => {
     const row: any = await getAsync(
       'SELECT * FROM framekms ORDER BY time LIMIT 1;',
     );
-    return row && row.length && row[0].fkm_id ? row[0] : null;
+    return row && row.length && row[0].fkm_id ? row[0] : undefined;
   } catch (error) {
     console.error('Error fetching last inserted record:', error);
     return null;

@@ -15,6 +15,12 @@ export enum RedisLTEKeys {
   LTE_HEALTHY = 'LTE_INIT_LTE_HEALTHY',
 }
 
+export enum RedisExternalModelKeys {
+  REDIS_KEY_READY = 'EXTERNAL_MODEL_CLASSIFIER_READY',
+  REDIS_KEY_INPUT_QUEUE = 'EXTERNAL_MODEL_INPUT_QUEUE',
+  REDIS_KEY_OUTPUT_QUEUE = 'EXTERNAL_MODEL_OUTPUT_QUEUE',
+}
+
 // Defaults to localhost with port 6379
 const client = createClient();
 
@@ -46,4 +52,20 @@ export const setValueOnRedis = async (
   value: string,
 ): Promise<void> => {
   await client.set(key, value);
+};
+
+export const lpushToQueue = async (
+  queueName: string,
+  value: string,
+): Promise<number> => {
+  return await client.lPush(queueName, value);
+};
+
+export const brpopFromQueue = async (
+  queueName: string,
+  timeoutSeconds: number,
+): Promise<[string, string] | null> => {
+  const result = await client.brPop(queueName, timeoutSeconds);
+  if (!result) return null;
+  return [result.key, result.element];
 };

@@ -222,5 +222,58 @@ Deletes all previously recorded landmark records.
 {
   "message": "All landmarks deleted."
 }
+```
+
+---
+
+### GET `/landmarks/:id/chips`
+
+Retrieves chip endpoints for each observation associated with a specified landmark ID. Each "chip" corresponds to a bounding-box crop of the observation image.
+
+#### URL Parameters
+
+- `id` (required, number): Landmark ID.
+
+#### Response
+
+Returns a JSON array of chip descriptors:
+
+```json
+[
+  {
+    "chip_id": 5678,
+    "path": "/landmarks/123/chips/5678"
+  },
+  {
+    "chip_id": 5679,
+    "path": "/landmarks/123/chips/5679"
+  },
+  ...
+]
+```
+
+## Error Handling
+
+- **400 Bad Request**: Invalid landmark ID.
+- **404 Not Found**: No observations found for the given landmark ID.
+- **500 Internal Server Error**: Unexpected server error.
+
+---
+
+### GET `/landmarks/:id/chips/:chip_id`
+
+Retrieves a cropped image ("chip") for a specific observation associated with the given landmark.
+
+#### URL Parameters
+
+- `id` (required, number): Landmark ID (used to group observations; must match the landmark in question).
+- `chip_id` (required, number): Observation ID whose bounding-boxed image should be returned.
+
+#### Response
+
+- **200 OK**: JPEG image for the cropped observation chip.
+- **400 Bad Request**: Invalid `chip_id` or other parameter.
+- **404 Not Found**: Observation or base image not found.
+- **500 Internal Server Error**: Failed to process or read the image.
 
 ---
