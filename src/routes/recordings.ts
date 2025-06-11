@@ -177,10 +177,16 @@ router.get('/getCameraControls', async (req: Request, res: Response) => {
 });
 
 router.post('/video/setVideoSettings', async (req: Request, res: Response) => {
-  let { video_width, video_height, bitrate_kbps } = req.body;
+  let { video_width, video_height, bitrate_kbps, rate_control_mode } = req.body;
   video_width = parseInt(video_width);
   video_height = parseInt(video_height);
   bitrate_kbps = parseInt(bitrate_kbps);
+  rate_control_mode = rate_control_mode || 'cbr';
+
+  if (rate_control_mode !== 'cbr' && rate_control_mode !== 'vbr') {
+    return res.status(400).json({ error: 'Invalid rate control mode' });
+  }
+
   if (!video_width || !video_height || !bitrate_kbps) {
     return res.status(400).json({ error: 'Missing required parameters' });
   }
@@ -200,6 +206,7 @@ router.post('/video/setVideoSettings', async (req: Request, res: Response) => {
       video_width,
       video_height,
       bitrate_kbps,
+      rate_control_mode,
     });
     await promiseExec('systemctl restart map-ai');
     res.json({ status: 'success' });
