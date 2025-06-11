@@ -198,6 +198,12 @@ export const runAsync = async (
           } seconds... Query: ${sql}`,
         );
         await new Promise(resolve => setTimeout(resolve, RETRY_INTERVAL_QUERY));
+      } else if (err.code === 'SQLITE_CORRUPT') {
+        console.error(
+          '[SQLITE] Database is corrupted. Re-opening to repair...',
+        );
+        await closeDb(db);
+        dbInstance = null;
       } else {
         console.log(err);
         throw err;

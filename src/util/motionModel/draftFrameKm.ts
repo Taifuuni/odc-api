@@ -360,6 +360,9 @@ export class DraftFrameKm {
               orientation: isUpsideDown ? 3 : 1,
             };
             newItem.time = interpolatedGnssMetadata.utc_time;
+            if (!newItem.time && nextGNSS.utc_time) {
+              newItem.time = nextGNSS.utc_time;
+            }
             res.push(newItem);
 
             closestFrame = null;

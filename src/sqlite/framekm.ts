@@ -393,6 +393,20 @@ export const deleteFrameKm = async (
   }
 };
 
+export const checkMalformedFrameKms = async (): Promise<void> => {
+  try {
+    const rows: any = await getAsync(
+      'SELECT rowid FROM framekms WHERE fkm_id IS NULL',
+    );
+    if (rows && rows.length) {
+      console.warn('Found malformed framekm:', rows);
+      await runAsync('DELETE FROM framekms WHERE rowid = ?;', [rows[0].rowid]);
+    }
+  } catch (error) {
+    console.error('Error checking for malformed framekms:', error);
+  }
+};
+
 export const maintainPackedFrameKmTable = async (): Promise<void> => {
   const maxRows = 5000;
   const checkRowCountSQL = `
@@ -518,6 +532,10 @@ export const addFramesToFrameKm = async (
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
         const row_ts = Math.round(Number(row.time));
+        if (!row_ts) {
+          console.log('WARNING: MALFORMED ROW DATA:', row);
+          continue;
+        }
         if (await isPrivateLocation(row.latitude, row.longitude)) {
           console.log('PRIVATE ZONE. Ignored');
           continue;

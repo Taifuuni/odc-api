@@ -5,6 +5,7 @@ import { MOTION_MODEL_QUERY_WINDOW_SIZE } from 'config';
 import { FrameKM } from 'types/sqlite';
 import { getConfig } from 'sqlite/config';
 import {
+  checkMalformedFrameKms,
   getFirstFrameKmId,
   getFirstPostponedFrameKm,
   getFrameKm,
@@ -75,6 +76,10 @@ export async function FrameKmPackagingController() {
     // Pack any FrameKMs if ready
     let frameKMToProcess = await getNextFrameKMToProcess();
 
+    if (!frameKMToProcess?.length) {
+      console.log('Nothing to pack, waiting for finished FrameKMs...');
+      await checkMalformedFrameKms();
+    }
     while (frameKMToProcess?.length) {
       await packFrameKm(frameKMToProcess);
       frameKMToProcess = await getNextFrameKMToProcess(true);
