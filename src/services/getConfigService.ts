@@ -10,7 +10,7 @@ import { callHmApi } from 'util/api';
 
 async function getDashcamConfig(cookie: string) {
   try {
-    const response = await callHmApi('/companion/dashcamconfig', {
+    const response = await callHmApi('/companion/dashcamconfig/v2', {
       method: 'GET',
       headers: {
         Cookie: cookie,

@@ -17,7 +17,7 @@ export const UNPROCESSED_FRAMEKM_ROOT_FOLDER =
   '/data/recording/unprocessed_framekm';
 export const CACHED_OBSERVATIONS_FOLDER = '/data/recording/cached_observations';
 export const DB_PATH = '/data/recording/data-logger.v2.0.0.db';
-export const CONFIG_PATH = '/opt/dashcam/bin/config.json';
+export const CONFIG_PATH = '/opt/dashcam/bin/db-config.json';
 export const RAW_DATA_ROOT_FOLDER = '/data/raw';
 export const STREAM_REQUEST_FOLDER =
   __dirname + '/../../../data/recording/request';

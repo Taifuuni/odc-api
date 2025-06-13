@@ -27,7 +27,7 @@ let connectionPromise: Promise<Database> | null = null;
 
 export const DB_KEY = {
   ODC_API: 'ODC_API_DB_PATH',
-  SENSORS: 'SENSORS_DB_PATH', // TODO: Point to sensors DB path (SENSORS_DB_PATH) when gnss_auth passed through redis
+  SENSORS: 'SENSORS_DB_PATH',
   FUSION: 'FUSION_DB_PATH',
 };
 
