@@ -8,7 +8,7 @@ import path from 'path';
 import { updatablePlugins, PluginConfig } from './pluginService';
 import { Instrumentation } from 'util/instrumentation';
 
-const PLUGIN_CHECK_URL = 'https://beemaps.com/api/plugins';
+export const PLUGIN_CHECK_URL = 'https://beemaps.com/api/plugins';
 
 interface PluginUpdateInfo {
   url: string;

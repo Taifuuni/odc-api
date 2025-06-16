@@ -51,9 +51,9 @@ import { getDeviceInfo } from 'services/deviceInfo';
 import { getAnonymousID } from 'sqlite/deviceInfo';
 import { getIsLTEUploadEnabled } from 'services/getFrameKmsService';
 import { fetchGNSSLatestSample, isGpsLock } from 'services/heartBeat';
-import { getValueFromRedis, RedisLTEKeys } from './redis';
 import { isWifiDevice } from './wifiModel';
 import { PLUGINS_LOCKED_KEY } from 'routes/plugin';
+import { createHash } from 'crypto';
 
 const asyncExec = promisify(exec);
 
@@ -745,6 +745,14 @@ export function tryToRemoveFile(path: string) {
   } catch (err) {
     console.error(err);
   }
+}
+
+export async function getHash(filePath: string): Promise<string> {
+  const hash = createHash('sha256');
+  if (!existsSync(filePath)) return hash.digest('hex');
+  const data = await promises.readFile(filePath);
+  hash.update(data);
+  return hash.digest('hex');
 }
 
 export function convertTimestampToDbFormat(timestamp: number) {

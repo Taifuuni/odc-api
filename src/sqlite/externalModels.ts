@@ -56,6 +56,26 @@ export async function insertModel(
   }
 }
 
+export async function upsertModel(
+  modelName: string,
+  size: number,
+  classes: string[],
+  status: string,
+  error: string | null = '',
+): Promise<void> {
+  const classesJson = JSON.stringify(classes);
+  await runAsync(
+    `INSERT INTO external_models(name, size, classes, status, error)
+       VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(name) DO UPDATE
+       SET size   = excluded.size,
+           classes= excluded.classes,
+           status = excluded.status,
+           error  = excluded.error;`,
+    [modelName, size, classesJson, status, error],
+  );
+}
+
 export async function updateModelStatus(
   modelName: string,
   status: string,
