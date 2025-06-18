@@ -394,7 +394,8 @@ export const packFrameKm = async (frameKm: FrameKM) => {
                 /* mf_width */,
                 /* mf_height */,
                 classId,
-                /* x1 */, /* y1 */, /* x2 */, /* y2 */, /* confidence */
+                /* x1 */, /* y1 */, /* x2 */, /* y2 */, 
+                confidence
               ] = feat as any[];
 
               const id = mapFeatureId.toString();
@@ -406,6 +407,7 @@ export const packFrameKm = async (frameKm: FrameKM) => {
                   lat: mf_lat,
                   azimuth: mf_azimuth,
                   classId,
+                  labelConfidence: confidence,
                   attributes: [],
                 };
               }

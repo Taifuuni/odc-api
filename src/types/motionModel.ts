@@ -261,6 +261,7 @@ export interface ILandmarkDetectionTrimmed {
   lat: number;
   azimuth: number;
   classId: number;
+  labelConfidence?: number;
   attributes: LandmarkAttributes[];
 }
 
