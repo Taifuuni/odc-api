@@ -18,25 +18,25 @@ export const updateUploadedModelHash = async (
   }
 };
 
-export const getCurrentModels = async (): Promise<Record<string, string>> => {
+export const getCurrentModels = async (): Promise<
+  Record<string, Record<string, string | null>>
+> => {
   const sql = `SELECT model_id, current_hash, uploaded_hash FROM model_zoo;`;
   const rows = await getAsync(sql, []);
-  const models: Record<string, string> = {};
+  const models: Record<
+    string,
+    { uploaded_hash: string; current_hash: string }
+  > = {};
 
   for (const row of rows as Array<{
     model_id: string;
     current_hash: string;
     uploaded_hash: string;
   }>) {
-    const hash =
-      row.uploaded_hash && row.uploaded_hash.trim() !== ''
-        ? row.uploaded_hash
-        : row.current_hash && row.current_hash.trim() !== ''
-          ? row.current_hash
-          : null;
-    if (hash) {
-      models[row.model_id] = hash;
-    }
+    models[row.model_id] = {
+      uploaded_hash: row.uploaded_hash,
+      current_hash: row.current_hash,
+    };
   }
   return models;
 };

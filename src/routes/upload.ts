@@ -1,4 +1,4 @@
-import { UPLOAD_PATH, ZOO_PATH } from '../config';
+import { UPLOAD_PATH, ZOO_UPLOADED_PATH } from '../config';
 import { Router } from 'express';
 import {
   createWriteStream,
@@ -6,7 +6,6 @@ import {
   rmSync,
   mkdirSync,
   writeFileSync,
-  read,
   readdirSync,
 } from 'fs';
 import path from 'path';
@@ -75,7 +74,7 @@ router.post('/zoo/:model_id', (req, res) => {
   let blobUploaded = false;
   let finalized = false;
 
-  const modelUploadPath = path.join(ZOO_PATH, model_id, '/');
+  const modelUploadPath = path.join(ZOO_UPLOADED_PATH, model_id, '/');
 
   try {
     mkdirSync(modelUploadPath, { recursive: true });

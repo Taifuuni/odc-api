@@ -64,7 +64,8 @@ export const NEW_IMAGER_CONFIG_PATH =
 export const CACHED_RES_CONFIG = '/data/res.config';
 // Path that will be used by the App to upload the new firmware image
 export const UPLOAD_PATH = __dirname + '/../../../data/';
-export const ZOO_PATH = '/data/zoo-uploaded/';
+export const ZOO_UPLOADED_PATH = '/data/zoo-uploaded/';
+export const ZOO_PATH = '/data/zoo/';
 export const DEVICE_INFO_LOG_FILE = __dirname + '/../../../tmp/dump.bin';
 export const CRON_CONFIG = '/home/root/cron_config';
 export const ML_ROOT_FOLDER = '/data/models';
