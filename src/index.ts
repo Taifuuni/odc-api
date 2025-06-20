@@ -47,6 +47,7 @@ import { LogSystemctlStatus } from 'services/logSystemctlStatus';
 import { isWifiDevice } from 'util/wifiModel';
 import { CleanupFramekmService } from 'services/cleanupFramekmService';
 import { PluginUpdateService } from 'services/pluginUpdateService';
+import { LogLteUsageService } from 'services/logLteUsage';
 
 export async function initAppServer(): Promise<Application> {
   const app: Application = express();
@@ -155,6 +156,7 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(GetConfigService);
     serviceRunner.add(CleanupFramekmService);
     serviceRunner.add(PluginUpdateService);
+    serviceRunner.add(LogLteUsageService);
 
     // Execute motion model
     MotionModelController();
