@@ -119,10 +119,10 @@ export class DraftFrameKm {
         this.highSpeedRecordsInARow = 0;
       }
 
-      if (this.highSpeedRecordsInARow >= 56) {
+      if (this.highSpeedRecordsInARow >= 28) {
         // 7 seconds of moving fast
         setFastSpeedCollectionMode(true);
-      } else if (this.lowSpeedRecordsInARow >= 56) {
+      } else if (this.lowSpeedRecordsInARow >= 28) {
         // 7 seconds of moving slow. We cannot switch immediately, cause it will cut FrameKMs a lot
         setFastSpeedCollectionMode(false);
       }
@@ -370,7 +370,7 @@ export class DraftFrameKm {
           }
         }
       } catch (e: unknown) {
-        console.log(e);
+        console.log('Error inside main loop:', e);
       }
     }
     console.log('Gps records traversed: ', gpsCounter, res.length);

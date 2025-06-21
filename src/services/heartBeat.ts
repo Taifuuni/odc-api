@@ -141,9 +141,8 @@ export const isGpsLock = (gpsSample: any) => {
   const lock =
     gpsSample &&
     gpsSample.fix === '3D' &&
-    gpsSample.dop &&
-    Number(gpsSample.dop.hdop) &&
-    gpsSample.dop.hdop < 5 &&
+    Number(gpsSample.hdop) &&
+    gpsSample.hdop < 5 &&
     Number(gpsSample.eph) &&
     gpsSample.eph < 15;
   return lock;
@@ -170,7 +169,7 @@ export const HeartBeatService: IService = {
 
         if (gpsSample && gpsSample.time_resolved === 1) {
           wasTimeResolved = true;
-          setGnssTime(new Date(gpsSample.timestamp).getTime());
+          setGnssTime(new Date(gpsSample.utc_time).getTime());
           setTime();
         }
         let gpsLED: any = null;
@@ -242,8 +241,8 @@ export const HeartBeatService: IService = {
             });
             setTime();
           }
-          if (hasBeenLocked && gpsSample.timestamp) {
-            setGnssTime(new Date(gpsSample.timestamp).getTime());
+          if (hasBeenLocked && gpsSample.utc_time) {
+            setGnssTime(new Date(gpsSample.utc_time).getTime());
           }
           if (!wasTimeResolved && gpsSample.time_resolved === 1) {
             wasTimeResolved = true;
@@ -308,7 +307,7 @@ export const HeartBeatService: IService = {
                 cameraLED = COLORS.PINK;
               } else {
                 lastTimeCheckWasPrivate = false;
-                if (isTimeSet() && lastGpsPoint?.timestamp) {
+                if (isTimeSet() && lastGpsPoint?.utc_time) {
                   if (await isEnoughLightForGnss(lastGpsPoint)) {
                     cameraLED = COLORS.GREEN;
                   } else {

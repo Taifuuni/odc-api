@@ -49,11 +49,11 @@ export function isCarParkedBasedOnGnss(gpsData: GnssRecord[]) {
 
 export async function isEnoughLightForGnss(gnss: GNSS | null) {
   const isLightCheckDisabled = await getConfig('isLightCheckDisabled');
-  if (!gnss || !gnss.timestamp || isLightCheckDisabled) {
+  if (!gnss || !gnss.utc_time || isLightCheckDisabled) {
     return true;
   }
   return timeIsMostLikelyLight(
-    new Date(gnss.timestamp),
+    new Date(gnss.utc_time),
     gnss.longitude,
     gnss.latitude,
   );

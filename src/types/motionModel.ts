@@ -67,7 +67,7 @@ export type SystemConfig = {
 };
 
 export type GNSS = {
-  timestamp: string;
+  utc_time: string;
   systemtime: string;
   longitude: number;
   latitude: number;

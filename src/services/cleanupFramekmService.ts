@@ -38,7 +38,7 @@ export const CleanupFramekmService: IService = {
       cleanupRanOnce = true;
       console.log('GPS is locked, proceeding with cleanup');
 
-      const currentGpsTime = new Date(gnssSample.timestamp).getTime();
+      const currentGpsTime = new Date(gnssSample.utc_time).getTime();
       console.log(`Current GPS time: ${currentGpsTime}`);
 
       const metadataFiles = await glob(`${METADATA_ROOT_FOLDER}/*.json`);

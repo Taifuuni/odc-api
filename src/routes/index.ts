@@ -20,7 +20,6 @@ import {
 } from '../config';
 import recordingsRouter from './recordings';
 import gpsRouter from './gps';
-import imuRouter from './imu';
 import loraRouter from './lora';
 import uploadRouter from './upload';
 import otaRouter from './ota';
@@ -81,7 +80,6 @@ let isAppConnected = false;
 router.use('/api/1', router);
 router.use('/recordings', recordingsRouter);
 router.use('/gps', gpsRouter);
-router.use('/imu', imuRouter);
 router.use('/lora', loraRouter);
 router.use('/upload', uploadRouter);
 router.use('/ota', otaRouter);
