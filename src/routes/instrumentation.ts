@@ -9,6 +9,7 @@ const MAX_EVENTS_COUNT = 30000;
 router.get('/', async (req: Request, res: Response) => {
   if (await isUploadingInstrumentationViaLTEEnabled()) {
     res.json({ events: [] });
+    return;
   }
 
   try {
