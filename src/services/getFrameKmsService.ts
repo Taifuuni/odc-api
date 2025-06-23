@@ -66,6 +66,16 @@ class FrameKmUploadError extends Error {
   }
 }
 
+class FrameKmCommitError extends Error {
+  errorString: string;
+  status: number;
+  constructor(message: string, status: number, errorString?: string) {
+    super(message);
+    this.status = status;
+    this.errorString = errorString || '';
+  }
+}
+
 interface Part {
   ETag: string;
   PartNumber: number;
@@ -578,6 +588,17 @@ async function processFrameKms(requestRejectionMessages: string[]) {
             }),
           });
         }
+      } else if (e instanceof FrameKmCommitError) {
+        console.log('FrameKmCommitError:', e.status, e.message);
+        await fkmStorage.del(framekm);
+        Instrumentation.add({
+          event: 'DashcamLTEUploadEvent',
+          message: JSON.stringify({
+            framekm,
+            status: LteFkmStatus.ERROR,
+            error: e.message,
+          }),
+        });
       } else {
         console.log('Unexpected Error', e);
         const currentCount = unexpectedFrameKmErrorCounts.get(framekm) || 0;
@@ -732,7 +753,10 @@ async function commitFrameKm(id: string, multiParts: Part[]) {
   const respJson: any = await commitResponse.json();
   console.log('commit response', respJson);
   if (respJson.error && respJson.error !== '{}') {
-    throw new Error(`commitFrameKm error: ${respJson.error}`);
+    throw new FrameKmCommitError(
+      `commit was rejected: ${respJson.error}`,
+      commitResponse.status,
+    );
   }
 }
 
