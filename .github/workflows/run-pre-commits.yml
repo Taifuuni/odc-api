@@ -44,5 +44,5 @@ jobs:
         if: ${{ always() }}
 
       - name: Run odc-api tests
-        run: npx jest  __tests__/util/wifiModel.test.ts
+        run: npx jest  __tests__/util/wifiModel.test.ts __tests__/util/lteFirmware.test.ts
         if: ${{ always() }}

@@ -146,6 +146,46 @@ export enum LteFkmStatus {
   ERROR = 'ERROR',
 }
 
+interface CookieAuthResponse {
+  username: string;
+  loginProvider: string;
+}
+
+// null if not logged in, otherwise returns login info
+export const getLoginInfo = async (): Promise<CookieAuthResponse | null> => {
+  try {
+    const cookie = await cookieStorage.getItem(COOKIE_KEY);
+    if (!cookie) {
+      console.log('LTE - No cookie found, not logged in');
+      return null;
+    }
+
+    const response = await callHmApi('/companion/session', {
+      method: 'GET',
+      headers: {
+        Cookie: cookie,
+      },
+    });
+
+    if (!response.ok) {
+      console.log(
+        `LTE - isLoggedIn request failed with status ${response.status}`,
+      );
+      return null;
+    }
+
+    const data: any = await response.json();
+
+    return {
+      username: data.username || 'unknown',
+      loginProvider: data.loginProvider || 'unknown',
+    };
+  } catch (error) {
+    console.error('LTE - Error getting login info:', error);
+    return null;
+  }
+};
+
 let isLTEUploadEnabled = true; // set if we ever successfully ping hivemapper
 export function getIsLTEUploadEnabled() {
   return isLTEUploadEnabled;

@@ -1,31 +1,20 @@
 import { IService } from '../types';
 import fs, { WriteStream } from 'fs';
-import { compare } from 'compare-versions';
 import crypto from 'crypto';
 import fetch from 'node-fetch';
 import { getAgent, isLTEHealthy, promiseExec } from 'util/lte';
-import FirmwareManager, { InstallProgress, InstallStatus } from 'util/firmware';
+import FirmwareManager, { InstallStatus } from 'util/firmware';
 import { API_VERSION, LTE_FIRMWARE_ROOT } from 'config';
 import { Instrumentation } from 'util/instrumentation';
 import { AbortController } from 'abort-controller';
 import { callHmApi } from 'util/api';
 import { getAnonymousID } from 'sqlite/deviceInfo';
-
-interface LTEFirmwareUpdateStatus {
-  currentFirmware: string;
-  updateAvailable: boolean;
-  updateFirmware: string;
-  contentLength: number;
-  bytesDownloaded: number;
-  chunkBytesDownloaded: number;
-  percentageDownloaded: number;
-  updateDownloaded: boolean;
-  failedDownloadAttempts: number;
-  updateInstalled: boolean;
-  progress?: InstallProgress;
-  downloadError?: string;
-  deltaUpdateAttempts: number;
-}
+import {
+  LTEFirmwareUpdateStatus,
+  updateIsValid,
+  versionFromUrl,
+} from 'util/lteFirmware';
+import { getLoginInfo } from './getFrameKmsService';
 
 const lteFirmwareUpdateStatus: LTEFirmwareUpdateStatus = {
   currentFirmware: 'unknown',
@@ -139,26 +128,9 @@ const checkForUpdates = async () => {
   return fullImageUrl;
 };
 
-const versionFromUrl = (url: string) => {
-  const versionInUrl = /.*(\d{1,2}-\d{1,2}-\d{1,3}.raucb)/;
-  const versionResult = versionInUrl.exec(url);
-  if (versionResult == null) {
-    throw new Error('Version not found in URL' + url);
-  }
-  return versionResult[1].replace('.raucb', '').replace(/-/g, '.');
-};
-
 const firmwareNameFromUrl = (url: string): string => {
   const urlParts = url.split('/');
   return urlParts[urlParts.length - 1];
-};
-
-const updateIsValid = async (url: string): Promise<boolean> => {
-  const urlVersion = versionFromUrl(url);
-  if (!compare(urlVersion, API_VERSION, '=')) {
-    return true;
-  }
-  return false;
 };
 
 const firmwareDownloadedAndValid = async (
@@ -440,8 +412,10 @@ export const LTEFirmwareUpdateService: IService = {
       }
 
       const url = await checkForUpdates();
+      const isLoggedIn = (await getLoginInfo()) !== null;
       lteFirmwareUpdateStatus.updateFirmware = url;
-      if (await updateIsValid(url)) {
+      const targetVersion = versionFromUrl(url);
+      if (updateIsValid(targetVersion, API_VERSION, isLoggedIn)) {
         lteFirmwareUpdateStatus.updateAvailable = true;
         const { contentLength, md5sum } = await getContentLengthAndMd5Hash(url);
         lteFirmwareUpdateStatus.contentLength = contentLength;
