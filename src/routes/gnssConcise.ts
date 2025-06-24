@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { DateTime } from 'luxon';
 import {
   fetchLastNValidGnssConciseRecords,
   fetchLastValidGnssConciseRecordsAfter,
@@ -7,6 +8,7 @@ import {
   fetchLocationsForInterval,
   fetchLocationsForUtcTimeInterval,
 } from 'sqlite/gnssConcise';
+import { GnssConciseRecord } from 'types/sqlite';
 const router = Router();
 
 router.get('/validGnssConcise/:n', async (req, res) => {
@@ -102,6 +104,57 @@ router.get('/locationsBetweenUtcTime', async (req, res) => {
     );
     res.send(rows);
   } catch (error) {
+    res.status(500).send({ error });
+  }
+});
+
+router.get('/validLocationForUtcTimestamp', async (req, res) => {
+  const { utcTimeInEpochMs } = req.query;
+
+  try {
+    if (!utcTimeInEpochMs) {
+      return res.status(400).send({ error: 'utcTimeInEpochMs missing' });
+    }
+
+    const millis = Number(utcTimeInEpochMs);
+    if (isNaN(millis)) {
+      return res
+        .status(400)
+        .send({ error: 'utcTimeInEpochMs must be a valid number' });
+    }
+
+    const timestamp = DateTime.fromMillis(millis, { zone: 'utc' });
+    if (!timestamp.isValid) {
+      return res.status(400).send({ error: 'Invalid UTC timestamp' });
+    }
+
+    // Format: 'yyyy-LL-dd HH:mm:ss.SSS000' => pad milliseconds to microseconds
+    const format = "yyyy-LL-dd HH:mm:ss.SSS'000'";
+
+    const startTime = timestamp.minus({ milliseconds: 500 }).toFormat(format);
+    const endTime = timestamp.plus({ milliseconds: 500 }).toFormat(format);
+
+    const rows = (await fetchLocationsForUtcTimeInterval(
+      startTime,
+      endTime,
+    )) as GnssConciseRecord[];
+
+    if (!rows.length) return res.send([]);
+
+    const targetMillis = timestamp.toMillis();
+    const closest = rows.reduce((prev, curr) => {
+      const prevDiff = Math.abs(
+        DateTime.fromISO(prev.utc_time).toMillis() - targetMillis,
+      );
+      const currDiff = Math.abs(
+        DateTime.fromISO(curr.utc_time).toMillis() - targetMillis,
+      );
+      return currDiff < prevDiff ? curr : prev;
+    });
+
+    res.send([closest]);
+  } catch (error) {
+    console.error(error);
     res.status(500).send({ error });
   }
 });
