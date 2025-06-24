@@ -17,6 +17,7 @@ const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
  *
  * @param url The URL to fetch (relative to the HM base URL)
  * @param options Optional fetch RequestInit options
+ * @param returnResponseForNon2XX Don't throw an error on failure responses (default: false)
  * @param maxRetries Maximum number of retries (default: 3)
  * @param retryDelay Delay between retries in milliseconds (default: 300)
  * @returns A promise that resolves with the fetch Response.
@@ -24,10 +25,12 @@ const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 export async function callHmApi(
   url: string,
   options?: RequestInit,
+  returnResponseForNon2XX = false,
   maxRetries: number = MAX_RETRIES,
   retryDelay: number = RETRY_DELAY,
 ): Promise<Response> {
   let lastError: any;
+  let lastResponse: Response | null = null;
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
@@ -54,6 +57,7 @@ export async function callHmApi(
       };
 
       const response = await fetch(`${BASE_URL}/api${url}`, newOptions);
+      lastResponse = response;
 
       if (!response.ok) {
         const error = new Error(`HTTP error! status: ${response.status}`);
@@ -73,6 +77,13 @@ export async function callHmApi(
         await sleep(delay);
       }
     }
+  }
+
+  if (returnResponseForNon2XX && lastResponse) {
+    console.log(
+      `Final response status: ${lastResponse.status}, statusText: ${lastResponse.statusText}`,
+    );
+    return lastResponse;
   }
 
   throw lastError;

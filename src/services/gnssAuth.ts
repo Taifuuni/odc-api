@@ -112,12 +112,16 @@ const authenticateWithHivemapper = async (cookie: string) => {
     return true;
   }
 
-  const fetchRes = await callHmApi('/companion/session', {
-    method: 'GET',
-    headers: {
-      Cookie: cookie,
+  const fetchRes = await callHmApi(
+    '/companion/session',
+    {
+      method: 'GET',
+      headers: {
+        Cookie: cookie,
+      },
     },
-  });
+    true,
+  );
 
   if (fetchRes.status !== 200) {
     console.error(
