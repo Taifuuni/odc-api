@@ -45,6 +45,7 @@ export async function callHmApi(
       if (!headers.Cookie && !headers.cookie) {
         headers.Cookie = cookie;
       }
+      console.log(`Headers: `, JSON.stringify(headers));
 
       const newOptions: RequestInit = {
         ...options,
