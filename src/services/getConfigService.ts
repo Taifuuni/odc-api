@@ -37,7 +37,7 @@ export const GetConfigService: IService = {
       }
 
       const cookie = await getAuthCookie();
-      if (cookie === undefined) {
+      if (!cookie) {
         console.log('LTE - Cookie not set');
         return;
       }

@@ -808,7 +808,7 @@ export async function getLTEDebugInfo() {
     isLTEHealthy: await isLTEHealthy(),
     numFrameKmErrorsInARow,
     lastSuccessfulPing,
-    cookieSet: (await cookieStorage.getItem(COOKIE_KEY)) !== undefined,
+    cookieSet: !!(await cookieStorage.getItem(COOKIE_KEY)),
     ipAddressForLTEInterface: getIPAddressForLTE() || 'unknown',
   };
 }
@@ -870,7 +870,7 @@ export const GetFrameKmsService: IService = {
       isLTEUploadEnabled = true;
 
       const cookie = await cookieStorage.getItem(COOKIE_KEY);
-      if (cookie === undefined) {
+      if (!cookie) {
         console.log('LTE - Cookie not set');
         return;
       }
