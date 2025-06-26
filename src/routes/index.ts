@@ -401,6 +401,18 @@ router.post('/lte-apn-config', async (req: Request, res: Response) => {
   console.log('Setting APN:', apn, 'IP:', ip);
   await setConfig('lteAPNOverride', apn);
   await setConfig('lteProtoOverride', ip);
+
+  const authentication = req.body.authentication || 'none';
+  console.log('Setting APN authentication:', authentication);
+  await setConfig('lteAPNAuthenticationOverride', authentication);
+
+  const username = req.body.username || '';
+  console.log('Setting APN username:', username);
+  await setConfig('lteAPNUsernameOverride', username);
+
+  const password = req.body.password || '';
+  console.log('Setting APN password:', password);
+  await setConfig('lteAPNPasswordOverride', password);
   res.json({ success: true });
 });
 
