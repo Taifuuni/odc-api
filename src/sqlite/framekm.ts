@@ -526,8 +526,34 @@ export const addFramesToFrameKm = async (
           latitude, longitude, altitude, speed,
           hdop, gdop, pdop, tdop, vdop, xdop, ydop, orientation,
           time, system_time, satellites_used, dilution, eph, cno, pos_confidence, heading, clock, landmarks_processed, frame_idx, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-      `;
+        ) VALUES `;
+
+      let last = await getLastRecord();
+      let batch: any[][] = [];
+
+      async function flushBatch() {
+        try {
+          if (batch.length === 0) return;
+          const startTime = Date.now();
+          const numCols = batch[0].length;
+          const rowPlaceholder = `(${Array(numCols).fill('?').join(',')})`;
+          const allPlaceholders = Array(batch.length)
+            .fill(rowPlaceholder)
+            .join(',');
+
+          const flatParams = batch.flat();
+
+          const sql = insertSQL + allPlaceholders + ';';
+          await runAsync(sql, flatParams);
+
+          console.log(
+            `Flushed batch of ${batch.length} rows in ${Date.now() - startTime}ms`,
+          );
+          batch = [];
+        } catch (error: unknown) {
+          console.error('Error flushing batch:', error);
+        }
+      }
 
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
@@ -546,7 +572,6 @@ export const addFramesToFrameKm = async (
           // if (stat.size < MIN_PER_FRAME_BYTES || stat.size > MAX_PER_FRAME_BYTES) {
           //   continue;
           // }
-          const last = await getLastRecord();
           let fkm_id = minFrameKmId;
           let frame_idx = 1;
           const cutoffIndex = getCutoffIndex(DX);
@@ -591,6 +616,14 @@ export const addFramesToFrameKm = async (
           if (!existsSync(destination)) {
             await promises.mkdir(destination, { recursive: true });
           }
+          last = {
+            fkm_id,
+            frame_idx,
+            dx: row.dx,
+            time: Math.round(Number(row.time)),
+            latitude: row.latitude,
+            longitude: row.longitude,
+          };
           if (CAMERA_TYPE !== CameraType.Bee) {
             await promises.copyFile(
               framePath,
@@ -599,10 +632,20 @@ export const addFramesToFrameKm = async (
           } else {
             // Bee doesn't save frames to disk, they're in-memory,
             // But there're touched markers for every frame
+            const checkTime = Date.now();
             const existsFrame = existsSync('/tmp/rgb/' + row.image_name);
             if (!existsFrame) {
               // Log for now, but we should handle this case
-              console.log('Frame DOES NOT EXIST ALREADY: ', row.image_name);
+              console.log(
+                'Frame DOES NOT EXIST ALREADY: ',
+                row.image_name,
+                'Took: ',
+                Date.now() - checkTime,
+                'ms',
+              );
+              // If we already have some frames in the batch, we should flush it
+              await flushBatch();
+              continue;
             }
           }
           console.log(
@@ -612,7 +655,7 @@ export const addFramesToFrameKm = async (
             frame_idx,
           );
 
-          await runAsync(insertSQL, [
+          const params = [
             fkm_id,
             row.image_name,
             destination,
@@ -647,11 +690,17 @@ export const addFramesToFrameKm = async (
             CAMERA_TYPE === CameraType.Bee ? 0 : 1,
             frame_idx,
             Date.now(),
-          ]);
+          ];
+          batch.push(params);
+
+          if (batch.length >= 5) {
+            await flushBatch();
+          }
         } catch (error) {
           console.error('Error adding row to framekm:', error);
         }
       }
+      await flushBatch();
       resolve();
     });
   }
