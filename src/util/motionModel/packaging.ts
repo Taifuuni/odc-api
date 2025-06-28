@@ -78,6 +78,8 @@ const asyncStat = promisify(stat);
 
 const AVG_MIN_FRAME_SIZE = 45 * 1024;
 
+let prevPackedFrameKm: FrameKmRecord | null = null;
+
 const INTEGRITY_CHECK_RESULT = {
   DOES_NOT_EXIST: '[Integrity check] Metadata file does not exist',
   EMPTY: '[Integrity check] Metadata file is empty',
@@ -460,8 +462,11 @@ export const packFrameKm = async (frameKm: FrameKM) => {
             usbInserted: getUsbState(),
             metrics: getAverageMetrics(frameKm),
             ...framekmTelemetry,
+            prevPackedFrameKmLat: prevPackedFrameKm?.latitude ?? null,
+            prevPackedFrameKmLon: prevPackedFrameKm?.longitude ?? null,
           }),
         });
+        prevPackedFrameKm = frameKm[0];
       }
     }
     await markAsPacked(frameKm[0].fkm_id, lastPackedClock, finalBundleName);
