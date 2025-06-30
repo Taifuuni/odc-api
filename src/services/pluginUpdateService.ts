@@ -217,6 +217,16 @@ export const PluginUpdateService: IService = {
         return;
       }
 
+      try {
+        await promiseExec(`systemctl stop ${pluginServiceName}`);
+      } catch (error) {
+        console.error(
+          'Failed to stop external plugin service before update:',
+          error,
+        );
+        return;
+      }
+
       // move the temporary file to the final destination
       await fs.promises.copyFile(pluginTempPath, pluginExecutablePath);
       console.log(
