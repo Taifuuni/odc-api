@@ -466,7 +466,7 @@ export const packFrameKm = async (frameKm: FrameKM) => {
             prevPackedFrameKmLon: prevPackedFrameKm?.longitude ?? null,
           }),
         });
-        prevPackedFrameKm = frameKm[0];
+        prevPackedFrameKm = frameKm[frameKm.length - 1];
       }
     }
     await markAsPacked(frameKm[0].fkm_id, lastPackedClock, finalBundleName);
