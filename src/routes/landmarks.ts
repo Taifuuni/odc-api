@@ -193,8 +193,7 @@ router.get('/last/:n', async (req, res) => {
 /**
  * GET /landmarks/id/:id
  * @description Retrieves all landmarks starting with the specified id (inclusive)
- * along with their associated observation timestamps. If no landmarks are found
- * starting with the given id, it returns the last 5000 landmarks.
+ * along with their associated observation timestamps
  *
  * @param {string} id - The starting landmark identifier.
  *
@@ -208,13 +207,7 @@ router.get('/id/:id', async (req, res) => {
     }
     const landmarks = await fetchLandmarksFromId(id, GLOBAL_LIMIT);
     if (!landmarks || landmarks.length === 0) {
-      // If no landmarks are found starting with the specified id, return the last GLOBAL_LIMIT landmarks.
-      const allData = await fetchLandmarksWithTimestampRange(
-        undefined,
-        undefined,
-        GLOBAL_LIMIT,
-      );
-      return res.send(filterLandmarks(allData));
+      return res.send([]);
     }
     res.send(filterLandmarks(landmarks));
   } catch (error) {

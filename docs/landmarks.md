@@ -83,7 +83,7 @@ Returns a JSON array of landmark objects (same structure as above).
 
 ### GET `/landmarks/id/:id`
 
-Retrieves all landmarks starting with the specified ID (inclusive). If no matching landmark is found, falls back to the last 5000 landmarks.
+Retrieves all landmarks starting with the specified ID (inclusive).
 
 #### URL Parameters
 
