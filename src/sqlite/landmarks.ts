@@ -428,6 +428,30 @@ WHERE NOT EXISTS (SELECT 1 FROM match_row);
   });
 };
 
+export const fixMapFeatureAttributes = async (
+  startId: number,
+  oldValue: string,
+  newValue: string,
+): Promise<number> => {
+  const db = await getDb();
+  return new Promise<number>((resolve, reject) => {
+    db.run(
+      `UPDATE map_features
+         SET attributes = replace(attributes, ?, ?)
+       WHERE id >= ?`,
+      [oldValue, newValue, startId],
+      function (err) {
+        if (err) {
+          reject(err);
+        } else {
+          // `this.changes` is the number of rows affected
+          resolve(this.changes);
+        }
+      },
+    );
+  });
+};
+
 export async function deleteAllLandmarks(): Promise<void> {
   const db = await getDb();
   db.run('DELETE FROM landmarks');

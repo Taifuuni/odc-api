@@ -45,6 +45,7 @@ import fileRouter from './file';
 import gnssConciseRouter from './gnssConcise';
 import modelZooRouter from './zoo';
 import beekeeperRouter from './beekeeper';
+import patchRouter from './patch';
 import lteRouter from './lte';
 import { setMostRecentPing } from 'services/heartBeat';
 import { getLatestGnssTime, getLockTime, isTimeSet } from 'util/lock';
@@ -105,6 +106,7 @@ router.use('/zoo', modelZooRouter);
 router.use('/landmarks', landmarksRouter);
 router.use('/beekeeper', beekeeperRouter);
 router.use('/file', fileRouter);
+router.use('/patch', patchRouter);
 router.use('/lte', lteRouter);
 
 router.get('/init', configureOnBoot);
