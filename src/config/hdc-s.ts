@@ -27,6 +27,8 @@ export const STREAM_REQUEST_FOLDER =
   __dirname + '/../../../data/recording/request';
 export const GPS_ROOT_FOLDER = '/data/recording/gps';
 export const METADATA_ROOT_FOLDER = '/data/recording/metadata';
+export const DATA_CACHE_MARKER = '/data/.cache';
+export const DATA_CACHE_PATH = '/data/cache';
 export const LANDMARKS_METADATA_ROOT_FOLDER = '/data/recording/landmarks';
 export const UNPROCESSED_METADATA_ROOT_FOLDER =
   '/data/recording/unprocessed_metadata';

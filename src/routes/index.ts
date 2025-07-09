@@ -47,6 +47,7 @@ import modelZooRouter from './zoo';
 import beekeeperRouter from './beekeeper';
 import patchRouter from './patch';
 import lteRouter from './lte';
+import cacheRouter from './cache';
 import { setMostRecentPing } from 'services/heartBeat';
 import { getLatestGnssTime, getLockTime, isTimeSet } from 'util/lock';
 import {
@@ -108,6 +109,7 @@ router.use('/beekeeper', beekeeperRouter);
 router.use('/file', fileRouter);
 router.use('/patch', patchRouter);
 router.use('/lte', lteRouter);
+router.use('/cache', cacheRouter);
 
 router.get('/init', configureOnBoot);
 

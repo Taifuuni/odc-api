@@ -32,6 +32,8 @@ export const UNPROCESSED_METADATA_ROOT_FOLDER =
 export const GPS_LATEST_SAMPLE =
   __dirname + '/../../../data/recording/gps/latest.log';
 export const IMU_ROOT_FOLDER = '/data/recording/imu';
+export const DATA_CACHE_MARKER = '/data/.cache';
+export const DATA_CACHE_PATH = '/data/cache';
 export const LORA_RESPONSE_FOLDER = __dirname + '/../../../data/lorawan';
 export const LORA_REQUEST_FOLDER = __dirname + '/../../../tmp/lorawan';
 export const BUILD_INFO_PATH = __dirname + '/../../../etc/version.json';
