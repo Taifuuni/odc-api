@@ -154,7 +154,7 @@ interface CookieAuthResponse {
 // null if not logged in, otherwise returns login info
 export const getLoginInfo = async (): Promise<CookieAuthResponse | null> => {
   try {
-    const cookie = await cookieStorage.getItem(COOKIE_KEY);
+    const cookie = await getAuthCookie();
     if (!cookie) {
       console.log('LTE - No cookie found, not logged in');
       return null;
@@ -227,11 +227,16 @@ export async function getLTEUploadStatus() {
 }
 
 export async function passCookieToStorage(cookie: string) {
+  cookie = cookie.replace(/["']/g, ''); // remove quotes if present
   await cookieStorage.setItem(COOKIE_KEY, cookie);
 }
 
 export async function getAuthCookie() {
-  return await cookieStorage.getItem(COOKIE_KEY);
+  const cookie = await cookieStorage.getItem(COOKIE_KEY);
+  if (typeof cookie !== 'string') {
+    return '';
+  }
+  return cookie.replace(/["']/g, ''); // remove quotes if present
 }
 
 export async function passUserInfoToStorage(userInfo: string) {
@@ -808,7 +813,7 @@ export async function getLTEDebugInfo() {
     isLTEHealthy: await isLTEHealthy(),
     numFrameKmErrorsInARow,
     lastSuccessfulPing,
-    cookieSet: !!(await cookieStorage.getItem(COOKIE_KEY)),
+    cookieSet: !!(await getAuthCookie()),
     ipAddressForLTEInterface: getIPAddressForLTE() || 'unknown',
   };
 }
@@ -869,7 +874,7 @@ export const GetFrameKmsService: IService = {
       lastSuccessfulPing = new Date();
       isLTEUploadEnabled = true;
 
-      const cookie = await cookieStorage.getItem(COOKIE_KEY);
+      const cookie = await getAuthCookie();
       if (!cookie) {
         console.log('LTE - Cookie not set');
         return;
