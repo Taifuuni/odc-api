@@ -65,7 +65,7 @@ import { fetchGnssAuthLogsByTime } from 'sqlite/gnss_auth';
 import { getPublicKeyFromEeprom } from 'services/getPublicKeyFromEeprom';
 import { getLatestGnssTime } from 'util/lock';
 import { repairCameraBridge } from 'util/index';
-import { CameraType } from 'types';
+import { CameraType, PackagingError } from 'types';
 import { exec } from 'child_process';
 import {
   fetchLandmarksWithMapFeatureData,
@@ -286,7 +286,8 @@ export const packFrameKm = async (frameKm: FrameKM) => {
         exifByFrame,
         framesOfInterest,
       ),
-      30000,
+      60000 * 2,
+      PackagingError.ConcatFramesTimeout,
     );
     let lastPackedClock = 0;
     if (bytesMap?.lastPackedClock) {
@@ -333,7 +334,7 @@ export const packFrameKm = async (frameKm: FrameKM) => {
           event: 'DashcamFailedPackingFrameKm',
           message: JSON.stringify({
             name: finalBundleName || frameKmName,
-            reason: 'Frames too small',
+            reason: PackagingError.FramesTooSmall,
             numFrames,
             totalBytes,
             deviceId,
@@ -353,9 +354,10 @@ export const packFrameKm = async (frameKm: FrameKM) => {
       } else {
         await promiseWithTimeout(
           packMetadata(finalBundleName, frameKm, bytesMap, landmarks),
-          5000,
+          10000,
+          PackagingError.PackMetadataTimeout,
         );
-        const result = await runIntegrityCheck(finalBundleName);
+        let result = await runIntegrityCheck(finalBundleName);
         if (result !== INTEGRITY_CHECK_RESULT.OK) {
           console.log(
             `Integrity check failed for ${finalBundleName}: ${result}. Retrying...`,
@@ -368,10 +370,13 @@ export const packFrameKm = async (frameKm: FrameKM) => {
               deviceId,
             }),
           });
-          await promiseWithTimeout(
+          result = await promiseWithTimeout(
             packMetadata(finalBundleName, frameKm, bytesMap, landmarks),
-            5000,
+            15000,
           );
+          if (result !== INTEGRITY_CHECK_RESULT.OK) {
+            throw new Error(PackagingError.MetadataIntegrityFailed);
+          }
         }
         try {
           const featureMap: Record<string, ILandmarkDetectionTrimmed> = {};
@@ -396,7 +401,7 @@ export const packFrameKm = async (frameKm: FrameKM) => {
                 /* mf_width */,
                 /* mf_height */,
                 classId,
-                /* x1 */, /* y1 */, /* x2 */, /* y2 */, 
+                /* x1 */, /* y1 */, /* x2 */, /* y2 */,
                 confidence
               ] = feat as any[];
 
@@ -482,7 +487,7 @@ export const packFrameKm = async (frameKm: FrameKM) => {
       event: 'DashcamFailedPackingFrameKm',
       message: JSON.stringify({
         name: finalBundleName || frameKmName,
-        reason: error || 'Motion Model Error',
+        reason: error || PackagingError.Unknown,
         deviceId,
         failCount: frameKmPackingErrorCounts.get(String(frameId)),
       }),

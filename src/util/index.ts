@@ -652,12 +652,16 @@ export const getOldestFileDateInDirectory = (path: string): Promise<number> => {
   });
 };
 
-export async function promiseWithTimeout(racePromise: any, timeout: number) {
+export async function promiseWithTimeout(
+  racePromise: any,
+  timeout: number,
+  timeoutMessage = 'Operation timeout',
+) {
   let timer: any = null;
   const wait = (ms: number) =>
     new Promise((resolve, reject) => {
       timer = setTimeout(() => {
-        reject();
+        reject(timeoutMessage);
       }, ms);
       return timer;
     });

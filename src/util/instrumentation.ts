@@ -211,6 +211,12 @@ export class InstrumentationClass {
         try {
           await runAsync(insertSQL, params);
           console.info(`Event logged: ${record.event}`);
+          if (record.event === 'DashcamFailedPackingFrameKm') {
+            console.debug(
+              'DashcamFailedPackingFrameKm details:',
+              record.message,
+            );
+          }
         } catch (error) {
           console.error('Failed to insert instrumentation record:', error);
         }

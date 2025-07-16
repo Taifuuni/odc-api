@@ -7,6 +7,18 @@ export enum CameraType {
   Bee = 'bee',
 }
 
+export enum PackagingError {
+  EmptyFrameKm = 'Empty FrameKm',
+  ConcatFramesTimeout = 'Concat Frames Timeout',
+  PackMetadataTimeout = 'Pack Metadata Timeout',
+  Unknown = 'Unknown',
+  MaxConcatenationRetries = 'Max Concatenation Retries',
+  NotEnoughFrames = 'Not Enough Frames',
+  SizeMismatch = 'Binary File Size Mismatched with Expected Bytes',
+  FramesTooSmall = 'Frames Too Small',
+  MetadataIntegrityFailed = 'Metadata Integrity Failed',
+}
+
 export interface ICameraFile {
   path: string;
   date: number;

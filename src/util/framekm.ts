@@ -36,7 +36,7 @@ import {
 import { getDiskUsage } from 'services/logDiskUsage';
 import { FrameKM } from 'types/sqlite';
 import { getLatestGnssTime } from './lock';
-import { ICameraFile } from 'types';
+import { ICameraFile, PackagingError } from 'types';
 import { distance } from 'util/geomath';
 import { getIsLTEUploadEnabled } from 'services/getFrameKmsService';
 import { isBKEnabledAndLteDevice } from 'services/gnssAuth';
@@ -119,7 +119,7 @@ export const concatFrames = async (
 
   if (retryCount >= retryLimit) {
     console.log('Giving up concatenation after 3 attempts.');
-    throw new Error('Max retries for frame concatenation reached');
+    throw new Error(PackagingError.MaxConcatenationRetries);
   }
 
   if (Object.keys(exifPerFrame).length > 0) {
@@ -153,15 +153,7 @@ export const concatFrames = async (
         file.size < MAX_PER_FRAME_BYTES,
     );
     if (validFrames.length < 2 && !ignoreFull) {
-      Instrumentation.add({
-        event: 'DashcamFailedPackingFrameKm',
-        size: totalBytes,
-        message: JSON.stringify({
-          name: framekmName,
-          reason: 'Not enough frames',
-        }),
-      });
-      throw new Error('Not enough frames');
+      throw new Error(PackagingError.NotEnoughFrames);
     }
 
     const outputFilePath = FRAMEKM_ROOT_FOLDER + '/' + framekmName;
@@ -185,93 +177,76 @@ export const concatFrames = async (
     }
     validFrames = framesWithValidatedDistance;
 
-    try {
-      if (!ignoreFull) {
-        writeFileSync(outputFilePath, '');
-        const mainWriteStream = createWriteStream(outputFilePath, {
-          flags: 'w',
-        });
+    if (!ignoreFull) {
+      writeFileSync(outputFilePath, '');
+      const mainWriteStream = createWriteStream(outputFilePath, {
+        flags: 'w',
+      });
 
-        for (const file of validFrames) {
-          const filePath = frameRootFolder + '/' + file.name;
-          // Pipe the file into the persistent stream without ending it
+      for (const file of validFrames) {
+        const filePath = frameRootFolder + '/' + file.name;
+        // Pipe the file into the persistent stream without ending it
+        await new Promise((resolve, reject) => {
+          const readStream = createReadStream(filePath);
+          readStream.pipe(mainWriteStream, { end: false });
+          readStream.on('error', reject);
+          readStream.on('end', resolve);
+        });
+        bytesMap[file.name] = file.size;
+        totalBytes += file.size;
+        await sleep(20); // avoid blocking the event loop
+      }
+
+      // Close the main write stream and wait until it finishes flushing
+      await new Promise((resolve, reject) => {
+        mainWriteStream.end();
+        mainWriteStream.on('finish', resolve);
+        mainWriteStream.on('error', reject);
+      });
+    }
+
+    // fsync to flush OS buffers to disk
+    const fd = await open(outputFilePath, 'r');
+    await fd.sync();
+    await fd.close();
+
+    if (Object.keys(framesOfInterest).length > 0) {
+      writeFileSync(outputShortFilePath, '');
+      const shortWriteStream = createWriteStream(outputShortFilePath, {
+        flags: 'w',
+      });
+      for (const file of validFrames) {
+        const filePath = frameRootFolder + '/' + file.name;
+        if (framesOfInterest[file.name]) {
           await new Promise((resolve, reject) => {
             const readStream = createReadStream(filePath);
-            readStream.pipe(mainWriteStream, { end: false });
+            readStream.pipe(shortWriteStream, { end: false });
             readStream.on('error', reject);
             readStream.on('end', resolve);
           });
-          bytesMap[file.name] = file.size;
-          totalBytes += file.size;
-          await sleep(20); // avoid blocking the event loop
-        }
-
-        // Close the main write stream and wait until it finishes flushing
-        await new Promise((resolve, reject) => {
-          mainWriteStream.end();
-          mainWriteStream.on('finish', resolve);
-          mainWriteStream.on('error', reject);
-        });
-      }
-
-      // fsync to flush OS buffers to disk
-      const fd = await open(outputFilePath, 'r');
-      await fd.sync();
-      await fd.close();
-
-      if (Object.keys(framesOfInterest).length > 0) {
-        writeFileSync(outputShortFilePath, '');
-        const shortWriteStream = createWriteStream(outputShortFilePath, {
-          flags: 'w',
-        });
-        for (const file of validFrames) {
-          const filePath = frameRootFolder + '/' + file.name;
-          if (framesOfInterest[file.name]) {
-            await new Promise((resolve, reject) => {
-              const readStream = createReadStream(filePath);
-              readStream.pipe(shortWriteStream, { end: false });
-              readStream.on('error', reject);
-              readStream.on('end', resolve);
-            });
-            if (ignoreFull) {
-              bytesMap[file.name] = file.size;
-              totalBytes += file.size;
-            }
-            await sleep(20);
+          if (ignoreFull) {
+            bytesMap[file.name] = file.size;
+            totalBytes += file.size;
           }
+          await sleep(20);
         }
-        await new Promise((resolve, reject) => {
-          shortWriteStream.end();
-          shortWriteStream.on('finish', resolve);
-          shortWriteStream.on('error', reject);
-        });
       }
+      await new Promise((resolve, reject) => {
+        shortWriteStream.end();
+        shortWriteStream.on('finish', resolve);
+        shortWriteStream.on('error', reject);
+      });
+    }
 
-      await sleep(200);
+    await sleep(200);
 
-      // VERY IMPORTANT STEP
-      // Check file size to validate the full process
-      const { size } = await asyncStat(
-        ignoreFull ? outputShortFilePath : outputFilePath,
-      );
-      if (size !== totalBytes) {
-        throw new Error('Concatenated file size does not match totalBytes');
-      }
-    } catch (error) {
-      console.log(`Error during concatenation:`, error);
-      console.log('Waiting a bit before retrying concatenation...');
-      await sleep(retryDelay);
-      return concatFrames(
-        frames,
-        framekmName,
-        frameKm,
-        retryCount + 1,
-        frameRootFolder,
-        exifPerFrame,
-        framesOfInterest,
-        targetCustomFolder,
-        ignoreFull,
-      );
+    // VERY IMPORTANT STEP
+    // Check file size to validate the full process
+    const { size } = await asyncStat(
+      ignoreFull ? outputShortFilePath : outputFilePath,
+    );
+    if (size !== totalBytes) {
+      throw new Error(PackagingError.SizeMismatch);
     }
 
     return bytesMap;
@@ -279,7 +254,7 @@ export const concatFrames = async (
     Instrumentation.add({
       event: 'DashcamFailedPackingFrameKm',
       size: totalBytes,
-      message: JSON.stringify({ name: framekmName, reason: 'Error', error }),
+      message: JSON.stringify({ name: framekmName, reason: error }),
     });
     return concatFrames(
       frames,
