@@ -37,7 +37,7 @@ import {
 } from 'services/getFrameKmsService';
 import { closeDb } from 'sqlite';
 import { PluginService, readAndUpdatePlugins } from 'services/pluginService';
-import { GnssAuthService } from 'services/gnssAuth';
+import { BkGnssAuthService } from 'services/bkGnssAuth';
 import { NetworkLogService } from 'services/networkLogService';
 import { GetConfigService } from 'services/getConfigService';
 import { LTEFirmwareUpdateService } from 'services/lteFirmwareUpdateService';
@@ -48,6 +48,7 @@ import { isWifiDevice } from 'util/wifiModel';
 import { CleanupFramekmService } from 'services/cleanupFramekmService';
 import { PluginUpdateService } from 'services/pluginUpdateService';
 import { LogLteUsageService } from 'services/logLteUsage';
+import { LteGnssAuthService } from 'services/appGnssAuth';
 
 export async function initAppServer(): Promise<Application> {
   const app: Application = express();
@@ -149,7 +150,7 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(GetFrameKmsService);
     serviceRunner.add(PluginService);
     serviceRunner.add(NetworkLogService);
-    serviceRunner.add(GnssAuthService);
+    serviceRunner.add(BkGnssAuthService);
     serviceRunner.add(LTEFirmwareUpdateService);
     serviceRunner.add(LTEInstrumentationUploadService);
     serviceRunner.add(LogSystemctlStatus);
@@ -157,6 +158,7 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(CleanupFramekmService);
     serviceRunner.add(PluginUpdateService);
     serviceRunner.add(LogLteUsageService);
+    serviceRunner.add(LteGnssAuthService);
 
     // Execute motion model
     MotionModelController();

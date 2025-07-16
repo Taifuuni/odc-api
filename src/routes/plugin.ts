@@ -1,6 +1,6 @@
 import { BEEKEEPER_PLUGIN } from 'config/bee';
 import { Request, Response, Router } from 'express';
-import { clearGnssAuth } from 'services/gnssAuth';
+import { clearGnssAuth } from 'util/gnssAuth';
 import { getConfig, setConfig } from 'sqlite/config';
 import { getPluginState, PluginState, setPluginState } from 'sqlite/plugins';
 import { Instrumentation } from 'util/instrumentation';

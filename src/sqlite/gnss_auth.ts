@@ -1,4 +1,5 @@
-import { getSensorDb } from './index';
+import { readFileSync } from 'fs';
+import { getAsync, getSensorDb } from './index';
 import { GnssAuthRecord } from 'types/sqlite';
 import { convertTimestampToDbFormat } from 'util/index';
 
@@ -56,4 +57,49 @@ export const fetchLastNGnssAuthRecords = async (
       }
     });
   });
+};
+
+export const getGnssAuthCredentials = async () => {
+  let gnssAuth = [];
+
+  try {
+    gnssAuth = (await getAsync(
+      'SELECT buffer, buffer_hash, gnss_session_id, signature FROM gnss_auth ORDER BY id DESC LIMIT 1',
+      [],
+      await getSensorDb(),
+    )) as any[];
+  } catch (e) {
+    console.error('Error fetching gnss auth data:', e);
+  }
+
+  if (gnssAuth.length === 0) {
+    console.log('GNSS Auth - No gnss auth data found');
+    return;
+  }
+
+  if (
+    gnssAuth[0].buffer === null ||
+    gnssAuth[0].buffer_hash === null ||
+    gnssAuth[0].session_id === null ||
+    gnssAuth[0].signature === null
+  ) {
+    console.log('GNSS Auth - Missing gnss auth data fields');
+    return;
+  }
+
+  const gnssAuthPublicKeyPem = readFileSync(
+    '/data/keys/gnss_auth_pubkey.pem',
+    'utf8',
+  );
+  const base64PublicKey = Buffer.from(gnssAuthPublicKeyPem, 'utf8').toString(
+    'base64',
+  );
+
+  return {
+    gnssAuthPublicKey: base64PublicKey,
+    gnssAuthSignature: gnssAuth[0].signature,
+    gnssAuthSessionId: gnssAuth[0].gnss_session_id,
+    gnssAuthBuffer: gnssAuth[0].buffer,
+    gnssAuthBufferHash: gnssAuth[0].buffer_hash,
+  };
 };

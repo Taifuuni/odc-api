@@ -70,7 +70,7 @@ import {
   LTE_UPLOADS_LAST_HOUR,
   LTE_UPLOADS_TODAY,
 } from 'sqlite/stats';
-import { isBKEnabledAndLteDevice } from 'services/gnssAuth';
+import { isBKEnabledAndLteDevice } from 'util/gnssAuth';
 import { BASE_URL, getLTEServiceStatus } from 'util/lte';
 import { getLTEFirmwareUpdateStatus } from 'services/lteFirmwareUpdateService';
 import { callHmApi } from 'util/api';

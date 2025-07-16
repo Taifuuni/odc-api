@@ -39,7 +39,7 @@ import { getLatestGnssTime } from './lock';
 import { ICameraFile, PackagingError } from 'types';
 import { distance } from 'util/geomath';
 import { getIsLTEUploadEnabled } from 'services/getFrameKmsService';
-import { isBKEnabledAndLteDevice } from 'services/gnssAuth';
+import { isBKEnabledAndLteDevice } from 'util/gnssAuth';
 
 export const MAX_PER_FRAME_BYTES = 2 * 1000 * 1000;
 export const MIN_PER_FRAME_BYTES = 25 * 1000;

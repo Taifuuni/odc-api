@@ -1,4 +1,4 @@
-import { forceGnssLogin } from 'services/gnssAuth';
+import { forceGnssLogin } from 'services/bkGnssAuth';
 import { startPlugin, stopPlugin } from 'services/pluginService';
 import { getAsync, runAsync } from 'sqlite';
 
