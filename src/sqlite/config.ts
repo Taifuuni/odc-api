@@ -36,6 +36,7 @@ const defaultConfig: SystemConfig = {
   isBrokenImageFixForHdcsEnabled: true,
   isEndToEndTestingEnabled: false,
   isUSBRecordingEnabled: true,
+  isLowPowerModeEnabled: false,
   pluginsLocked: false,
 };
 
