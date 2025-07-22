@@ -53,6 +53,7 @@ import {
   concatFrames,
   getFrameKmTelemetry,
   prepareExifPerFrame,
+  normalizeError,
 } from 'util/framekm';
 import { Instrumentation } from 'util/instrumentation';
 import { getDeviceInfo } from 'services/deviceInfo';
@@ -487,7 +488,7 @@ export const packFrameKm = async (frameKm: FrameKM) => {
       event: 'DashcamFailedPackingFrameKm',
       message: JSON.stringify({
         name: finalBundleName || frameKmName,
-        reason: error || PackagingError.Unknown,
+        reason: normalizeError(error) || PackagingError.Unknown,
         deviceId,
         failCount: frameKmPackingErrorCounts.get(String(frameId)),
       }),

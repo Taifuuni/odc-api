@@ -254,7 +254,10 @@ export const concatFrames = async (
     Instrumentation.add({
       event: 'DashcamFailedPackingFrameKm',
       size: totalBytes,
-      message: JSON.stringify({ name: framekmName, reason: error }),
+      message: JSON.stringify({
+        name: framekmName,
+        reason: normalizeError(error),
+      }),
     });
     return concatFrames(
       frames,
@@ -383,5 +386,15 @@ export async function makeFrameKmFolder() {
     });
   } catch (e: unknown) {
     console.log(e);
+  }
+}
+
+export function normalizeError(err: unknown): string {
+  if (typeof err === 'string') return err;
+  if (err instanceof Error) return `${err.name}: ${err.message}`;
+  try {
+    return JSON.stringify(err);
+  } catch {
+    return 'Un-normalizeable error';
   }
 }
