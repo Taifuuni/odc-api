@@ -162,6 +162,41 @@ router.post('/cron', (req, res) => {
   }
 });
 
+router.get('/full_reset', async (req: Request, res: Response) => {
+  const cmds = [
+    'rm -f /data/recording/framekm/*',
+    'rm -f /data/recording/framekm_short/*',
+    'rm -f /data/recording/framekm_custom/*',
+    'rm -f /data/recording/metadata/*',
+    'rm -f /data/recording/landmarks/*',
+    'rm -f /data/recording/csv/*',
+    'rm -f /data/recording/data-logger*',
+    'rm -f /data/recording/odc-api*',
+    'rm -rf /data/redis_handler/',
+    'rm -rf /data/recording/redis_handler/',
+    'rm -f /data/recording/*.log*',
+  ];
+
+  const results: {
+    cmd: string;
+    ok: boolean;
+    output?: string;
+    error?: string;
+  }[] = [];
+
+  for (const cmd of cmds) {
+    try {
+      const output = execSync(cmd, { encoding: 'utf-8' });
+      results.push({ cmd, ok: true, output: output.trim() });
+    } catch (err: any) {
+      console.error(`full_reset failed: ${cmd}\n`, err.message);
+      results.push({ cmd, ok: false, error: err.message });
+    }
+  }
+
+  res.json({ success: true, results });
+});
+
 router.get('/log', async (req: Request, res: Response) => {
   let log = '';
   try {
