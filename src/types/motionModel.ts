@@ -63,7 +63,6 @@ export type SystemConfig = {
   isBrokenImageFixForHdcsEnabled?: boolean;
   isEndToEndTestingEnabled?: boolean;
   isUSBRecordingEnabled?: boolean;
-  isLowPowerModeEnabled?: boolean;
   pluginsLocked?: boolean;
 };
 
