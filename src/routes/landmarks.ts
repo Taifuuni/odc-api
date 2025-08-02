@@ -46,6 +46,7 @@ import {
   fetchLandmarkPositionContextById,
   deleteAllLandmarks,
   getObservation,
+  countLandmarks,
 } from 'sqlite/landmarks';
 import { Jimp } from 'jimp';
 
@@ -166,6 +167,35 @@ router.get('/', async (req, res) => {
     res.send(filterLandmarks(data));
   } catch (error) {
     res.status(500).send({ error });
+  }
+});
+
+/**
+ * GET /landmark/count
+ * @description Retrieves the number of landmarks that were first observed within a given time range.
+ * The endpoint supports two optional query parameters: `since` and `until`.
+ * - If `since` is provided, it filters landmarks observed at or after the timestamp.
+ * - If `until` is provided, it filters landmarks observed at or before the timestamp.
+ * - If neither is provided, it returns the total count of all landmarks.
+ *
+ * @queryparam {string} [since] - Optional. Lower bound (inclusive) for the unix timestamp.
+ * @queryparam {string} [until] - Optional. Upper bound (inclusive) for the unix timestamp.
+ *
+ * @returns {Object} An object containing the count of matching landmarks.
+ */
+router.get('/count', async (req, res) => {
+  try {
+    const sinceParam = req.query.since as string | undefined;
+    const untilParam = req.query.until as string | undefined;
+
+    const since = sinceParam ? parseInt(sinceParam, 10) : undefined;
+    const until = untilParam ? parseInt(untilParam, 10) : undefined;
+
+    const count = await countLandmarks(since, until);
+    res.send({ count });
+  } catch (error) {
+    console.error('Error in /landmark/count:', error);
+    res.status(500).send({ error: 'Internal server error' });
   }
 });
 

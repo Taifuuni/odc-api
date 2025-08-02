@@ -234,6 +234,44 @@ export const fetchLandmarksWithTimestampRange = async (
   });
 };
 
+export const countLandmarks = async (
+  since?: number,
+  until?: number,
+): Promise<number> => {
+  const db = await getDb();
+  let query: string;
+  const args: (number | string)[] = [];
+
+  if (since !== undefined || until !== undefined) {
+    query = `
+    SELECT COUNT(DISTINCT map_feature_id) AS count
+      FROM landmarks
+      WHERE map_feature_id IS NOT NULL
+        ${since !== undefined ? 'AND ts >= ?' : ''}
+        ${until !== undefined ? 'AND ts <= ?' : ''}
+    `;
+
+    if (since !== undefined) args.push(since);
+    if (until !== undefined) args.push(until);
+  } else {
+    query = `
+      SELECT COUNT(DISTINCT map_feature_id) AS count
+      FROM landmarks
+      WHERE map_feature_id IS NOT NULL
+    `;
+  }
+
+  return new Promise((resolve, reject) => {
+    db.get(query, args, (err, row: { count: number } | undefined) => {
+      if (err) {
+        console.error('Error fetching landmark count:', err);
+        return reject(err);
+      }
+      resolve(row?.count ?? 0);
+    });
+  });
+};
+
 export const fetchLandmarkById = async (
   id: number,
 ): Promise<(MapFeature & { ts: number }) | null> => {
