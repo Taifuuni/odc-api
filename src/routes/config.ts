@@ -19,6 +19,10 @@ import {
 
 const router = Router();
 
+// Config keys for boolean settings
+const USB_RECORDING_CONFIG_KEY = 'isUSBRecordingEnabled';
+const LOW_POWER_MODE_CONFIG_KEY = 'isLowPowerModeEnabled';
+
 router.get('/', async (req: Request, res: Response) => {
   try {
     const config = await getFullConfig();
@@ -175,6 +179,66 @@ router.get('/camera_bridge/hash', async (req: Request, res: Response) => {
     res.json({ hash: hash.trim() });
   } catch (error: unknown) {
     res.json({ error, hash: '' });
+  }
+});
+
+// USB Recording Configuration Routes
+router.post(
+  '/setIsUSBRecordingEnabled/:state',
+  async (req: Request, res: Response) => {
+    try {
+      const state = req.params.state;
+      if (state !== 'true' && state !== 'false') {
+        return res.status(400).json({ error: 'Invalid state' });
+      }
+
+      // set config table
+      await setConfig(USB_RECORDING_CONFIG_KEY, state === 'true');
+      res.json({ state: state === 'true' });
+    } catch (error) {
+      console.error('Error setting USB recording state:', error);
+      return res.status(500).json({ error: 'Internal server error' });
+    }
+  },
+);
+
+router.get('/getIsUSBRecordingEnabled', async (req: Request, res: Response) => {
+  try {
+    const state = await getConfig(USB_RECORDING_CONFIG_KEY);
+    res.json({ state });
+  } catch (error) {
+    console.error('Error getting USB recording state:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Low Power Mode Configuration Routes
+router.post(
+  '/setIsLowPowerModeEnabled/:state',
+  async (req: Request, res: Response) => {
+    try {
+      const state = req.params.state;
+      if (state !== 'true' && state !== 'false') {
+        return res.status(400).json({ error: 'Invalid state' });
+      }
+
+      // set config table
+      await setConfig(LOW_POWER_MODE_CONFIG_KEY, state === 'true');
+      res.json({ state: state === 'true' });
+    } catch (error) {
+      console.error('Error setting low power mode state:', error);
+      return res.status(500).json({ error: 'Internal server error' });
+    }
+  },
+);
+
+router.get('/getIsLowPowerModeEnabled', async (req: Request, res: Response) => {
+  try {
+    const state = await getConfig(LOW_POWER_MODE_CONFIG_KEY);
+    res.json({ state });
+  } catch (error) {
+    console.error('Error getting low power mode state:', error);
+    return res.status(500).json({ error: 'Internal server error' });
   }
 });
 
