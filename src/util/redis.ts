@@ -21,6 +21,10 @@ export enum RedisExternalModelKeys {
   REDIS_KEY_OUTPUT_QUEUE = 'EXTERNAL_MODEL_OUTPUT_QUEUE',
 }
 
+export enum RedisMapAIKeys {
+  READY = 'MAP_AI_READY',
+}
+
 // Defaults to localhost with port 6379
 const client = createClient();
 

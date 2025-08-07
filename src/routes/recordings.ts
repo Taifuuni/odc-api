@@ -15,6 +15,7 @@ import { getConfig, setConfig } from 'sqlite/config';
 import { glob } from 'glob';
 import path from 'path';
 import { promiseExec } from 'util/lte';
+import { getValueFromRedis, RedisMapAIKeys } from 'util/redis';
 
 export const tmpFrameName = 'cam0pipe.jpg';
 const VIDEO_PATH = '/data/video';
@@ -51,6 +52,16 @@ router.get('/', async (req: Request, res: Response) => {
     );
   } catch (error) {
     res.json({ error });
+  }
+});
+
+router.get('/cameraReady', async (req: Request, res: Response) => {
+  try {
+    const isReady = await getValueFromRedis(RedisMapAIKeys.READY);
+    res.json({ isReady: isReady === 'True' });
+  } catch (error) {
+    console.error('Error checking camera readiness:', error);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
