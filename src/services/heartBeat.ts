@@ -1,54 +1,30 @@
 import { exec, ExecException, spawnSync } from 'child_process';
 import {
-  CAMERA_TYPE,
   CMD,
   FIRMWARE_UPDATE_MARKER,
   GPS_LATEST_SAMPLE,
   HEALTH_MARKER_PATH,
-  isDev,
 } from 'config';
 import { existsSync, readFileSync } from 'fs';
 import { jsonrepair } from 'jsonrepair';
-import { CameraType, IService } from 'types';
-import { GNSS } from 'types/motionModel';
-import { Instrumentation } from 'util/instrumentation';
-import {
-  getLatestGnssTime,
-  isTimeSet,
-  setGnssTime,
-  setLockTime,
-  setTime,
-} from 'util/lock';
-import { isEnoughLightForGnss } from 'util/gnss';
+import { IService } from 'types';
+import { setGnssTime, setTime } from 'util/lock';
 import { BEE_COLORS, COLORS, updateLED } from '../util/led';
-import {
-  isCameraRunningOutOfSpace,
-  setIsAppConnectionRequired,
-} from './trackDownloadDebt';
+
 import * as console from 'console';
 import { isPrivateLocation } from 'util/privacy';
 import { fileExists } from 'util/index';
 import { getConfig } from 'sqlite/config';
 import { getIsLTEUploadEnabled } from './getFrameKmsService';
-import { isLTEHealthy } from 'util/lte';
 
-// let previousCameraResponse = '';
 let mostRecentPing = 0;
 let lastSuccessfulLock = 0;
 let isFirmwareUpdate = false;
 let isPreviewInProgress = false;
-let wasCameraActive = false;
-let isLock = false;
-let inARow = 0;
-let hasBeenLocked = false;
-let lostLockOnce = false;
 let isLedControlledByDashcam = true;
-let lastGpsPoint: GNSS | null = null;
 let lastTimeCheckWasPrivate = false;
-let wasTimeResolved = false;
 
 const DIM_GPS_LIGHT_DELAY = 20000;
-const GOOD_GNSS_RECORDS_TO_START_CAMERA = 10;
 
 export const setMostRecentPing = (_mostRecentPing: number) => {
   mostRecentPing = _mostRecentPing;
@@ -163,179 +139,46 @@ export const HeartBeatService: IService = {
         }
       }
 
-      if (CAMERA_TYPE === CameraType.Bee) {
-        // No need to track GPS and camera status for Bee. It's cool by itself
-        const gpsSample = await fetchGNSSLatestSample();
+      // No need to track GPS and camera status for Bee. It's cool by itself
+      const gpsSample = await fetchGNSSLatestSample();
 
-        if (gpsSample && gpsSample.time_resolved === 1) {
-          wasTimeResolved = true;
-          setGnssTime(new Date(gpsSample.utc_time).getTime());
-          setTime();
-        }
-        let gpsLED: any = null;
-        let cameraLED = BEE_COLORS.BLUE;
-
-        if (getIsLTEUploadEnabled()) {
-          cameraLED = BEE_COLORS.BLUE;
-        } else {
-          cameraLED = BEE_COLORS.WHITE;
-        }
-        // TODO: Uncomment if you want to immediately show LTE status
-        // if (!await isLTEHealthy()) {
-        //   cameraLED = BEE_COLORS.YELLOW;
-        // }
-
-        if (isGpsLock(gpsSample)) {
-          gpsLED = BEE_COLORS.BLUE;
-          lastSuccessfulLock = Date.now();
-          if (
-            await isPrivateLocation(gpsSample.latitude, gpsSample.longitude)
-          ) {
-            lastTimeCheckWasPrivate = true;
-            gpsLED = BEE_COLORS.RED;
-          } else {
-            lastTimeCheckWasPrivate = false;
-          }
-        } else {
-          if (gpsSample) {
-            const gpsLostPeriod = lastSuccessfulLock
-              ? Math.abs(Date.now() - lastSuccessfulLock)
-              : 70000;
-            if (
-              gpsLostPeriod > DIM_GPS_LIGHT_DELAY &&
-              !lastTimeCheckWasPrivate
-            ) {
-              gpsLED = BEE_COLORS.WHITE;
-            }
-          }
-        }
-        updateLED(cameraLED, gpsLED, COLORS.GREEN);
-        return;
+      if (gpsSample && gpsSample.time_resolved === 1) {
+        setGnssTime(new Date(gpsSample.utc_time).getTime());
+        setTime();
       }
-
-      const isCameraActive = await isCameraBridgeServiceActive();
-
-      if (!isCameraActive && isTimeSet() && hasBeenLocked) {
-        console.log('Starting the camera', new Date());
-        restartCamera();
-      }
-
       let gpsLED: any = null;
-      try {
-        const gpsSample = await fetchGNSSLatestSample();
-        if (isGpsLock(gpsSample)) {
-          if (gpsSample.ttff) {
-            setLockTime(gpsSample.ttff);
-          }
+      let cameraLED = BEE_COLORS.BLUE;
 
-          lastGpsPoint = { ...gpsSample };
-          lastSuccessfulLock = Date.now();
-          isLock = true;
-          inARow++;
+      if (getIsLTEUploadEnabled()) {
+        cameraLED = BEE_COLORS.BLUE;
+      } else {
+        cameraLED = BEE_COLORS.WHITE;
+      }
+      // TODO: Uncomment if you want to immediately show LTE status
+      // if (!await isLTEHealthy()) {
+      //   cameraLED = BEE_COLORS.YELLOW;
+      // }
 
-          if (inARow >= GOOD_GNSS_RECORDS_TO_START_CAMERA && !hasBeenLocked) {
-            hasBeenLocked = true;
-            Instrumentation.add({
-              event: 'GpsLock',
-              size: Number(gpsSample.ttff),
-            });
-            setTime();
-          }
-          if (hasBeenLocked && gpsSample.utc_time) {
-            setGnssTime(new Date(gpsSample.utc_time).getTime());
-          }
-          if (!wasTimeResolved && gpsSample.time_resolved === 1) {
-            wasTimeResolved = true;
-            Instrumentation.add({
-              event: 'DashcamTimeResolved',
-            });
-          }
-
-          gpsLED = COLORS.GREEN;
-        } else if (gpsSample) {
+      if (isGpsLock(gpsSample)) {
+        gpsLED = BEE_COLORS.BLUE;
+        lastSuccessfulLock = Date.now();
+        if (await isPrivateLocation(gpsSample.latitude, gpsSample.longitude)) {
+          lastTimeCheckWasPrivate = true;
+          gpsLED = BEE_COLORS.RED;
+        } else {
+          lastTimeCheckWasPrivate = false;
+        }
+      } else {
+        if (gpsSample) {
           const gpsLostPeriod = lastSuccessfulLock
             ? Math.abs(Date.now() - lastSuccessfulLock)
             : 70000;
-          if (gpsLostPeriod > DIM_GPS_LIGHT_DELAY) {
-            gpsLED = COLORS.DIM;
-            if (isCameraActive && !lostLockOnce) {
-              lostLockOnce = true;
-              hasBeenLocked = false;
-              exec(CMD.STOP_CAMERA);
-              console.log(
-                'Camera intentionally stopped cause Lock was lost once. Lets repair',
-                Date.now(),
-              );
-            }
-          }
-
-          inARow = 0;
-          isLock = false;
-
-          if (isCameraActive && (!hasBeenLocked || !isTimeSet())) {
-            exec(CMD.STOP_CAMERA);
-            console.log(
-              'Camera intentionally stopped cause Lock is not there yet or Time is not set',
-              Date.now(),
-            );
+          if (gpsLostPeriod > DIM_GPS_LIGHT_DELAY && !lastTimeCheckWasPrivate) {
+            gpsLED = BEE_COLORS.WHITE;
           }
         }
-
-        const appLED = COLORS.GREEN;
-
-        const appDisconnectionPeriod = mostRecentPing
-          ? Math.abs(Date.now() - mostRecentPing)
-          : 30000;
-
-        if (appDisconnectionPeriod < 15000) {
-          setIsAppConnectionRequired(false);
-        }
-
-        let cameraLED: any = null;
-        if (isPreviewInProgress && isDev()) {
-          cameraLED = COLORS.WHITE;
-        } else {
-          if (isCameraRunningOutOfSpace()) {
-            cameraLED = COLORS.YELLOW;
-            lastTimeCheckWasPrivate = false;
-          } else {
-            if (isCameraActive && gpsSample && isGpsLock(gpsSample)) {
-              if (
-                await isPrivateLocation(gpsSample.latitude, gpsSample.longitude)
-              ) {
-                lastTimeCheckWasPrivate = true;
-                cameraLED = COLORS.PINK;
-              } else {
-                lastTimeCheckWasPrivate = false;
-                if (isTimeSet() && lastGpsPoint?.utc_time) {
-                  if (await isEnoughLightForGnss(lastGpsPoint)) {
-                    cameraLED = COLORS.GREEN;
-                  } else {
-                    cameraLED = COLORS.DIM;
-                  }
-                } else {
-                  cameraLED = COLORS.GREEN;
-                }
-              }
-            } else {
-              if (!lastTimeCheckWasPrivate && gpsSample) {
-                cameraLED = isCameraActive ? COLORS.GREEN : COLORS.DIM;
-              }
-            }
-
-            if (!isCameraActive && wasCameraActive) {
-              console.log('CAMERA TURNED OFF!!!');
-            }
-          }
-          wasCameraActive = isCameraActive;
-        }
-
-        if (isLedControlledByDashcam) {
-          updateLED(cameraLED, gpsLED, appLED);
-        }
-      } catch (e: unknown) {
-        console.log(e);
       }
+      updateLED(cameraLED, gpsLED, COLORS.GREEN);
     } catch (e: unknown) {
       console.log('LED service failed with error', e);
     }
