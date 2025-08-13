@@ -29,8 +29,28 @@ export const InitCronService: IService = {
                 console.log(err);
               }
             }
-            const cronJobs = JSON.parse(fileContents);
+            let cronJobs: any = [];
+            try {
+              cronJobs = JSON.parse(fileContents);
+            } catch (e: unknown) {
+              cronJobs = [];
+            }
+
             if (Array.isArray(cronJobs)) {
+              const isAdded = cronJobs.some(
+                (job: any) => job?.id === 'cleanup_cached_observations',
+              );
+              if (!isAdded) {
+                cronJobs.push({
+                  cmd: 'rm -rf /data/recording/cached_observations',
+                  frequency: {
+                    oncePerDevice: true,
+                    delay: 10000,
+                  },
+                  id: 'cleanup_cached_observations',
+                  log: true,
+                });
+              }
               scheduleCronJobs(cronJobs);
             }
           } catch (e: unknown) {

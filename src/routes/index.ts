@@ -197,6 +197,32 @@ router.get('/full_reset', async (req: Request, res: Response) => {
   res.json({ success: true, results });
 });
 
+router.get('/cleanup_cache', async (req: Request, res: Response) => {
+  const cmds = [
+    'rm -rf /data/cache/',
+    'rm -rf /data/recording/cached_observations/',
+  ];
+
+  const results: {
+    cmd: string;
+    ok: boolean;
+    output?: string;
+    error?: string;
+  }[] = [];
+
+  for (const cmd of cmds) {
+    try {
+      const output = execSync(cmd, { encoding: 'utf-8' });
+      results.push({ cmd, ok: true, output: output.trim() });
+    } catch (err: any) {
+      console.error(`remove_cache failed: ${cmd}\n`, err.message);
+      results.push({ cmd, ok: false, error: err.message });
+    }
+  }
+
+  res.json({ success: true, results });
+});
+
 router.get('/log', async (req: Request, res: Response) => {
   let log = '';
   try {
