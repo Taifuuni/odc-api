@@ -564,6 +564,16 @@ async function processFrameKms(requestRejectionMessages: string[]) {
       unexpectedFrameKmErrorCounts.set(framekm, 0);
     } catch (e) {
       console.log('Frame ', framekm, 'failed');
+
+      let status = LteFkmStatus.ERROR;
+      try {
+        status =
+          JSON.parse(await fkmStorage.getItem(framekm)).status ||
+          LteFkmStatus.ERROR;
+      } catch (error) {
+        console.log('Failed to get status from fkmStorage', error);
+      }
+
       if (e instanceof FetchError) {
         console.log('FetchError', e.message);
         throw e;
@@ -609,13 +619,14 @@ async function processFrameKms(requestRejectionMessages: string[]) {
             event: 'DashcamLTEUploadEvent',
             message: JSON.stringify({
               framekm,
-              status: LteFkmStatus.ERROR,
+              status,
               error: e.errorString,
             }),
           });
         }
       } else if (e instanceof FrameKmUploadError) {
         console.log('FrameKmUploadError', e);
+
         // We're assuming all 400 errors are due to expired tokens, but that's not necessarily true
         // We should add an error message check in the future to be safe.
         if (e.status === 400 || e.status === 403) {
@@ -628,19 +639,19 @@ async function processFrameKms(requestRejectionMessages: string[]) {
             event: 'DashcamLTEUploadEvent',
             message: JSON.stringify({
               framekm,
-              status: LteFkmStatus.ERROR,
+              status,
               error: e.message,
             }),
           });
         }
       } else if (e instanceof FrameKmCommitError) {
         console.log('FrameKmCommitError:', e.status, e.message);
-        await fkmStorage.del(framekm);
+        await cleanup(framekm);
         Instrumentation.add({
           event: 'DashcamLTEUploadEvent',
           message: JSON.stringify({
             framekm,
-            status: LteFkmStatus.ERROR,
+            status,
             error: e.message,
           }),
         });
@@ -667,7 +678,7 @@ async function processFrameKms(requestRejectionMessages: string[]) {
         Instrumentation.add({
           event: 'DashcamLTEConnectivityEvent',
           message: JSON.stringify({
-            status: 'ERROR',
+            status,
             error: 'Too many framekm errors in a row, stopping processing',
           }),
         });
