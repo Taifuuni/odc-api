@@ -24,9 +24,9 @@ import {
 import {
   getAgent,
   getIPAddressForLTE,
+  isInternetHealthy,
   isLTEHealthy,
   isLTEServiceEnabled,
-  promiseExec,
   unlinkIfExists,
   uploadLogIfIntervalPassed,
 } from 'util/lte';
@@ -37,6 +37,7 @@ import { deleteFrameKmByName } from 'sqlite/framekm';
 import { MapFeature } from 'types/motionModel';
 import { packCustomFrameKm } from 'util/motionModel/packaging';
 import { isWifiDevice } from 'util/wifiModel';
+import { wifiClientEnabled } from 'util/wifiClient/wifiClientStatusHelpers';
 
 const DEFAULT_PART_SIZE = 6 * 1000 * 1000; // 6MB, smaller for less timeouts
 const LEGACY_PART_SIZE = 8 * 1000 * 1000; // 8MB, for backward compatibility with already initialised framekms
@@ -851,7 +852,7 @@ export const GetFrameKmsService: IService = {
       return;
     }
 
-    if (await isWifiDevice()) {
+    if ((await isWifiDevice()) && !(await wifiClientEnabled())) {
       isLTEUploadEnabled = false;
       return;
     }
@@ -871,7 +872,7 @@ export const GetFrameKmsService: IService = {
         return;
       }
 
-      if (!(await isLTEHealthy())) {
+      if (!(await isInternetHealthy())) {
         if (Date.now() - lastSuccessfulPing.getTime() > 5 * 60 * 1000) {
           console.log(
             'Too long since last successful ping, disabling lte uploads',

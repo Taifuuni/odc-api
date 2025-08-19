@@ -1,5 +1,3 @@
-import { promisify } from 'util';
-import { exec } from 'child_process';
 import https from 'https';
 import { promises as fs, existsSync } from 'fs';
 import { getUtcTimestampString } from 'util/index';
@@ -8,10 +6,11 @@ import { getValueFromRedis, RedisLTEKeys } from 'util/redis';
 import fetch from 'node-fetch';
 import * as os from 'os';
 import { callHmApi } from './api';
+import { isWifiClientHealthy } from 'services/wifiClientService';
+import { promiseExec } from 'util/common';
 
 export const BASE_URL = 'https://hivemapper.com';
 
-export const promiseExec = promisify(exec);
 export async function isLTEServiceEnabled() {
   try {
     await promiseExec('systemctl is-enabled lte');
@@ -19,6 +18,10 @@ export async function isLTEServiceEnabled() {
   } catch (e) {
     return false;
   }
+}
+
+export async function isInternetHealthy() {
+  return (await isLTEHealthy()) || isWifiClientHealthy();
 }
 
 export async function isLTEHealthy() {

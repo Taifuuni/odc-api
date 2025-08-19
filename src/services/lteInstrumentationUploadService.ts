@@ -1,6 +1,6 @@
 import { IService } from '../types';
 import fetch from 'node-fetch';
-import { isLTEHealthy } from 'util/lte';
+import { isInternetHealthy, isLTEHealthy } from 'util/lte';
 import { BASE_URL } from 'util/lte';
 import { Instrumentation } from 'util/instrumentation';
 import { getAnonymousID } from 'sqlite/deviceInfo';
@@ -52,7 +52,7 @@ interface BackendInstrumentation {
 }
 
 export const isUploadingInstrumentationViaLTEEnabled = async () => {
-  return (await isLTEHealthy()) && (await getAuthCookie());
+  return (await isInternetHealthy()) && (await getAuthCookie());
 };
 
 let busy = false;
@@ -64,7 +64,7 @@ export const LTEInstrumentationUploadService: IService = {
     try {
       busy = true;
 
-      if (!(await isLTEHealthy())) {
+      if (!(await isInternetHealthy())) {
         console.log('LTE instrumentation - LTE is not up, skipping');
         return;
       }

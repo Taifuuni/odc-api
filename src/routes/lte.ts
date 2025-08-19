@@ -1,7 +1,7 @@
 // LTE config and debug routes
 
 import { Router, Request, Response } from 'express';
-import { promiseExec } from 'util/lte';
+import { promiseExec } from 'util/common';
 
 const router = Router();
 

@@ -2,7 +2,7 @@ import { IService } from '../types';
 import fs, { WriteStream } from 'fs';
 import crypto from 'crypto';
 import fetch from 'node-fetch';
-import { getAgent, isLTEHealthy, promiseExec } from 'util/lte';
+import { getAgent, isInternetHealthy, isLTEHealthy } from 'util/lte';
 import FirmwareManager, { InstallStatus } from 'util/firmware';
 import { API_VERSION, LTE_FIRMWARE_ROOT } from 'config';
 import { Instrumentation } from 'util/instrumentation';
@@ -15,6 +15,7 @@ import {
   versionFromUrl,
 } from 'util/lteFirmware';
 import { getLoginInfo } from './getFrameKmsService';
+import { promiseExec } from 'util/common';
 
 const lteFirmwareUpdateStatus: LTEFirmwareUpdateStatus = {
   currentFirmware: 'unknown',
@@ -394,7 +395,7 @@ export const LTEFirmwareUpdateService: IService = {
         return;
       }
 
-      if (!(await isLTEHealthy())) {
+      if (!(await isInternetHealthy())) {
         console.log('LTE is not up, skipping firmware update check');
         return;
       }

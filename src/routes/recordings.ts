@@ -8,13 +8,11 @@ import {
   getQuality,
 } from '../util';
 import { CameraType, ICameraFile } from '../types';
-import { ExecException, execSync } from 'child_process';
-import { Instrumentation } from 'util/instrumentation';
 import { getLatestImageMetadata } from 'util/imageViewer';
 import { getConfig, setConfig } from 'sqlite/config';
 import { glob } from 'glob';
 import path from 'path';
-import { promiseExec } from 'util/lte';
+import { promiseExec } from 'util/common';
 import { getValueFromRedis, RedisMapAIKeys } from 'util/redis';
 
 export const tmpFrameName = 'cam0pipe.jpg';

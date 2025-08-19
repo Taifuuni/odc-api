@@ -93,6 +93,7 @@ const VALID_DASHCAM_EVENTS = new Set([
   'DashcamPluginUpdateSuccess',
   'DashcamLTEUsage',
   'DashcamLTEUsageOverflow',
+  'DashcamWifiClientResetError',
 ]);
 
 async function readLastProcessMetrics(

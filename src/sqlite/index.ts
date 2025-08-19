@@ -272,6 +272,7 @@ export const initialise = async (db: Database): Promise<void> => {
     await createFrameTable(db);
     await createLTEUploadTable(db);
     await createConfigurationTable(db);
+    await createPrivateConfigurationTable(db);
     await createDeviceInfoTable(db);
     await createStatsTable(db);
     await createPluginsTable(db);
@@ -482,6 +483,26 @@ export const createConfigurationTable = async (
     throw error;
   }
 };
+
+export const createPrivateConfigurationTable = async (
+  db?: Database,
+): Promise<void> => {
+  const createTableSQL = `
+    CREATE TABLE IF NOT EXISTS privateConfig (
+      key TEXT PRIMARY KEY NOT NULL,
+      value TEXT
+    );`;
+  try {
+    await runSchemaAsync(createTableSQL, db);
+  } catch (error) {
+    console.error(
+      'Error during initialization of the private config table:',
+      error,
+    );
+    throw error;
+  }
+};
+
 export const createDeviceInfoTable = async (db?: Database): Promise<void> => {
   const createTableSQL = `
     CREATE TABLE IF NOT EXISTS deviceInfo (

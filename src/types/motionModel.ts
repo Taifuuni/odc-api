@@ -1,4 +1,5 @@
 import { ICameraFile } from 'types';
+import { WifiClientSecurity } from './wifiClient';
 
 export type Dilution = {
   xdop: number;
@@ -65,6 +66,16 @@ export type SystemConfig = {
   isUSBRecordingEnabled?: boolean;
   isLowPowerModeEnabled?: boolean;
   pluginsLocked?: boolean;
+};
+
+export type PrivateSystemConfig = {
+  wifiClientSettings?: {
+    ssid: string;
+    password: string;
+    enabled: boolean;
+    security: WifiClientSecurity;
+    freq: number;
+  };
 };
 
 export type GNSS = {

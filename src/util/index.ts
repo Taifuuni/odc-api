@@ -687,6 +687,28 @@ export async function runCommand(cmd: string, args: (string | number)[] = []) {
   });
 }
 
+export async function promiseWithTimeoutV2<T>(
+  racePromise: Promise<T>,
+  timeout: number,
+  errorMessage = 'Operation timed out',
+): Promise<T> {
+  let timer: NodeJS.Timeout | null = null;
+
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(errorMessage));
+    }, timeout);
+  });
+
+  try {
+    return await Promise.race([racePromise, timeoutPromise]);
+  } finally {
+    if (timer !== null) {
+      clearTimeout(timer);
+    }
+  }
+}
+
 export async function spawnProcess(
   cmd: string,
   args: string[],

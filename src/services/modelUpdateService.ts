@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import fetch from 'node-fetch';
 import { IService } from '../types';
-import { isLTEHealthy, getAgent } from 'util/lte';
+import { isLTEHealthy, getAgent, isInternetHealthy } from 'util/lte';
 import { updatablePlugins } from './pluginService';
 import {
   isUpdatablePluginEnabled,
@@ -47,7 +47,7 @@ export const deployModels = async (entries: ModelEntry[]) => {
 export const ModelUpdateService: IService = {
   interval: 120000,
   execute: async () => {
-    if (!(await isLTEHealthy())) {
+    if (!(await isInternetHealthy())) {
       console.log('LTE unhealthy, skipping model updates');
       return;
     }

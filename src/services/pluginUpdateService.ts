@@ -1,5 +1,5 @@
 import { getAllPluginsForState, PluginState } from 'sqlite/plugins';
-import { getAgent, isLTEHealthy, promiseExec } from 'util/lte';
+import { getAgent, isInternetHealthy } from 'util/lte';
 import { IService } from '../types';
 import { createHash } from 'crypto';
 import fetch from 'node-fetch';
@@ -7,6 +7,7 @@ import fs from 'fs';
 import path from 'path';
 import { updatablePlugins, PluginConfig } from './pluginService';
 import { Instrumentation } from 'util/instrumentation';
+import { promiseExec } from 'util/common';
 
 export const PLUGIN_CHECK_URL = 'https://beemaps.com/api/plugins';
 
@@ -91,7 +92,7 @@ export const PluginUpdateService: IService = {
         pluginTempPath,
       } = getPathsForPlugin(plugin);
 
-      if (!(await isLTEHealthy())) {
+      if (!(await isInternetHealthy())) {
         console.log(
           'LTE is not healthy, skipping external update service execution',
         );
