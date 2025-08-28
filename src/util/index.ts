@@ -436,6 +436,33 @@ export const getSystemTemp = async () => {
   }
 };
 
+export const getCmaUsed = async (): Promise<number> => {
+  try {
+    // read the whole /proc/meminfo
+    const meminfo = await promises.readFile('/proc/meminfo', 'utf8');
+    let totalKb = 0;
+    let freeKb = 0;
+
+    for (const line of meminfo.split('\n')) {
+      if (line.startsWith('CmaTotal:')) {
+        totalKb = parseInt(line.split(/\s+/)[1], 10);
+      } else if (line.startsWith('CmaFree:')) {
+        freeKb = parseInt(line.split(/\s+/)[1], 10);
+      }
+    }
+
+    if (totalKb === 0) {
+      throw new Error('CMA total not found in /proc/meminfo');
+    }
+
+    const usedKb = totalKb - freeKb;
+    return (usedKb / totalKb) * 100;
+  } catch (err) {
+    console.error('Error reading CMA info:', err);
+    return 0;
+  }
+};
+
 export const getCpuLoad = (callback: (load: number) => void) => {
   try {
     // Temporarilu disable CPU load check till we have optimal tool for this

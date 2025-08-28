@@ -111,6 +111,10 @@ export type FrameKmRecord = {
   postponed?: number;
   orientation?: number;
   error?: string;
+  distance_traveled_m?: number;
+  metrics?: string;
+  model_hashes?: string;
+  version?: string;
 };
 
 export type ErrorRecord = {

@@ -89,10 +89,17 @@ const VALID_DASHCAM_EVENTS = new Set([
   'DashcamBKInstructionStatus',
   'DashcamBKPluginStatus',
   'DashcamFrameKmCleanupSuccess',
+  'DashcamSanitisedFrameKms',
   'DashcamFrameKmCleanupFailure',
   'DashcamPluginUpdateSuccess',
+  'DashcamPipelineMetrics',
+  'DashcamMapAiStarted',
+  'DashcamMapAiShutdown',
+  'DashcamUnsyncFramesDetected',
+  'DashcamVideoEnabled',
   'DashcamLTEUsage',
   'DashcamLTEUsageOverflow',
+  'DashcamMapAiKilled',
   'DashcamWifiClientResetError',
 ]);
 
@@ -212,12 +219,6 @@ export class InstrumentationClass {
         try {
           await runAsync(insertSQL, params);
           console.info(`Event logged: ${record.event}`);
-          if (record.event === 'DashcamFailedPackingFrameKm') {
-            console.debug(
-              'DashcamFailedPackingFrameKm details:',
-              record.message,
-            );
-          }
         } catch (error) {
           console.error('Failed to insert instrumentation record:', error);
         }

@@ -1,11 +1,9 @@
 import https from 'https';
 import { promises as fs, existsSync } from 'fs';
-import { getUtcTimestampString } from 'util/index';
 import { getValueFromRedis, RedisLTEKeys } from 'util/redis';
+import { uploadFileToS3 } from './fileUpload';
 
-import fetch from 'node-fetch';
 import * as os from 'os';
-import { callHmApi } from './api';
 import { isWifiClientHealthy } from 'services/wifiClientService';
 import { promiseExec } from 'util/common';
 
@@ -54,19 +52,31 @@ export function getIPAddressForLTE() {
 
 export function getAgent() {
   const localIP = getIPAddressForLTE();
+
+  // Optimized agent configuration for upload performance
+  const agentOptions = {
+    localAddress: localIP || undefined,
+    keepAlive: true,
+    keepAliveMsecs: 30000,
+    maxSockets: 10,
+    maxFreeSockets: 5,
+    timeout: 60000,
+    freeSocketTimeout: 15000,
+  };
+
   if (localIP) {
-    return new https.Agent({ localAddress: localIP });
+    return new https.Agent(agentOptions);
   } else {
     console.error('Could not determine current wwan0 IP address.');
-    return new https.Agent();
+    return new https.Agent(agentOptions);
   }
 }
 
 export async function unlinkIfExists(filepath: string) {
   try {
     await fs.unlink(filepath);
-  } catch (e: any) {
-    if (e.code !== 'ENOENT') {
+  } catch (e: unknown) {
+    if (e && typeof e === 'object' && 'code' in e && e.code !== 'ENOENT') {
       throw e;
     }
   }
@@ -74,8 +84,8 @@ export async function unlinkIfExists(filepath: string) {
 
 let lastUploadLogTimestamp = 0;
 
-export async function uploadLogIfIntervalPassed(
-  filePath: string,
+export async function uploadLogsIfIntervalPassed(
+  logs: string[],
   intervalMs: number,
 ): Promise<boolean> {
   const currentTime = Date.now();
@@ -85,63 +95,43 @@ export async function uploadLogIfIntervalPassed(
   ) {
     lastUploadLogTimestamp = currentTime;
 
-    try {
-      const companionDebugUrl = '/companion/debug/';
-      let logFileContent = await fs.readFile(filePath, { encoding: 'utf-8' });
+    for (const log of logs) {
+      try {
+        const logFilePath = '/data/recording/' + log;
 
-      let distFileName = `odc-api-${getUtcTimestampString()}.log`;
-      let response = await callHmApi(companionDebugUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          log: logFileContent,
-          folder: 'bee',
-          name: distFileName,
-        }),
-      });
+        // Upload the main log file
+        const result = await uploadFileToS3(logFilePath, log, 'bee');
 
-      if (!response.ok) {
-        console.log(
-          `uploadLog status: ${response.status}, statusText: ${response.statusText}`,
-        );
-        return false;
-      } else {
-        console.log(
-          `Successfully uploaded  ${filePath} to bee/${distFileName}`,
-        );
-        const prevFilePath = filePath + '.1';
-        if (existsSync(prevFilePath)) {
-          logFileContent = await fs.readFile(prevFilePath, {
+        if (!result.success) {
+          console.log(`uploadLog failed for ${log}: ${result.error}`);
+          return false;
+        } else {
+          // Clear the log file after successful upload
+          await fs.writeFile(logFilePath, '', {
             encoding: 'utf-8',
           });
+          console.log(`Successfully uploaded ${log}`);
 
-          distFileName += '.1';
-          response = await callHmApi(companionDebugUrl, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              log: logFileContent,
-              folder: 'bee',
-              name: distFileName,
-            }),
-          });
-          if (response.ok) {
-            console.log(
-              `Successfully uploaded  ${prevFilePath} to bee/${distFileName}`,
+          // Handle .1 file if it exists
+          const prevFilePath = logFilePath + '.1';
+          if (existsSync(prevFilePath)) {
+            const prevResult = await uploadFileToS3(
+              prevFilePath,
+              log + '.1',
+              'bee',
             );
-            unlinkIfExists(prevFilePath);
+
+            if (prevResult.success) {
+              console.log(`Successfully uploaded ${log}.1`);
+              unlinkIfExists(prevFilePath);
+            }
           }
         }
+      } catch (e: unknown) {
+        console.log('Error uploading log', log, e);
       }
-      return true;
-    } catch (e: unknown) {
-      console.log('Error uploading log', e);
-      return false;
     }
+    return true;
   }
   return false;
 }

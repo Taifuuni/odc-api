@@ -28,7 +28,7 @@ import {
   isLTEHealthy,
   isLTEServiceEnabled,
   unlinkIfExists,
-  uploadLogIfIntervalPassed,
+  uploadLogsIfIntervalPassed,
 } from 'util/lte';
 import { Instrumentation } from 'util/instrumentation';
 import { statSync } from 'fs';
@@ -335,6 +335,7 @@ async function postFrameKmRequest(framekm_name: string) {
       keyframeDistance: metadata.bundle.keyframeDistance,
       resolution: metadata.bundle.resolution,
       privacyModelHash: metadata.bundle.privacyModelHash,
+      modelHashes: metadata.bundle.modelHashes,
       deviceId: metadata.bundle.deviceId,
       uploadedWithBeeLTE: true,
     },
@@ -892,10 +893,11 @@ export const GetFrameKmsService: IService = {
         return;
       }
 
-      await uploadLogIfIntervalPassed(
-        WEBSERVER_LOG_PATH,
-        ODC_API_LOG_INTERVAL_MS,
-      );
+      // TODO: Enable back either for CTP, or by request handshake
+      // await uploadLogsIfIntervalPassed(
+      //   ['odc-api.log', 'map-ai.log'],
+      //   ODC_API_LOG_INTERVAL_MS,
+      // );
 
       const requestRejectionMessages = await getFrameKmUploadRejections();
       if (requestRejectionMessages.length === 0) {

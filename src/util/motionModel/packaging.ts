@@ -46,6 +46,7 @@ import {
   getQuality,
   getCpuUsage,
   getSystemTemp,
+  getCmaUsed,
 } from 'util/index';
 import {
   MAX_PER_FRAME_BYTES,
@@ -80,6 +81,10 @@ const asyncStat = promisify(stat);
 const AVG_MIN_FRAME_SIZE = 45 * 1024;
 
 let prevPackedFrameKm: FrameKmRecord | null = null;
+let prevDistanceTraveledM: number | undefined = undefined;
+
+let prevCustomPackedFrameKm: FrameKmRecord | null = null;
+let prevCustomDistanceTraveledM: number | undefined = undefined;
 
 const INTEGRITY_CHECK_RESULT = {
   DOES_NOT_EXIST: '[Integrity check] Metadata file does not exist',
@@ -97,13 +102,14 @@ export const packCustomFrameKm = async (
   frameIndexes: number[],
   id: number,
 ): Promise<boolean> => {
+  const frameKm = await getFrameKmByName(frameKmName);
+  if (!frameKm || !frameKm.length) {
+    console.log('FrameKM not found');
+    return false;
+  }
+  const deviceId = await getAnonymousID();
+  const frameKmId = frameKm[0].fkm_id;
   try {
-    const frameKm = await getFrameKmByName(frameKmName);
-    if (!frameKm || !frameKm.length) {
-      console.log('FrameKM not found');
-      return false;
-    }
-    const frameKmId = frameKm[0].fkm_id;
     const framesFolder = join(
       UNPROCESSED_FRAMEKM_ROOT_FOLDER,
       String(frameKmId),
@@ -116,11 +122,13 @@ export const packCustomFrameKm = async (
       return false;
     }
     // unduplicating
-    frameIndexes = [...new Set(frameIndexes)];
+    const frameIndexesSet: Set<number> = new Set(frameIndexes);
+
+    const start = frameKm[0].time || getLatestGnssTime();
 
     const framesOfInterest: { [key: string]: boolean } = {};
     frameKm.forEach((frame, i) => {
-      if (frameIndexes.includes(i)) {
+      if (frameIndexesSet.has(i)) {
         framesOfInterest[frame.image_name] = true;
         frame.hasImage = true;
       }
@@ -139,15 +147,65 @@ export const packCustomFrameKm = async (
       ),
       30000,
     );
-    if (Object.keys(bytesMap).length === frameIndexes.length) {
+    if (Object.keys(bytesMap).length === frameIndexesSet.size) {
+      // Calculate total bytes and average frame size
+      const totalBytes = (Object.values(bytesMap) as number[]).reduce(
+        (acc: number, curr: number) => acc + curr,
+        0,
+      );
+      const numFrames = frameIndexesSet.size;
+
+      // Get telemetry data
+      let framekmTelemetry: FrameKMTelemetry = {
+        systemtime: getLatestGnssTime(),
+      };
+      try {
+        framekmTelemetry = await promiseWithTimeout(
+          getFrameKmTelemetry(framesFolder, frameKm),
+          5000,
+        );
+      } catch (error: unknown) {
+        console.log('Error getting telemetry', error);
+      }
+
+      // Get system metrics
+      const temperature = await getSystemTemp();
+
+      // Calculate distance tracking (matching packFrameKm logic)
+      const curDistanceTraveledM = frameKm[0].distance_traveled_m || 0;
+      const endDistanceTraveledM =
+        frameKm[frameKm.length - 1].distance_traveled_m || 0;
+      const distanceTraveledMGap =
+        curDistanceTraveledM !== 0 && prevCustomDistanceTraveledM != null
+          ? curDistanceTraveledM - prevCustomDistanceTraveledM
+          : undefined;
+
       Instrumentation.add({
         event: 'DashcamCustomPackagingSuccess',
+        size: totalBytes,
         message: JSON.stringify({
           name: frameKmName,
           frameKmId: id,
           length: frameKm.length,
+          numFrames,
+          dx: frameKm[0].dx,
+          deviceId,
+          temperature,
+          avgFrameSize: totalBytes / numFrames,
+          duration: getLatestGnssTime() - start,
+          usbInserted: getUsbState(),
+          metrics: getAverageMetrics(frameKm),
+          ...framekmTelemetry,
+          prevPackedFrameKmLat: prevCustomPackedFrameKm?.latitude ?? null,
+          prevPackedFrameKmLon: prevCustomPackedFrameKm?.longitude ?? null,
+          distanceTraveledM: endDistanceTraveledM - curDistanceTraveledM,
+          distanceTraveledMGap: distanceTraveledMGap ?? null,
         }),
       });
+
+      // Update the previous packed frame for next iteration
+      prevCustomPackedFrameKm = frameKm[frameKm.length - 1];
+      prevCustomDistanceTraveledM = endDistanceTraveledM;
       return true;
     } else {
       Instrumentation.add({
@@ -155,9 +213,11 @@ export const packCustomFrameKm = async (
         message: JSON.stringify({
           name: frameKmName,
           frameKmId: id,
-          frameIndexes,
+          frameIndexes: frameIndexes,
+          frameCount: frameIndexes.length,
           length: frameKm.length,
           packed: Object.keys(bytesMap).length,
+          deviceId,
         }),
       });
       return false;
@@ -168,8 +228,11 @@ export const packCustomFrameKm = async (
       event: 'DashcamCustomPackagingError',
       message: JSON.stringify({
         name: frameKmName,
-        frameIndexes,
-        error,
+        reason: normalizeError(error) || PackagingError.Unknown,
+        failCount: frameKmPackingErrorCounts.get(String(frameKmId)),
+        frameIndexes: frameIndexes,
+        frameCount: frameIndexes.length,
+        deviceId,
       }),
     });
     return false;
@@ -185,8 +248,9 @@ export const packFrameKm = async (frameKm: FrameKM) => {
   let finalBundleName: string | undefined;
   let frameKmName: string | undefined;
   const deviceId = await getAnonymousID();
+  const frameKmId = frameKm[0].fkm_id;
+
   try {
-    const frameKmId = frameKm[0].fkm_id;
     frameKmName = await getFrameKmName(frameKmId);
     finalBundleName = frameKmName + '_' + frameKm.length + '_0';
     const framesFolder = join(
@@ -221,7 +285,7 @@ export const packFrameKm = async (frameKm: FrameKM) => {
         frameKmName,
         errorFrame.error,
       );
-      await postponeFrameKm(errorFrame.fkm_id);
+      // await postponeFrameKm(errorFrame.fkm_id);
       Instrumentation.add({
         event: 'DashcamMLPostponed',
         size: frameKm.length,
@@ -230,7 +294,7 @@ export const packFrameKm = async (frameKm: FrameKM) => {
           name: frameKmName,
         }),
       });
-      return;
+      // return;
     }
     const frameNameSet: Set<string> = new Set();
     for (const frame of frameKm) {
@@ -339,6 +403,7 @@ export const packFrameKm = async (frameKm: FrameKM) => {
             numFrames,
             totalBytes,
             deviceId,
+            cmaUsed: await getCmaUsed(),
           }),
         });
         if (numFrames > 10 && CAMERA_TYPE === CameraType.HdcS) {
@@ -454,6 +519,16 @@ export const packFrameKm = async (frameKm: FrameKM) => {
           console.log('Error getting telemetry', error);
         }
         const temperature = await getSystemTemp();
+        const curDistanceTraveledM = frameKm[0].distance_traveled_m || 0;
+        const endDistanceTraveledM =
+          frameKm[frameKm.length - 1].distance_traveled_m || 0;
+        const distanceTraveledMGap =
+          curDistanceTraveledM !== 0 && prevDistanceTraveledM != null
+            ? curDistanceTraveledM - prevDistanceTraveledM
+            : undefined;
+
+        const cmaUsed = await getCmaUsed();
+
         Instrumentation.add({
           event: 'DashcamPackedFrameKm',
           size: totalBytes,
@@ -466,13 +541,18 @@ export const packFrameKm = async (frameKm: FrameKM) => {
             avgFrameSize: totalBytes / numFrames,
             duration: getLatestGnssTime() - start,
             usbInserted: getUsbState(),
+            cmaUsed,
             metrics: getAverageMetrics(frameKm),
             ...framekmTelemetry,
             prevPackedFrameKmLat: prevPackedFrameKm?.latitude ?? null,
             prevPackedFrameKmLon: prevPackedFrameKm?.longitude ?? null,
+            distanceTraveledM: endDistanceTraveledM - curDistanceTraveledM,
+            distanceTraveledMGap: distanceTraveledMGap ?? null,
+            version: frameKm[0].version,
           }),
         });
         prevPackedFrameKm = frameKm[frameKm.length - 1];
+        prevDistanceTraveledM = endDistanceTraveledM;
       }
     }
     await markAsPacked(frameKm[0].fkm_id, lastPackedClock, finalBundleName);
@@ -480,9 +560,8 @@ export const packFrameKm = async (frameKm: FrameKM) => {
     frameKmPackingErrorCounts.delete(String(frameKm[0].fkm_id));
   } catch (error: unknown) {
     // In the catch block, record the failure for this FrameKM.
-    const frameId = frameKm[0].fkm_id;
-    const currentCount = frameKmPackingErrorCounts.get(String(frameId)) || 0;
-    frameKmPackingErrorCounts.set(String(frameId), currentCount + 1);
+    const currentCount = frameKmPackingErrorCounts.get(String(frameKmId)) || 0;
+    frameKmPackingErrorCounts.set(String(frameKmId), currentCount + 1);
 
     Instrumentation.add({
       event: 'DashcamFailedPackingFrameKm',
@@ -490,16 +569,17 @@ export const packFrameKm = async (frameKm: FrameKM) => {
         name: finalBundleName || frameKmName,
         reason: normalizeError(error) || PackagingError.Unknown,
         deviceId,
-        failCount: frameKmPackingErrorCounts.get(String(frameId)),
+        failCount: frameKmPackingErrorCounts.get(String(frameKmId)),
+        cmaUsed: await getCmaUsed(),
       }),
     });
 
     // If failed 3 times, delete the FrameKM.
-    if (frameKmPackingErrorCounts.get(String(frameId))! >= 3) {
+    if (frameKmPackingErrorCounts.get(String(frameKmId))! >= 3) {
       console.log(
-        `FrameKM ${frameId} failed packing ${frameKmPackingErrorCounts.get(String(frameId))} times. Deleting framekm.`,
+        `FrameKM ${frameKmId} failed packing ${frameKmPackingErrorCounts.get(String(frameKmId))} times. Deleting framekm.`,
       );
-      await deleteFrameKm(frameId);
+      await deleteFrameKm(frameKmId);
     }
 
     try {
@@ -779,8 +859,13 @@ export const getAverageMetrics = (framesMetadata: FrameKM) => {
     cno: 0,
     speed: 0,
   };
+
+  const customMetricsSum: Record<string, number> = {};
+  const customMetricsCount: Record<string, number> = {};
+
   for (let i = 0; i < framesMetadata.length; i++) {
     const m: FrameKmRecord = framesMetadata[i];
+
     metrics.pdop += m.pdop;
     metrics.hdop += m.hdop;
     metrics.vdop += m.vdop;
@@ -789,9 +874,26 @@ export const getAverageMetrics = (framesMetadata: FrameKM) => {
     metrics.eph += m.eph;
     metrics.cno += m.cno || 0;
     metrics.speed += m.speed;
+
+    if (m.metrics) {
+      try {
+        const parsed = JSON.parse(m.metrics);
+        for (const [key, value] of Object.entries(parsed)) {
+          if (typeof value === 'number') {
+            customMetricsSum[key] = (customMetricsSum[key] || 0) + value;
+            customMetricsCount[key] = (customMetricsCount[key] || 0) + 1;
+          }
+        }
+      } catch (e) {
+        // ignore invalid JSON
+        console.log('Error parsing custom metrics:', e);
+      }
+    }
   }
+
   const numFrames = framesMetadata.length || 1;
-  return {
+
+  const baseAverages: Record<string, number> = {
     pdop: metrics.pdop / numFrames,
     hdop: metrics.hdop / numFrames,
     vdop: metrics.vdop / numFrames,
@@ -801,6 +903,14 @@ export const getAverageMetrics = (framesMetadata: FrameKM) => {
     cno: metrics.cno / numFrames,
     speed: metrics.speed / numFrames,
   };
+
+  // compute averages for dynamic metrics and add to return
+  for (const [key, sum] of Object.entries(customMetricsSum)) {
+    const count = customMetricsCount[key] || 1;
+    baseAverages[key] = sum / count;
+  }
+
+  return baseAverages;
 };
 
 const CLASS_NAMES = [
@@ -824,6 +934,8 @@ export const packMetadata = async (
   let numBytesShort = 0;
   const validatedFrames: FramesMetadata[] = [];
   let privacyModelHash = undefined;
+  let modelHashes = undefined;
+  let modelHashesJson: Record<string, string> = {};
 
   for (let i = 0; i < framesMetadata.length; i++) {
     const m: FrameKmRecord = framesMetadata[i];
@@ -859,7 +971,12 @@ export const packMetadata = async (
       validatedFrames.push(frame);
       prevFrame = { ...m };
 
-      privacyModelHash = m.ml_model_hash || undefined;
+      if (m.ml_model_hash) {
+        privacyModelHash = m.ml_model_hash;
+      }
+      if (m.model_hashes) {
+        modelHashes = m.model_hashes;
+      }
       numBytes += bytes;
       if (m.hasImage) {
         numBytesShort += bytes;
@@ -886,6 +1003,14 @@ export const packMetadata = async (
     } catch (e: unknown) {
       console.log(e);
     }
+    if (modelHashes) {
+      try {
+        modelHashesJson = JSON.parse(modelHashes || '{}');
+      } catch (e: unknown) {
+        console.log('Error parsing model hashes', e);
+        modelHashesJson = {};
+      }
+    }
 
     const metadataJSON = {
       bundle: {
@@ -907,6 +1032,9 @@ export const packMetadata = async (
         roll: 0,
         yaw,
         landmarks: countUniqueMapFeatures(landmarks),
+        modelHashes: Object.keys(modelHashesJson).length
+          ? modelHashesJson
+          : undefined,
         gnssAuthBuffer: gnssAuth?.buffer,
         gnssAuthBufferMessageNum: gnssAuth?.buffer_message_num,
         gnssAuthBufferHash: gnssAuth?.buffer_hash,
@@ -937,3 +1065,13 @@ export const packMetadata = async (
     return [];
   }
 };
+
+function getMetric<T = any>(frame: FrameKmRecord, key: string): T | undefined {
+  if (!frame.metrics) return undefined;
+  try {
+    const obj = JSON.parse(frame.metrics);
+    return obj[key];
+  } catch {
+    return undefined;
+  }
+}

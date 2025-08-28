@@ -309,6 +309,14 @@ export const performSoftMigrations = async (db?: Database): Promise<void> => {
     `ALTER TABLE packed_framekms ADD COLUMN packed INTEGER DEFAULT 0;`,
     `ALTER TABLE framekms ADD COLUMN name TEXT;`,
     `ALTER TABLE packed_framekms ADD COLUMN name TEXT;`,
+    `ALTER TABLE framekms ADD COLUMN distance_traveled_m REAL DEFAULT 0;`,
+    `ALTER TABLE packed_framekms ADD COLUMN distance_traveled_m REAL DEFAULT 0;`,
+    `ALTER TABLE framekms ADD COLUMN metrics TEXT;`,
+    `ALTER TABLE packed_framekms ADD COLUMN metrics TEXT;`,
+    `ALTER TABLE framekms ADD COLUMN model_hashes TEXT;`,
+    `ALTER TABLE packed_framekms ADD COLUMN model_hashes TEXT;`,
+    `ALTER TABLE framekms ADD COLUMN version TEXT;`,
+    `ALTER TABLE packed_framekms ADD COLUMN version TEXT;`,
     // Add more ALTER TABLE commands here as needed
   ];
 
@@ -388,7 +396,8 @@ export const createFrameKMTable = async (
     postponed INTEGER DEFAULT 0,
     landmarks_processed INTEGER DEFAULT 1,
     orientation INTEGER DEFAULT 1,
-    error TEXT
+    error TEXT,
+    version TEXT
   );`;
   try {
     await runSchemaAsync(createTableSQL, db);

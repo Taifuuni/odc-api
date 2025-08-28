@@ -40,6 +40,7 @@ import { ICameraFile, PackagingError } from 'types';
 import { distance } from 'util/geomath';
 import { getIsLTEUploadEnabled } from 'services/getFrameKmsService';
 import { isBKEnabledAndLteDevice } from 'util/gnssAuth';
+import { anyPrivateZones, isPrivateLocation } from './privacy';
 
 export const MAX_PER_FRAME_BYTES = 2 * 1000 * 1000;
 export const MIN_PER_FRAME_BYTES = 25 * 1000;
@@ -170,6 +171,12 @@ export const concatFrames = async (
           // re-map relations with landmarks
           bytesMap.lastPackedClock = prevFrame.clock || 0;
           break;
+        }
+      }
+      if (frame && anyPrivateZones()) {
+        if (await isPrivateLocation(frame.latitude, frame.longitude)) {
+          console.log('PRIVATE ZONE. Ignored');
+          continue;
         }
       }
       framesWithValidatedDistance.push(file);

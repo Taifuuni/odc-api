@@ -49,6 +49,7 @@ import { CleanupFramekmService } from 'services/cleanupFramekmService';
 import { PluginUpdateService } from 'services/pluginUpdateService';
 import { LogLteUsageService } from 'services/logLteUsage';
 import { LteGnssAuthService } from 'services/appGnssAuth';
+import { CheckForLogRequestsService } from 'services/checkForLogRequests';
 
 export async function initAppServer(): Promise<Application> {
   const app: Application = express();
@@ -144,7 +145,6 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(LoadPrivacyService);
     serviceRunner.add(UsbStateCheckService);
     serviceRunner.add(SetSwappinessService);
-    // serviceRunner.add(StartObjectDetection);
     serviceRunner.add(LogDbFileSize);
     serviceRunner.add(CommitFirmwareVersion);
     serviceRunner.add(GetFrameKmsService);
@@ -159,9 +159,11 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(PluginUpdateService);
     serviceRunner.add(LogLteUsageService);
     serviceRunner.add(LteGnssAuthService);
+    serviceRunner.add(CheckForLogRequestsService);
 
-    // Execute motion model
-    MotionModelController();
+    // Map AI v2 hosts motion model and frame selection via Sensor Fusion + Map AI redis communication
+    // MotionModelController();
+
     // Execute non-blocking framekm packaging
     FrameKmPackagingController();
 

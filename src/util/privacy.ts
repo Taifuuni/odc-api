@@ -67,6 +67,10 @@ export const isPrivateLocation = async (
   return false;
 };
 
+export const anyPrivateZones = () => {
+  return !!privateZones;
+};
+
 //Points are formatted as [lon, lat, radius]
 export const setPrivateZones = (points: [number, number, number][]) => {
   privateZones = new KDBush(points.length);
