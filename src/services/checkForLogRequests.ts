@@ -34,12 +34,15 @@ interface PendingLogRequestsResponse {
 export const CheckForLogRequestsService: IService = {
   execute: async () => {
     try {
-      console.log('Checking for pending log requests from HM API...');
-
-      const response = await callHmApi('/companion/logRequest/pending', {
-        method: 'GET',
-        headers: { 'Content-Type': 'application/json' },
-      });
+      const response = await callHmApi(
+        '/companion/logRequest/pending',
+        {
+          method: 'GET',
+          headers: { 'Content-Type': 'application/json' },
+        },
+        false,
+        0,
+      );
 
       if (!response.ok) {
         console.error(
@@ -51,11 +54,9 @@ export const CheckForLogRequestsService: IService = {
       const jsonData: any = await response.json();
       const data: PendingLogRequestsResponse =
         jsonData as PendingLogRequestsResponse;
-      console.log('Pending log requests:', data);
-      console.log(`Found ${data.count} pending log requests`);
+      console.log(`Found ${data.count} pending log requests:`, data);
 
       if (data.count === 0) {
-        console.log('No pending log requests to process');
         return;
       }
 
@@ -105,18 +106,13 @@ async function processLogRequest(
     const result = await uploadFilesOnDemand(uploadRequest);
 
     if (result.success) {
-      console.log(
-        `Successfully uploaded files for log request ${logRequest._id}`,
-      );
       console.log(`Uploaded files: ${result.uploaded.join(', ')}`);
 
       await updateLogRequestStatus(logRequest._id!, LogRequestStatus.SUCCESS);
     } else {
       console.error(
-        `Failed to upload some files for log request ${logRequest._id}`,
+        `Failed to upload some files for log request ${logRequest._id}: ${result.failed.join(', ')}. Errors: ${result.errors.join('; ')}`,
       );
-      console.error(`Failed files: ${result.failed.join(', ')}`);
-      console.error(`Errors: ${result.errors.join('; ')}`);
 
       const debugMessage = `Upload failed. Failed files: ${result.failed.join(', ')}. Errors: ${result.errors.join('; ')}`;
       await updateLogRequestStatus(
