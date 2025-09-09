@@ -466,7 +466,9 @@ const createModelZooTable = async (db?: Database): Promise<void> => {
     CREATE TABLE IF NOT EXISTS model_zoo (
       model_id TEXT PRIMARY KEY NOT NULL,
       current_hash TEXT,
-      uploaded_hash TEXT
+      current_version INTEGER,
+      uploaded_hash TEXT,
+      uploaded_version INTEGER
     );
   `;
   try {

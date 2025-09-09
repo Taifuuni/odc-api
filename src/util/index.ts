@@ -800,8 +800,11 @@ export function tryToRemoveFile(path: string) {
   }
 }
 
-export async function getHash(filePath: string): Promise<string> {
-  const hash = createHash('sha256');
+export async function getHash(
+  filePath: string,
+  type = 'sha256',
+): Promise<string> {
+  const hash = createHash(type);
   if (!existsSync(filePath)) return hash.digest('hex');
   const data = await promises.readFile(filePath);
   hash.update(data);
