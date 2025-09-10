@@ -719,6 +719,30 @@ export const getLandmarksMetadataByFrame = async (
           ? +landmark.speed_label_conf.toFixed(4)
           : 0;
       }
+
+      // add confidence values
+      const mf_attributes_to_add = [
+        'position_merge_mode',
+        'yaw_confidence',
+        'depth_std_m',
+        'ray_method_std_m',
+        'tracking_confidence',
+        'track_merging_error_m',
+      ];
+      if (landmark.mf_attributes) {
+        for (const attr of mf_attributes_to_add) {
+          if (
+            landmark.mf_attributes[attr] !== undefined &&
+            landmarkAttributesByFrame[landmark.image_name][
+              landmark.map_feature_id
+            ][attr] === undefined
+          ) {
+            landmarkAttributesByFrame[landmark.image_name][
+              landmark.map_feature_id
+            ][attr] = Number(landmark.mf_attributes[attr]);
+          }
+        }
+      }
     }
   }
   return { landmarksByFrame, landmarkAttributesByFrame };
