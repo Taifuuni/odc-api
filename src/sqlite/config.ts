@@ -3,6 +3,10 @@ import { SystemConfig } from 'types/motionModel';
 import { exec } from 'child_process';
 import { IServiceRestart } from 'types';
 
+export const DEFAULT_TRIP_TRIM_DISTANCE = 100;
+export const DEFAULT_TRIM_DISTANCE_FROM_SERVER_KEY =
+  'defaultTrimDistanceFromServer';
+
 const defaultConfig: SystemConfig = {
   DX: 8,
   GnssFilter: {
@@ -22,10 +26,9 @@ const defaultConfig: SystemConfig = {
   isGyroCalibrationEnabled: false,
   isAccelerometerCalibrationEnabled: false,
   isTripTrimmingEnabled: true,
-  TrimDistance: 100,
+  TrimDistance: DEFAULT_TRIP_TRIM_DISTANCE, // in meters
   ChanceOfGnssAuthCheck: 0,
   lastTrimmed: 0,
-  lastTimeIterated: 0,
   FrameKmLengthMeters: 1000,
   privacyRadius: 200,
   SpeedToIncreaseDx: 24, // in meters per second
@@ -207,6 +210,10 @@ export const updateConfigKey = async (key: string, value: any) => {
 
 export const getDefaultConfig = (): SystemConfig => {
   return defaultConfig;
+};
+
+export const updateTrimDistanceInDefaultConfig = (trimDistance: number) => {
+  defaultConfig.TrimDistance = trimDistance;
 };
 
 /**

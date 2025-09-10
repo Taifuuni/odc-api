@@ -71,8 +71,8 @@ export async function callHmApi(
         error,
       );
       lastError = error;
-      if (attempt < MAX_RETRIES) {
-        const delay = RETRY_DELAY * Math.pow(2, attempt);
+      if (attempt < maxRetries) {
+        const delay = retryDelay * Math.pow(2, attempt);
         console.log(`Retrying fetch in ${delay} ms...`);
         await sleep(delay);
       }

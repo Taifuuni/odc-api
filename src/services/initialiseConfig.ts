@@ -1,11 +1,18 @@
 import { CAMERA_TYPE } from 'config';
 import {
+  DEFAULT_TRIM_DISTANCE_FROM_SERVER_KEY,
   getConfig,
   getDefaultConfig,
   setConfig,
   updateConfig,
+  updateTrimDistanceInDefaultConfig,
 } from 'sqlite/config';
 import { CameraType, IService } from 'types';
+import { getTripTrimServerConfig } from 'util/tripTrim';
+import { getLTEDebugInfo } from './getFrameKmsService';
+
+let wereServerDefaultsFetchedAtleastOnce = false;
+let isDefaultTrimDistanceFromServerUpdated = false;
 
 export const InitialiseConfigService: IService = {
   execute: async () => {
@@ -19,6 +26,19 @@ export const InitialiseConfigService: IService = {
       defaultConfig.isInitialised = true;
       updateConfig(defaultConfig);
       console.log('System config initialised');
+    }
+
+    if (!isDefaultTrimDistanceFromServerUpdated) {
+      const defaultTrimDistanceFromServer = await getConfig(
+        DEFAULT_TRIM_DISTANCE_FROM_SERVER_KEY,
+      );
+      if (
+        defaultTrimDistanceFromServer &&
+        !isNaN(defaultTrimDistanceFromServer)
+      ) {
+        updateTrimDistanceInDefaultConfig(defaultTrimDistanceFromServer);
+        isDefaultTrimDistanceFromServerUpdated = true;
+      }
     }
 
     if (
@@ -44,6 +64,28 @@ export const InitialiseConfigService: IService = {
           key,
           defaultPrivacyValues[key as keyof typeof defaultPrivacyValues],
         );
+      }
+    }
+    if (!wereServerDefaultsFetchedAtleastOnce) {
+      try {
+        //fetch trip trim distance defaults from server
+        const debugInfo = await getLTEDebugInfo();
+        if (
+          debugInfo.isLTEHealthy ||
+          ('isInternetHealthy' in debugInfo && debugInfo.isInternetHealthy)
+        ) {
+          const tripTrimDistance = await getTripTrimServerConfig();
+          //check if the trip trim distance is a valid number
+          if (tripTrimDistance && isNaN(tripTrimDistance)) {
+            await setConfig(
+              DEFAULT_TRIM_DISTANCE_FROM_SERVER_KEY,
+              tripTrimDistance,
+            );
+            wereServerDefaultsFetchedAtleastOnce = true;
+          }
+        }
+      } catch (error) {
+        console.error('Failed to set default trip trim distance:', error);
       }
     }
   },

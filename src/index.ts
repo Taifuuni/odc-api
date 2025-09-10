@@ -26,7 +26,10 @@ import { initUbxSessionAndSignatures } from 'ubx/session';
 import { TrackDownloadDebtService } from 'services/trackDownloadDebt';
 import console_stamp from 'console-stamp';
 import { Instrumentation } from 'util/instrumentation';
-import { MotionModelController } from 'util/motionModel/motionModelController';
+import {
+  MotionModelController,
+  TripTrimmingController,
+} from 'util/motionModel/motionModelController';
 import { FrameKmPackagingController } from 'util/motionModel/packFrameKms';
 import { UsbStateCheckService } from 'services/usbStateCheck';
 import Bonjour from 'bonjour';
@@ -163,6 +166,7 @@ export async function initAppServer(): Promise<Application> {
 
     // Map AI v2 hosts motion model and frame selection via Sensor Fusion + Map AI redis communication
     // MotionModelController();
+    TripTrimmingController();
 
     // Execute non-blocking framekm packaging
     FrameKmPackagingController();

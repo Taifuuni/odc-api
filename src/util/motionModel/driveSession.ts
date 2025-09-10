@@ -90,10 +90,11 @@ export class DriveSession {
         size: Math.abs(now - lastTimeIterated),
       });
     } else {
+      console.log('Starting trip trimming');
       // trim last framekm (end trip trimming)
       const frameKmToTrim = await getPostponedEndTrim();
       const TrimDistance = await getConfig('TrimDistance');
-      const DX = getDX();
+      const DX = 8.0;
 
       const framesToTrim = Math.min(
         Math.round(TrimDistance / DX),

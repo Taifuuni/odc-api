@@ -42,7 +42,7 @@ export type SystemConfig = {
   TrimDistance: number;
   lastTrimmed: number;
   isInitialised: boolean;
-  lastTimeIterated: number;
+  lastTimeIterated?: number;
   FrameKmLengthMeters: number;
   isDashcamMLEnabled: boolean;
   isDebugLogEnabled: boolean;

@@ -51,3 +51,31 @@ export async function MotionModelController() {
 
   setTimeout(MotionModelController, queryWindowSize);
 }
+
+export async function TripTrimmingController() {
+  const queryWindowSize = MOTION_MODEL_QUERY_WINDOW_SIZE;
+  try {
+    // Do not query sensor data if dashcam session is not ready
+    const iterationStarted = Date.now();
+    if (!session.ready()) {
+      console.log('Waiting for session to be ready');
+      setTimeout(TripTrimmingController, MOTION_MODEL_QUERY_WINDOW_SIZE);
+      return;
+    }
+    if (!session.started) {
+      session.start();
+    }
+  } catch (e: unknown) {
+    console.log('Critical trip trimming controller error, investigate: ', e);
+    Instrumentation.add({
+      event: 'DashcamApiError',
+      message: 'Trip trimming controller error',
+    });
+    session = new DriveSession();
+  }
+
+  // Only reschedule if session hasn't started yet
+  if (!session.started) {
+    setTimeout(TripTrimmingController, queryWindowSize);
+  }
+}
