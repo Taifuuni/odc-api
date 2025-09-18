@@ -1,20 +1,28 @@
 import { WifiClientSecurity } from 'types/wifiClient';
-import { killWifiClient } from './wifiClientStatusHelpers';
-import { createTemporaryWpaSupplicantConfig, wpaCliStatus } from './wpaHelpers';
+import {
+  killWifiClient,
+  wifiClientHasInternet,
+} from './wifiClientStatusHelpers';
+import { wpaCliStatus } from './wpaHelpers';
 import { promiseWithTimeoutV2 } from 'util/index';
 import { promiseExec } from 'util/common';
-import {
-  WIFI_CLIENT_SETTINGS_KEY,
-  WIFI_INTERFACE_NAME,
-} from 'services/wifiClientService';
+import { WIFI_CLIENT_SETTINGS_KEY } from 'types/wifiClient';
+import { WIFI_CLIENT_INTERFACE_NAME } from 'services/wifiClientService';
 import { getWifiClientConnectionInfo } from './wifiClientConnection';
 import { Instrumentation } from 'util/instrumentation';
 import * as fs from 'fs';
 import { getPrivateConfig } from 'sqlite/privateConfig';
 
+function isValidIPv4(ip: string) {
+  return /^(25[0-5]|2[0-4]\d|1?\d{1,2})(\.(25[0-5]|2[0-4]\d|1?\d{1,2})){3}$/.test(
+    ip,
+  );
+}
+
 class WifiClientManager {
   private static instance: WifiClientManager;
   private resetInProgress = false;
+  private static isConnectedToRouter = false;
 
   private constructor() {}
 
@@ -23,6 +31,14 @@ class WifiClientManager {
       WifiClientManager.instance = new WifiClientManager();
     }
     return WifiClientManager.instance;
+  }
+
+  public get isConnectedToRouter(): boolean {
+    return WifiClientManager.isConnectedToRouter;
+  }
+
+  public set isConnectedToRouter(value: boolean) {
+    WifiClientManager.isConnectedToRouter = value;
   }
 
   public async resetWifiClient(
@@ -51,38 +67,42 @@ class WifiClientManager {
     this.resetInProgress = true;
     try {
       await killWifiClient();
+      wifiClientManager.isConnectedToRouter = false;
 
-      const configPath = await createTemporaryWpaSupplicantConfig(
-        ssid,
-        password,
-        security,
-        freq,
-      );
-
-      console.log(`🚀 Connecting to ${security} WiFi SSID: ${ssid}`);
-      await promiseWithTimeoutV2(
-        promiseExec(
-          `wpa_supplicant -B -i ${WIFI_INTERFACE_NAME} -c ${configPath}`,
-        ),
-        3000,
-        'wpa_supplicant launch timed out',
-      );
-
-      const controlSocketPath = `/run/wpa_supplicant/${WIFI_INTERFACE_NAME}`;
-      let socketReady = false;
-      for (let i = 0; i < 20; i++) {
-        socketReady = await fs.promises
-          .access(controlSocketPath)
-          .then(() => true)
-          .catch(() => false);
-        if (socketReady) break;
-        await new Promise(r => setTimeout(r, 100));
+      try {
+        await promiseExec(`wpa_cli -i ${WIFI_CLIENT_INTERFACE_NAME} ping`);
+      } catch (e) {
+        console.log('wpa_cli ping failed, restarting wpa_supplicant');
+        await promiseExec(`systemctl restart wpa_supplicant`);
       }
 
-      if (!socketReady) {
-        throw new Error(
-          `❌ wpa_supplicant control socket not created at ${controlSocketPath}`,
+      console.log(`🚀 Connecting to ${security} WiFi SSID: ${ssid}`);
+
+      try {
+        await promiseExec(
+          `wpa_cli -i ${WIFI_CLIENT_INTERFACE_NAME} remove_network all`,
         );
+        await promiseExec(
+          `wpa_cli -i ${WIFI_CLIENT_INTERFACE_NAME} reconfigure`,
+        );
+        const { stdout } = await promiseExec(
+          `wpa_cli -i ${WIFI_CLIENT_INTERFACE_NAME} add_network`,
+        );
+        const network_id = stdout.trim();
+        await promiseExec(
+          `wpa_cli -i ${WIFI_CLIENT_INTERFACE_NAME} set_network ${network_id} ssid '"${ssid}"'`,
+        );
+        if (security === WifiClientSecurity.WPA2) {
+          await promiseExec(
+            `wpa_cli -i ${WIFI_CLIENT_INTERFACE_NAME} set_network ${network_id} psk '"${password}"'`,
+          );
+        }
+        await promiseExec(
+          `wpa_cli -i ${WIFI_CLIENT_INTERFACE_NAME} select_network ${network_id}`,
+        );
+      } catch (error) {
+        console.error('Error running wpa_cli:', error);
+        throw new Error('❌ Failed to run wpa_cli');
       }
 
       const timeoutMs = 8000;
@@ -103,7 +123,9 @@ class WifiClientManager {
       }
 
       const wpaStatus = await wpaCliStatus();
-      if (wpaStatus?.wpa_state === '4WAY_HANDSHAKE') {
+      if (wpaStatus?.wpa_state === 'COMPLETED') {
+        wifiClientManager.isConnectedToRouter = true;
+      } else if (wpaStatus?.wpa_state === '4WAY_HANDSHAKE') {
         throw new Error(`❌ WPA 4-Way Handshake failed for SSID: ${ssid}`);
       } else if (wpaStatus?.wpa_state === 'DISCONNECTED') {
         throw new Error(`❌ Disconnected from SSID: ${ssid}`);
@@ -111,35 +133,73 @@ class WifiClientManager {
         console.warn(`⚠️ Unexpected WPA state: ${wpaStatus?.wpa_state}`);
       }
 
+      const gatewayIps: string[] = [];
       const dhcpResult = await promiseWithTimeoutV2(
-        promiseExec(`udhcpc -q -n -i ${WIFI_INTERFACE_NAME}`),
+        promiseExec(`udhcpc -q -n -i ${WIFI_CLIENT_INTERFACE_NAME}`),
         15000,
         '❌ DHCP timeout',
       );
 
-      let gatewayIp =
-        dhcpResult.stdout.match(/Adding DNS ([0-9.]+)/)?.[1] || null;
-
-      if (!gatewayIp) {
-        const routeResult = await promiseExec(
-          `ip route show default dev ${WIFI_INTERFACE_NAME}`,
-        );
-        gatewayIp =
-          routeResult.stdout.match(/default via ([0-9.]+)/)?.[1] || null;
+      const dnsMatches = [
+        ...(dhcpResult.stdout || '').matchAll(/Adding DNS\s+([0-9.]+)/gi),
+      ];
+      for (const m of dnsMatches) {
+        const ip = m[1];
+        if (isValidIPv4(ip)) gatewayIps.push(ip);
       }
 
-      if (!gatewayIp) {
-        throw new Error(
-          '❌ Could not determine gateway IP from DHCP or route table',
+      console.log(`DHCP result: ${dhcpResult.stdout}`);
+
+      try {
+        const { stdout: routeOut } = await promiseExec(
+          `ip route show default dev ${WIFI_CLIENT_INTERFACE_NAME}`,
         );
+        const match = routeOut.match(/default via ([0-9.]+)/);
+        if (match) {
+          if (isValidIPv4(match[1])) gatewayIps.push(match[1]);
+        }
+        console.log('Ip route show default dev', routeOut);
+      } catch {
+        console.warn('❌ Failed to gateway IP from route');
+      }
+
+      const defaultGatewayIp = '192.168.0.1';
+      if (isValidIPv4(defaultGatewayIp)) gatewayIps.push(defaultGatewayIp);
+
+      if (gatewayIps.length === 0) {
+        throw new Error(
+          'No candidate gateway IPs found (from DNS/route/fallback).',
+        );
+      }
+
+      for (const ip of gatewayIps) {
+        try {
+          console.log(
+            `➡️ Trying default route via ${ip} on ${WIFI_CLIENT_INTERFACE_NAME} ...`,
+          );
+          await promiseExec(
+            `ip route replace default via ${ip} dev ${WIFI_CLIENT_INTERFACE_NAME}`,
+          );
+          await new Promise(res => setTimeout(res, 500));
+          const healthy = await wifiClientHasInternet();
+          if (healthy) {
+            console.log(`✅ Default route added via ${ip}`);
+            break;
+          } else {
+            console.warn(
+              `⚠️ Health check failed via ${ip}, trying next candidate...`,
+            );
+          }
+        } catch (err) {
+          console.warn(
+            `❌ Failed to set route via ${ip}: ${(err as Error)?.message || err}`,
+          );
+        }
       }
 
       await promiseExec(
-        `ip route replace default via ${gatewayIp} dev ${WIFI_INTERFACE_NAME}`,
+        `iw dev ${WIFI_CLIENT_INTERFACE_NAME} set power_save off`,
       );
-      console.log(`✅ Default route added via ${gatewayIp}`);
-
-      await promiseExec(`iw dev ${WIFI_INTERFACE_NAME} set power_save off`);
       console.log('📶 WiFi power save disabled');
 
       this.resetInProgress = false;

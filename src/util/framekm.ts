@@ -38,7 +38,6 @@ import { FrameKM } from 'types/sqlite';
 import { getLatestGnssTime } from './lock';
 import { ICameraFile, PackagingError } from 'types';
 import { distance } from 'util/geomath';
-import { getIsLTEUploadEnabled } from 'services/getFrameKmsService';
 import { isBKEnabledAndLteDevice } from 'util/gnssAuth';
 import { anyPrivateZones, isPrivateLocation } from './privacy';
 
@@ -359,10 +358,7 @@ export const getMetadataFiles = async (): Promise<ICameraFile[]> => {
   try {
     // New app versions support beekeeper uploads. We will know if it's a new app if
     // the beekeeper/info endpoint was used
-    if (
-      getIsLTEUploadEnabled() ||
-      ((await isBKEnabledAndLteDevice()) && !infoEndpointWasUsed)
-    ) {
+    if ((await isBKEnabledAndLteDevice()) && !infoEndpointWasUsed) {
       return [];
     }
 
