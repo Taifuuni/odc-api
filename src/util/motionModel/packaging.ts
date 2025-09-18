@@ -175,10 +175,27 @@ export const packCustomFrameKm = async (
       const curDistanceTraveledM = frameKm[0].distance_traveled_m || 0;
       const endDistanceTraveledM =
         frameKm[frameKm.length - 1].distance_traveled_m || 0;
-      const distanceTraveledMGap =
-        curDistanceTraveledM !== 0 && prevCustomDistanceTraveledM != null
-          ? curDistanceTraveledM - prevCustomDistanceTraveledM
-          : undefined;
+
+      let distanceTraveledMGap: number | undefined = undefined;
+
+      const curSessionId = frameKm[0].metrics
+        ? JSON.parse(frameKm[0].metrics).redis_session_id
+        : null;
+
+      const prevSessionId = prevPackedFrameKm?.metrics
+        ? JSON.parse(prevPackedFrameKm.metrics).redis_session_id
+        : null;
+
+      if (
+        curDistanceTraveledM !== 0 &&
+        prevCustomDistanceTraveledM != null &&
+        curSessionId &&
+        prevSessionId &&
+        curSessionId === prevSessionId
+      ) {
+        distanceTraveledMGap =
+          curDistanceTraveledM - prevCustomDistanceTraveledM;
+      }
 
       Instrumentation.add({
         event: 'DashcamCustomPackagingSuccess',
@@ -200,6 +217,7 @@ export const packCustomFrameKm = async (
           prevPackedFrameKmLon: prevCustomPackedFrameKm?.longitude ?? null,
           distanceTraveledM: endDistanceTraveledM - curDistanceTraveledM,
           distanceTraveledMGap: distanceTraveledMGap ?? null,
+          version: frameKm[0].version,
         }),
       });
 
@@ -522,10 +540,26 @@ export const packFrameKm = async (frameKm: FrameKM) => {
         const curDistanceTraveledM = frameKm[0].distance_traveled_m || 0;
         const endDistanceTraveledM =
           frameKm[frameKm.length - 1].distance_traveled_m || 0;
-        const distanceTraveledMGap =
-          curDistanceTraveledM !== 0 && prevDistanceTraveledM != null
-            ? curDistanceTraveledM - prevDistanceTraveledM
-            : undefined;
+
+        let distanceTraveledMGap: number | undefined = undefined;
+
+        const curSessionId = frameKm[0].metrics
+          ? JSON.parse(frameKm[0].metrics).redis_session_id
+          : null;
+
+        const prevSessionId = prevPackedFrameKm?.metrics
+          ? JSON.parse(prevPackedFrameKm.metrics).redis_session_id
+          : null;
+
+        if (
+          curDistanceTraveledM !== 0 &&
+          prevDistanceTraveledM != null &&
+          curSessionId &&
+          prevSessionId &&
+          curSessionId === prevSessionId
+        ) {
+          distanceTraveledMGap = curDistanceTraveledM - prevDistanceTraveledM;
+        }
 
         const cmaUsed = await getCmaUsed();
 
