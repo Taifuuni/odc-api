@@ -48,13 +48,13 @@ import { getConfig } from 'sqlite/config';
 
 const DEFAULT_PART_SIZE = 6 * 1000 * 1000; // 6MB, smaller for less timeouts
 const LEGACY_PART_SIZE = 8 * 1000 * 1000; // 8MB, for backward compatibility with already initialised framekms
-const NUM_ERRORS_TO_SWITCH_TO_WIFI = 500;
 const COOKIE_KEY = 'connect.sid';
 const USER_INFO = 'userInfo';
 const LAST_FLEET_ID = 'lastFleetId';
 const ODC_API_LOG_INTERVAL_MS = 2 * 60 * 60 * 1000; // 2 hours
 const JSON_PARSE_ERROR = 'JSON_PARSE_ERROR';
 const NEVER_PINGED = -1; // Initialize with current uptime in milliseconds
+const MAX_FRAMEKM_RETRIES = 3; // Maximum retries for failed requests
 const byPassDataSaverMap: any = {};
 
 class FrameKmRequestError extends Error {
@@ -305,7 +305,7 @@ async function postFrameKmRequest(framekm_name: string) {
   } catch (e: any) {
     throw new FrameKmRequestError(
       `postFrameKmRequest error: ${e.message}`,
-      JSON_PARSE_ERROR,
+      `Failed to read metadata file: ${e.message}`,
     );
   }
   try {
@@ -403,7 +403,9 @@ async function processFrameKms(requestRejectionMessages: string[]) {
   }
 
   for (const framekm of framekms) {
-    if ((unexpectedFrameKmErrorCounts.get(framekm) || 0) >= 3) {
+    if (
+      (unexpectedFrameKmErrorCounts.get(framekm) || 0) >= MAX_FRAMEKM_RETRIES
+    ) {
       // Prevent retrying of the same FrameKM unknown error too often
       continue;
     }
@@ -605,7 +607,7 @@ async function processFrameKms(requestRejectionMessages: string[]) {
             event: 'DashcamLTEUploadEvent',
             message: JSON.stringify({
               framekm,
-              status: LteFkmStatus.ERROR,
+              status: status,
               error: e.message,
             }),
           });
@@ -678,24 +680,19 @@ async function processFrameKms(requestRejectionMessages: string[]) {
             framekm,
           )} unexpected error(s) so far.`,
         );
-        if (unexpectedFrameKmErrorCounts.get(framekm)! >= 5) {
+        if (unexpectedFrameKmErrorCounts.get(framekm)! >= MAX_FRAMEKM_RETRIES) {
           console.log(
-            `Framekm ${framekm} has reached 5 unexpected errors. Skipping further retries this session.`,
+            `Framekm ${framekm} has reached ${MAX_FRAMEKM_RETRIES} unexpected errors. Skipping further retries this session.`,
           );
+          Instrumentation.add({
+            event: 'DashcamLTEUploadEvent',
+            message: JSON.stringify({
+              framekm,
+              status,
+              error: e,
+            }),
+          });
         }
-      }
-
-      numFrameKmErrorsInARow++;
-      if (numFrameKmErrorsInARow >= NUM_ERRORS_TO_SWITCH_TO_WIFI) {
-        console.log('Too many framekm errors in a row, stopping processing');
-        forceLTEUploadsDisabled = true;
-        Instrumentation.add({
-          event: 'DashcamLTEConnectivityEvent',
-          message: JSON.stringify({
-            status,
-            error: 'Too many framekm errors in a row, stopping processing',
-          }),
-        });
       }
     }
   }
@@ -869,7 +866,6 @@ let busy = false;
 let lastFrameKmsCheck = 0;
 let lastSuccessfulPing = NEVER_PINGED; // No longer used, kept for debug purposes
 let numFrameKmErrorsInARow = 0;
-let forceLTEUploadsDisabled = false;
 export const GetFrameKmsService: IService = {
   execute: async () => {
     if (busy) {
