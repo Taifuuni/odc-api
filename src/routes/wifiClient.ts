@@ -88,7 +88,7 @@ router.post('/settings', async (req, res) => {
       },
     });
     const wifiConfig = await getPrivateConfig(WIFI_CLIENT_SETTINGS_KEY);
-    console.log('testttttttttt Updated WiFi client settings:', wifiConfig);
+    console.log('Updated WiFi client settings:', ssid, securityEnum, freq);
     await killWifiClient();
     console.log('Calling reset wifi client from /settings');
     void wifiClientManager.resetWifiClient(
