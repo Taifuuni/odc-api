@@ -402,6 +402,7 @@ async function processFrameKms(requestRejectionMessages: string[]) {
     return;
   }
 
+  framekms.reverse(); // Process the newest framekms first (see EDGE-1090)
   for (const framekm of framekms) {
     if (
       (unexpectedFrameKmErrorCounts.get(framekm) || 0) >= MAX_FRAMEKM_RETRIES
