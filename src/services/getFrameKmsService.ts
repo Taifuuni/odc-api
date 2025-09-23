@@ -5,7 +5,6 @@ import {
   FRAMEKM_VERSION,
   LANDMARKS_METADATA_ROOT_FOLDER,
   METADATA_ROOT_FOLDER,
-  WEBSERVER_LOG_PATH,
 } from 'config';
 import { existsSync, promises as fs } from 'fs';
 import { globSync } from 'glob';
@@ -29,20 +28,13 @@ import {
   isLTEHealthy,
   isLTEServiceEnabled,
   unlinkIfExists,
-  uploadLogsIfIntervalPassed,
 } from 'util/lte';
 import { Instrumentation } from 'util/instrumentation';
 import { statSync } from 'fs';
 import { callHmApi } from 'util/api';
 import { deleteFrameKmByName } from 'sqlite/framekm';
-import {
-  FrameKmUploadMode,
-  MapFeature,
-  UPLOAD_MODE_KEY,
-} from 'types/motionModel';
+import { FrameKmUploadMode, UPLOAD_MODE_KEY } from 'types/motionModel';
 import { packCustomFrameKm } from 'util/motionModel/packaging';
-import { isWifiDevice } from 'util/wifiModel';
-import { wifiClientEnabled } from 'util/wifiClient/wifiClientStatusHelpers';
 import { isWifiClientHealthy } from './wifiClientService';
 import { getConfig } from 'sqlite/config';
 
@@ -51,11 +43,24 @@ const LEGACY_PART_SIZE = 8 * 1000 * 1000; // 8MB, for backward compatibility wit
 const COOKIE_KEY = 'connect.sid';
 const USER_INFO = 'userInfo';
 const LAST_FLEET_ID = 'lastFleetId';
-const ODC_API_LOG_INTERVAL_MS = 2 * 60 * 60 * 1000; // 2 hours
 const JSON_PARSE_ERROR = 'JSON_PARSE_ERROR';
 const NEVER_PINGED = -1; // Initialize with current uptime in milliseconds
 const MAX_FRAMEKM_RETRIES = 3; // Maximum retries for failed requests
 const byPassDataSaverMap: any = {};
+export const LTE_ONLY_APP_BUILD_NUMBER = '10.0.833';
+export const WIFI_CONNECT_APP_BUILD_NUMBER = '10.0.8331';
+
+export const getAppBuildNumberBasedOnUploadMode = async (): Promise<string> => {
+  const uploadMode = await getUploadMode();
+  switch (uploadMode) {
+    case FrameKmUploadMode.WIFI:
+      return WIFI_CONNECT_APP_BUILD_NUMBER;
+    case FrameKmUploadMode.LTE:
+      return LTE_ONLY_APP_BUILD_NUMBER;
+    default:
+      return LTE_ONLY_APP_BUILD_NUMBER;
+  }
+};
 
 class FrameKmRequestError extends Error {
   errorString: string;
@@ -328,6 +333,8 @@ async function postFrameKmRequest(framekm_name: string) {
   const supportsDataSaver =
     framekmVersion >= '1.12' && !byPassDataSaverMap[framekm_name];
 
+  const appBuildNumber = await getAppBuildNumberBasedOnUploadMode();
+
   const data = {
     metadata: {
       numFrames: metadata.bundle.numFrames,
@@ -345,7 +352,7 @@ async function postFrameKmRequest(framekm_name: string) {
     },
     frames: metadata.frames,
     landmarks: supportsDataSaver ? landmarks : undefined,
-    appBuildNumber: '10.0.833', // BEE
+    appBuildNumber: appBuildNumber,
     firmwareVersion: metadata.bundle.firmwareVersion || '',
     partSize: DEFAULT_PART_SIZE,
   };

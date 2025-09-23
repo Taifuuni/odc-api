@@ -1,11 +1,12 @@
 import { IService } from '../types';
-import fetch from 'node-fetch';
-import { isInternetHealthy, isLTEHealthy } from 'util/lte';
-import { BASE_URL } from 'util/lte';
+import { isInternetHealthy } from 'util/lte';
 import { Instrumentation } from 'util/instrumentation';
 import { getAnonymousID } from 'sqlite/deviceInfo';
 import { getDeviceInfo } from './deviceInfo';
-import { getAuthCookie } from './getFrameKmsService';
+import {
+  getAppBuildNumberBasedOnUploadMode,
+  getAuthCookie,
+} from './getFrameKmsService';
 import { callHmApi } from 'util/api';
 
 const DEFAULT_HIGHWATER = 20;
@@ -85,6 +86,7 @@ export const LTEInstrumentationUploadService: IService = {
 
       const deviceInfo = await getDeviceInfo();
       const deviceId = await getAnonymousID();
+      const appBuildNumber = await getAppBuildNumberBasedOnUploadMode();
 
       console.log('LTE instrumentation - Uploading events');
       while (events.length > DEFAULT_HIGHWATER) {
@@ -107,7 +109,7 @@ export const LTEInstrumentationUploadService: IService = {
             // batterylevel not used
             // charging not used
             // lowPowerMode not used
-            version: '10.0.833',
+            version: appBuildNumber,
             deviceModel: 'bee',
             os: 'bee',
             firmware: event.firmware_version,
