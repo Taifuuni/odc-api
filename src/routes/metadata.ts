@@ -3,7 +3,11 @@ import { Request, Response, Router } from 'express';
 import { existsSync, promises, rmSync, stat } from 'fs';
 import { ICameraFile } from '../types';
 import { setMostRecentPing } from 'services/heartBeat';
-import { getMetadataFiles, getNumFramesFromChunkName } from 'util/framekm';
+import {
+  getAllMetadataFiles,
+  getMetadataFiles,
+  getNumFramesFromChunkName,
+} from 'util/framekm';
 import { join } from 'path';
 import { promisify } from 'util';
 import { ensureAclPassed } from './middleware/acl';
@@ -22,6 +26,17 @@ router.get('/', ensureAclPassed, async (req: Request, res: Response) => {
   }
 });
 
+router.get('/all', ensureAclPassed, async (req: Request, res: Response) => {
+  try {
+    const filteredFiles = await getAllMetadataFiles();
+    res.json(filteredFiles);
+    setMostRecentPing(Date.now());
+  } catch (error) {
+    // It's an important route for an App poller to check the connection,
+    // so we return successful 200 OK no matter what
+    res.json([]);
+  }
+});
 const statSync = promisify(stat);
 
 router.get('/check/:name', async (req, res) => {

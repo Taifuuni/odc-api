@@ -382,6 +382,28 @@ export const getMetadataFiles = async (): Promise<ICameraFile[]> => {
   }
 };
 
+export const getAllMetadataFiles = async (): Promise<ICameraFile[]> => {
+  try {
+    const files = await promises.readdir(METADATA_ROOT_FOLDER);
+
+    const metadataFiles: ICameraFile[] = files
+      .filter((filename: string) => filename.indexOf('.json') !== -1)
+      .sort()
+      .slice(0, MAX_RESPONSE_SIZE)
+      .map(filename => {
+        return {
+          path: filename,
+          date: getDateFromFramekmName(filename).getTime(),
+          size: getNumFramesFromChunkName(filename),
+        };
+      });
+    return metadataFiles;
+  } catch (error) {
+    console.error('Error retrieving metadata files:', error);
+    return [];
+  }
+};
+
 export async function makeFrameKmFolder() {
   try {
     await new Promise(resolve => {
