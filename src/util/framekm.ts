@@ -38,6 +38,7 @@ import { FrameKM } from 'types/sqlite';
 import { getLatestGnssTime } from './lock';
 import { ICameraFile, PackagingError } from 'types';
 import { distance } from 'util/geomath';
+import { getIsLTEUploadEnabled } from 'services/getFrameKmsService';
 import { isBKEnabledAndLteDevice } from 'util/gnssAuth';
 import { anyPrivateZones, isPrivateLocation } from './privacy';
 
@@ -358,32 +359,13 @@ export const getMetadataFiles = async (): Promise<ICameraFile[]> => {
   try {
     // New app versions support beekeeper uploads. We will know if it's a new app if
     // the beekeeper/info endpoint was used
-    if ((await isBKEnabledAndLteDevice()) && !infoEndpointWasUsed) {
+    if (
+      getIsLTEUploadEnabled() ||
+      ((await isBKEnabledAndLteDevice()) && !infoEndpointWasUsed)
+    ) {
       return [];
     }
 
-    const files = await promises.readdir(METADATA_ROOT_FOLDER);
-
-    const metadataFiles: ICameraFile[] = files
-      .filter((filename: string) => filename.indexOf('.json') !== -1)
-      .sort()
-      .slice(0, MAX_RESPONSE_SIZE)
-      .map(filename => {
-        return {
-          path: filename,
-          date: getDateFromFramekmName(filename).getTime(),
-          size: getNumFramesFromChunkName(filename),
-        };
-      });
-    return metadataFiles;
-  } catch (error) {
-    console.error('Error retrieving metadata files:', error);
-    return [];
-  }
-};
-
-export const getAllMetadataFiles = async (): Promise<ICameraFile[]> => {
-  try {
     const files = await promises.readdir(METADATA_ROOT_FOLDER);
 
     const metadataFiles: ICameraFile[] = files

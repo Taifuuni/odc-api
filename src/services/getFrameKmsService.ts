@@ -5,6 +5,7 @@ import {
   FRAMEKM_VERSION,
   LANDMARKS_METADATA_ROOT_FOLDER,
   METADATA_ROOT_FOLDER,
+  WEBSERVER_LOG_PATH,
 } from 'config';
 import { existsSync, promises as fs } from 'fs';
 import { globSync } from 'glob';
@@ -23,44 +24,30 @@ import {
 import {
   getAgent,
   getIPAddressForLTE,
-  getUploadMode,
   isInternetHealthy,
   isLTEHealthy,
   isLTEServiceEnabled,
   unlinkIfExists,
+  uploadLogsIfIntervalPassed,
 } from 'util/lte';
 import { Instrumentation } from 'util/instrumentation';
 import { statSync } from 'fs';
 import { callHmApi } from 'util/api';
 import { deleteFrameKmByName } from 'sqlite/framekm';
-import { FrameKmUploadMode, UPLOAD_MODE_KEY } from 'types/motionModel';
+import { MapFeature } from 'types/motionModel';
 import { packCustomFrameKm } from 'util/motionModel/packaging';
-import { isWifiClientHealthy } from './wifiClientService';
-import { getConfig } from 'sqlite/config';
+import { isWifiDevice } from 'util/wifiModel';
+import { wifiClientEnabled } from 'util/wifiClient/wifiClientStatusHelpers';
 
 const DEFAULT_PART_SIZE = 6 * 1000 * 1000; // 6MB, smaller for less timeouts
 const LEGACY_PART_SIZE = 8 * 1000 * 1000; // 8MB, for backward compatibility with already initialised framekms
+const NUM_ERRORS_TO_SWITCH_TO_WIFI = 500;
 const COOKIE_KEY = 'connect.sid';
 const USER_INFO = 'userInfo';
 const LAST_FLEET_ID = 'lastFleetId';
+const ODC_API_LOG_INTERVAL_MS = 2 * 60 * 60 * 1000; // 2 hours
 const JSON_PARSE_ERROR = 'JSON_PARSE_ERROR';
-const NEVER_PINGED = -1; // Initialize with current uptime in milliseconds
-const MAX_FRAMEKM_RETRIES = 3; // Maximum retries for failed requests
 const byPassDataSaverMap: any = {};
-export const LTE_ONLY_APP_BUILD_NUMBER = '10.0.833';
-export const WIFI_CONNECT_APP_BUILD_NUMBER = '10.0.8331';
-
-export const getAppBuildNumberBasedOnUploadMode = async (): Promise<string> => {
-  const uploadMode = await getUploadMode();
-  switch (uploadMode) {
-    case FrameKmUploadMode.WIFI:
-      return WIFI_CONNECT_APP_BUILD_NUMBER;
-    case FrameKmUploadMode.LTE:
-      return LTE_ONLY_APP_BUILD_NUMBER;
-    default:
-      return LTE_ONLY_APP_BUILD_NUMBER;
-  }
-};
 
 class FrameKmRequestError extends Error {
   errorString: string;
@@ -170,7 +157,7 @@ export const getLoginInfo = async (): Promise<CookieAuthResponse | null> => {
   try {
     const cookie = await getAuthCookie();
     if (!cookie) {
-      console.log('FKM Uploads - No cookie found, not logged in');
+      console.log('LTE - No cookie found, not logged in');
       return null;
     }
 
@@ -183,7 +170,7 @@ export const getLoginInfo = async (): Promise<CookieAuthResponse | null> => {
 
     if (!response.ok) {
       console.log(
-        `FKM Uploads - isLoggedIn request failed with status ${response.status}`,
+        `LTE - isLoggedIn request failed with status ${response.status}`,
       );
       return null;
     }
@@ -195,13 +182,18 @@ export const getLoginInfo = async (): Promise<CookieAuthResponse | null> => {
       loginProvider: data.loginProvider || 'unknown',
     };
   } catch (error) {
-    console.error('FKM Uploads - Error getting login info:', error);
+    console.error('LTE - Error getting login info:', error);
     return null;
   }
 };
 
+let isLTEUploadEnabled = true; // set if we ever successfully ping hivemapper
+export function getIsLTEUploadEnabled() {
+  return isLTEUploadEnabled;
+}
+
 export async function getLTEUploadStatus() {
-  if ((await getUploadMode()) === FrameKmUploadMode.APP) {
+  if (!isLTEUploadEnabled) {
     return [];
   }
 
@@ -275,7 +267,9 @@ async function getFrameKmUploadRejections() {
     Date.now() - frameKmUploadRejectionsLastFetch >
       FRAMEKM_UPLOAD_REJECTIONS_TTL
   ) {
-    console.log('FKM Uploads - rejections empty or expired, attempting fetch');
+    console.log(
+      'LTE - Framekm upload rejections empty or expired, attempting fetch',
+    );
     const response = await callHmApi('/companion/globalconfig', {
       method: 'GET',
     });
@@ -287,10 +281,7 @@ async function getFrameKmUploadRejections() {
     const responseJson: any = await response.json();
     frameKmUploadRejections = responseJson.frameKmUploadRejections || [];
     frameKmUploadRejectionsLastFetch = Date.now();
-    console.log(
-      'FKM Uploads - Framekm upload rejections',
-      frameKmUploadRejections,
-    );
+    console.log('LTE - Framekm upload rejections', frameKmUploadRejections);
   }
   return frameKmUploadRejections;
 }
@@ -310,7 +301,7 @@ async function postFrameKmRequest(framekm_name: string) {
   } catch (e: any) {
     throw new FrameKmRequestError(
       `postFrameKmRequest error: ${e.message}`,
-      `Failed to read metadata file: ${e.message}`,
+      JSON_PARSE_ERROR,
     );
   }
   try {
@@ -333,8 +324,6 @@ async function postFrameKmRequest(framekm_name: string) {
   const supportsDataSaver =
     framekmVersion >= '1.12' && !byPassDataSaverMap[framekm_name];
 
-  const appBuildNumber = await getAppBuildNumberBasedOnUploadMode();
-
   const data = {
     metadata: {
       numFrames: metadata.bundle.numFrames,
@@ -352,7 +341,7 @@ async function postFrameKmRequest(framekm_name: string) {
     },
     frames: metadata.frames,
     landmarks: supportsDataSaver ? landmarks : undefined,
-    appBuildNumber: appBuildNumber,
+    appBuildNumber: '10.0.833', // BEE
     firmwareVersion: metadata.bundle.firmwareVersion || '',
     partSize: DEFAULT_PART_SIZE,
   };
@@ -411,9 +400,7 @@ async function processFrameKms(requestRejectionMessages: string[]) {
 
   framekms.reverse(); // Process the newest framekms first (see EDGE-1090)
   for (const framekm of framekms) {
-    if (
-      (unexpectedFrameKmErrorCounts.get(framekm) || 0) >= MAX_FRAMEKM_RETRIES
-    ) {
+    if ((unexpectedFrameKmErrorCounts.get(framekm) || 0) >= 3) {
       // Prevent retrying of the same FrameKM unknown error too often
       continue;
     }
@@ -554,19 +541,12 @@ async function processFrameKms(requestRejectionMessages: string[]) {
               : FRAMEKM_ROOT_FOLDER,
           framekm,
         );
-        let fileSizeInBytes = 0;
-        let metadataFileSizeInBytes = 0;
+        let fileSizeInMB = 0;
         if (existsSync(fkm_path)) {
           const stats = statSync(fkm_path);
-          fileSizeInBytes = stats.size;
+          fileSizeInMB = stats.size / (1024 * 1024);
         }
-        if (existsSync(path.join(METADATA_ROOT_FOLDER, framekm + '.json'))) {
-          const metadataStats = statSync(
-            path.join(METADATA_ROOT_FOLDER, framekm + '.json'),
-          );
-          metadataFileSizeInBytes = metadataStats.size;
-        }
-        await updateStats(fileSizeInBytes + metadataFileSizeInBytes);
+        await updateStats(fileSizeInMB);
         status = LteFkmStatus.COMMIT_SUCCESS;
         const nextState = { status };
         await fkmStorage.setItem(framekm, JSON.stringify(nextState));
@@ -576,8 +556,7 @@ async function processFrameKms(requestRejectionMessages: string[]) {
             framekm,
             status,
             type,
-            fileSizeInBytes,
-            metadataFileSizeInBytes,
+            fileSizeInMB,
           }),
         });
       }
@@ -615,7 +594,7 @@ async function processFrameKms(requestRejectionMessages: string[]) {
             event: 'DashcamLTEUploadEvent',
             message: JSON.stringify({
               framekm,
-              status: status,
+              status: LteFkmStatus.ERROR,
               error: e.message,
             }),
           });
@@ -688,19 +667,24 @@ async function processFrameKms(requestRejectionMessages: string[]) {
             framekm,
           )} unexpected error(s) so far.`,
         );
-        if (unexpectedFrameKmErrorCounts.get(framekm)! >= MAX_FRAMEKM_RETRIES) {
+        if (unexpectedFrameKmErrorCounts.get(framekm)! >= 5) {
           console.log(
-            `Framekm ${framekm} has reached ${MAX_FRAMEKM_RETRIES} unexpected errors. Skipping further retries this session.`,
+            `Framekm ${framekm} has reached 5 unexpected errors. Skipping further retries this session.`,
           );
-          Instrumentation.add({
-            event: 'DashcamLTEUploadEvent',
-            message: JSON.stringify({
-              framekm,
-              status,
-              error: e,
-            }),
-          });
         }
+      }
+
+      numFrameKmErrorsInARow++;
+      if (numFrameKmErrorsInARow >= NUM_ERRORS_TO_SWITCH_TO_WIFI) {
+        console.log('Too many framekm errors in a row, stopping processing');
+        forceLTEUploadsDisabled = true;
+        Instrumentation.add({
+          event: 'DashcamLTEConnectivityEvent',
+          message: JSON.stringify({
+            status,
+            error: 'Too many framekm errors in a row, stopping processing',
+          }),
+        });
       }
     }
   }
@@ -837,16 +821,12 @@ async function commitFrameKm(id: string, multiParts: Part[]) {
 
 export async function getLTEDebugInfo() {
   return {
-    uploadMode: await getUploadMode(),
+    isLTEUploadEnabled,
     isLTEServiceEnabled: await isLTEServiceEnabled(),
+    forceLTEUploadsDisabled,
     isLTEHealthy: await isLTEHealthy(),
-    isWiFiHealthy: isWifiClientHealthy(),
-    isInternetHealthy: await isInternetHealthy(),
     numFrameKmErrorsInARow,
-    timeSinceLastPing:
-      lastSuccessfulPing == NEVER_PINGED
-        ? 1_000_000
-        : process.uptime() - lastSuccessfulPing,
+    lastSuccessfulPing,
     cookieSet: !!(await getAuthCookie()),
     ipAddressForLTEInterface: getIPAddressForLTE() || 'unknown',
   };
@@ -860,23 +840,22 @@ export async function initializeLTEStorage() {
   await cookieStorage.init();
 }
 
-export const clearFrameKmServiceState = async () => {
-  numFrameKmErrorsInARow = 0;
-  lastFrameKmsCheck = 0;
-  lastSuccessfulPing = NEVER_PINGED;
-  unexpectedFrameKmErrorCounts.clear();
-};
-
 export let fkmStorage: SqlStorage;
 let cookieStorage: SqlStorage;
 
 let busy = false;
 let lastFrameKmsCheck = 0;
-let lastSuccessfulPing = NEVER_PINGED; // No longer used, kept for debug purposes
+let lastSuccessfulPing = new Date();
 let numFrameKmErrorsInARow = 0;
+let forceLTEUploadsDisabled = false;
 export const GetFrameKmsService: IService = {
   execute: async () => {
     if (busy) {
+      return;
+    }
+
+    if ((await isWifiDevice()) && !(await wifiClientEnabled())) {
+      isLTEUploadEnabled = false;
       return;
     }
 
@@ -886,24 +865,32 @@ export const GetFrameKmsService: IService = {
 
       const interfaceIPAddress = getIPAddressForLTE();
       if (!interfaceIPAddress) {
-        console.log('FKM Uploads - No IP address for LTE interface');
+        console.log('LTE - No IP address for LTE interface');
       }
 
-      if ((await getConfig(UPLOAD_MODE_KEY, true)) === FrameKmUploadMode.APP) {
-        console.log('FKM Uploads - configured to do app uploads, skipping ');
+      if (forceLTEUploadsDisabled) {
+        console.log('LTE - too many framekm errors, falling back to Wi-Fi');
+        isLTEUploadEnabled = false;
         return;
       }
 
-      if (await isInternetHealthy()) {
-        lastSuccessfulPing = process.uptime(); // seconds
-      } else {
-        console.log('FKM Uploads - Internet is not healthy');
+      if (!(await isInternetHealthy())) {
+        if (Date.now() - lastSuccessfulPing.getTime() > 5 * 60 * 1000) {
+          console.log(
+            'Too long since last successful ping, disabling lte uploads',
+          );
+          isLTEUploadEnabled = false;
+        }
+        await new Promise(resolve => setTimeout(resolve, 10000));
         return;
       }
+
+      lastSuccessfulPing = new Date();
+      isLTEUploadEnabled = true;
 
       const cookie = await getAuthCookie();
       if (!cookie) {
-        console.log('FKM Uploads - Cookie not set');
+        console.log('LTE - Cookie not set');
         return;
       }
 
@@ -915,7 +902,7 @@ export const GetFrameKmsService: IService = {
 
       const requestRejectionMessages = await getFrameKmUploadRejections();
       if (requestRejectionMessages.length === 0) {
-        console.log('FKM Uploads - Request rejection messages not found.');
+        console.log('LTE - Request rejection messages not found.');
         return;
       }
 

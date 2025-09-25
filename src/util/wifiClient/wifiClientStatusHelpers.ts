@@ -1,12 +1,13 @@
 import fetch from 'node-fetch';
-import { WIFI_CLIENT_INTERFACE_NAME } from 'services/wifiClientService';
-import { WIFI_CLIENT_SETTINGS_KEY } from 'types/wifiClient';
+import {
+  WIFI_CLIENT_SETTINGS_KEY,
+  WIFI_INTERFACE_NAME,
+} from 'services/wifiClientService';
 import { getPrivateConfig } from 'sqlite/privateConfig';
 import { promiseWithTimeout } from 'util/index';
 import { promiseExec } from 'util/common';
 import { isWifiDevice } from 'util/wifiModel';
-import { getLTEServiceStatus, getUploadMode } from 'util/lte';
-import { FrameKmUploadMode } from 'types/motionModel';
+import { getLTEServiceStatus } from 'util/lte';
 
 export const wifiClientEnabled = async () => {
   const wifiConfig = await getPrivateConfig(WIFI_CLIENT_SETTINGS_KEY);
@@ -14,28 +15,28 @@ export const wifiClientEnabled = async () => {
 };
 
 export const canSwitchtoWifiClient = async (): Promise<boolean> => {
-  const uploadMode = await getUploadMode();
-  if (uploadMode !== FrameKmUploadMode.WIFI) {
-    console.log('Upload mode is not set to WiFi client');
-    return false; // Cannot use WiFi client mode
-  }
-
   if (await isWifiDevice()) {
     console.log('This is a Wi-Fi only device');
     return true; // Can switch to WiFi client mode
   }
 
+  const lteStatus = await getLTEServiceStatus();
+  if (lteStatus.iccid) {
+    return false; // SIM is inserted, cannot switch to WiFi client mode
+  }
+
   return true;
 };
 
-export const wifiClientHasInternet = async (): Promise<boolean> => {
+export const checkWifiClientHealth = async (): Promise<boolean> => {
   try {
     await promiseWithTimeout(
-      promiseExec(`ping -I ${WIFI_CLIENT_INTERFACE_NAME} -c 1 8.8.8.8`),
+      promiseExec(`ping -I ${WIFI_INTERFACE_NAME} -c 1 8.8.8.8`),
       10000,
     );
   } catch (error) {
     console.error('WiFi client ping is not healthy:', error);
+    return false;
   }
 
   try {
@@ -57,10 +58,9 @@ export const wifiClientHasInternet = async (): Promise<boolean> => {
 
 export const killWifiClient = async (): Promise<void> => {
   try {
-    await promiseExec(`killall wpa_cli || true`);
+    await promiseExec(`killall wpa_supplicant || true`);
     await promiseExec(`killall udhcpc || true`);
-    await promiseExec(`ip addr flush dev ${WIFI_CLIENT_INTERFACE_NAME}`);
-    // await promiseExec(`iw dev ${WIFI_INTERFACE_NAME} disconnect || true`);
+    await promiseExec(`iw dev ${WIFI_INTERFACE_NAME} disconnect || true`);
     console.log('WiFi client killed successfully');
   } catch (error) {
     console.error('Error killing WiFi client:', error);
