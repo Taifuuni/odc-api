@@ -116,6 +116,8 @@ async function readLastProcessMetrics(
       memory_usage: {},
       cpu_ticks: {},
       memory_rss: {},
+      vmrss_kb: {},
+      vmswap_kb: {},
     };
   }
 
@@ -137,6 +139,8 @@ async function readLastProcessMetrics(
   const memoryUsage: Record<string, number> = {};
   const cpuTicks: Record<string, number> = {};
   const memoryRss: Record<string, number> = {};
+  const vmrssKb: Record<string, number> = {};
+  const vmswapKb: Record<string, number> = {};
   const seenProcesses = new Set<string>();
 
   for (const line of lines) {
@@ -149,7 +153,7 @@ async function readLastProcessMetrics(
     }
 
     const parts = line.split(',');
-    if (parts.length !== 7) continue;
+    if (parts.length !== 9) continue;
 
     const [
       timestamp,
@@ -159,6 +163,8 @@ async function readLastProcessMetrics(
       memory_percent,
       cpu_tick_part,
       memory_rss_part,
+      vmrss_kb_part,
+      vmswap_kb_part,
     ] = parts;
     // replace . and - with _ to avoid issues with JSON keys
     const process_name_key = process_name.replace(/\.|-/g, '_');
@@ -171,6 +177,8 @@ async function readLastProcessMetrics(
     memoryUsage[process_name_key] = parseFloat(memory_percent);
     cpuTicks[process_name_key] = parseFloat(cpu_tick_part);
     memoryRss[process_name_key] = parseFloat(memory_rss_part);
+    vmrssKb[process_name_key] = parseFloat(vmrss_kb_part);
+    vmswapKb[process_name_key] = parseFloat(vmswap_kb_part);
 
     seenProcesses.add(process_name_key);
   }
@@ -180,6 +188,8 @@ async function readLastProcessMetrics(
     memory_usage: memoryUsage,
     cpu_ticks: cpuTicks,
     memory_rss: memoryRss,
+    vmrss_kb: vmrssKb,
+    vmswap_kb: vmswapKb,
   };
 }
 
