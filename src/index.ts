@@ -1,14 +1,8 @@
 import express, { Application } from 'express';
 import router from './routes';
-import { Server } from 'http';
+import { Server as HttpServer } from 'http';
 import busboy from 'connect-busboy';
-import {
-  PUBLIC_FOLDER,
-  PORT,
-  TMP_PUBLIC_FOLDER,
-  API_VERSION,
-  CMD,
-} from './config';
+import { PUBLIC_FOLDER, PORT, TMP_PUBLIC_FOLDER, API_VERSION } from './config';
 import { serviceRunner } from 'services';
 import { HeartBeatService } from 'services/heartBeat';
 import { InitIMUCalibrationService } from 'services/initIMUCalibration';
@@ -17,7 +11,6 @@ import { InitialiseConfigService } from 'services/initialiseConfig';
 import { DeviceInfoService } from 'services/deviceInfo';
 import { IntegrityCheckService } from 'services/integrityCheck';
 import { SetSwappinessService } from 'services/setSwappiness';
-import { StartObjectDetection } from 'services/startObjectDetection';
 import { LoadPrivacyService } from 'services/loadPrivacy';
 import { LogDbFileSize } from 'services/logDbFileSize';
 import { CommitFirmwareVersion } from 'services/commitFirmwareVersion';
@@ -26,21 +19,16 @@ import { initUbxSessionAndSignatures } from 'ubx/session';
 import { TrackDownloadDebtService } from 'services/trackDownloadDebt';
 import console_stamp from 'console-stamp';
 import { Instrumentation } from 'util/instrumentation';
-import {
-  MotionModelController,
-  TripTrimmingController,
-} from 'util/motionModel/motionModelController';
+import { TripTrimmingController } from 'util/motionModel/motionModelController';
 import { FrameKmPackagingController } from 'util/motionModel/packFrameKms';
 import { UsbStateCheckService } from 'services/usbStateCheck';
 import Bonjour from 'bonjour';
-import { closeWebSocketServer, createWebSocketServer } from 'websockets';
 import {
   GetFrameKmsService,
   initializeLTEStorage,
 } from 'services/getFrameKmsService';
 import { closeDb } from 'sqlite';
 import { PluginService, readAndUpdatePlugins } from 'services/pluginService';
-import { BkGnssAuthService } from 'services/bkGnssAuth';
 import { NetworkLogService } from 'services/networkLogService';
 import { GetConfigService } from 'services/getConfigService';
 import { LTEFirmwareUpdateService } from 'services/lteFirmwareUpdateService';
@@ -52,12 +40,14 @@ import { CleanupFramekmService } from 'services/cleanupFramekmService';
 import { PluginUpdateService } from 'services/pluginUpdateService';
 import { LogLteUsageService } from 'services/logLteUsage';
 import { LteGnssAuthService } from 'services/appGnssAuth';
+import { initializeUploadMode } from 'sqlite/config';
+import { WifiClientService } from 'services/wifiClientService';
+import { BkGnssAuthService } from 'services/bkGnssAuth';
 import { CheckForLogRequestsService } from 'services/checkForLogRequests';
 
 export async function initAppServer(): Promise<Application> {
   const app: Application = express();
-  const server = new Server(app);
-
+  const server = new HttpServer(app);
   try {
     // Setting up logger
     console_stamp(console);
@@ -70,8 +60,6 @@ export async function initAppServer(): Promise<Application> {
   } catch (e: unknown) {
     console.log('Error reading and updating plugins:', e);
   }
-
-  createWebSocketServer();
 
   app.use((req, res, next) => {
     console.log(`Received request: ${req.method} ${req.url}`);
@@ -138,6 +126,12 @@ export async function initAppServer(): Promise<Application> {
   }
 
   try {
+    await initializeUploadMode();
+  } catch (e: unknown) {
+    console.log('Error initializing upload mode:', e);
+  }
+
+  try {
     serviceRunner.add(InitialiseConfigService);
     serviceRunner.add(HeartBeatService);
     serviceRunner.add(IntegrityCheckService);
@@ -153,7 +147,6 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(GetFrameKmsService);
     serviceRunner.add(PluginService);
     serviceRunner.add(NetworkLogService);
-    serviceRunner.add(BkGnssAuthService);
     serviceRunner.add(LTEFirmwareUpdateService);
     serviceRunner.add(LTEInstrumentationUploadService);
     serviceRunner.add(LogSystemctlStatus);
@@ -162,6 +155,8 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(PluginUpdateService);
     serviceRunner.add(LogLteUsageService);
     serviceRunner.add(LteGnssAuthService);
+    serviceRunner.add(BkGnssAuthService);
+    serviceRunner.add(WifiClientService);
     serviceRunner.add(CheckForLogRequestsService);
 
     // Map AI v2 hosts motion model and frame selection via Sensor Fusion + Map AI redis communication
@@ -214,9 +209,6 @@ export async function initAppServer(): Promise<Application> {
     }, 5000);
 
     try {
-      // Close WebSocket server
-      await closeWebSocketServer();
-
       // Close HTTP server
       await new Promise<void>((resolve, reject) => {
         server.close(err => {

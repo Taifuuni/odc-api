@@ -6,8 +6,11 @@ import { uploadFileToS3 } from './fileUpload';
 import * as os from 'os';
 import { isWifiClientHealthy } from 'services/wifiClientService';
 import { promiseExec } from 'util/common';
+import { getConfig } from 'sqlite/config';
+import { UPLOAD_MODE_KEY } from 'types/motionModel';
 
 export const BASE_URL = 'https://hivemapper.com';
+export const LTE_INTERFACE_NAME = 'wwan0';
 
 export async function isLTEServiceEnabled() {
   try {
@@ -33,10 +36,9 @@ export async function isLTEHealthy() {
 }
 
 export function getIPAddressForLTE() {
-  const interfaceName = 'wwan0';
   const interfaces = os.networkInterfaces();
 
-  const interfaceInfo = interfaces[interfaceName];
+  const interfaceInfo = interfaces[LTE_INTERFACE_NAME];
   if (!interfaceInfo) {
     return null; // Interface does not exist
   }
@@ -154,4 +156,8 @@ export const getLTEServiceStatus = async () => {
     imeisv,
     imei,
   };
+};
+
+export const getUploadMode = async () => {
+  return await getConfig(UPLOAD_MODE_KEY, true);
 };
