@@ -58,10 +58,6 @@ export const setValueOnRedis = async (
   await client.set(key, value);
 };
 
-export const delValueFromRedis = async (key: string): Promise<void> => {
-  await client.del(key);
-};
-
 export const lpushToQueue = async (
   queueName: string,
   value: string,
@@ -76,11 +72,4 @@ export const brpopFromQueue = async (
   const result = await client.brPop(queueName, timeoutSeconds);
   if (!result) return null;
   return [result.key, result.element];
-};
-
-export const clearAllRedisLTEKeys = async (): Promise<void> => {
-  const keys = Object.values(RedisLTEKeys);
-  for (const key of keys) {
-    await delValueFromRedis(key);
-  }
 };

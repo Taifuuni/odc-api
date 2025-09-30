@@ -49,16 +49,11 @@ import { getConfig } from 'sqlite/config';
 import { ImuRecord } from 'types/sqlite';
 import { getDeviceInfo } from 'services/deviceInfo';
 import { getAnonymousID } from 'sqlite/deviceInfo';
-import {
-  fetchGNSSLatestSample,
-  getIsGnssLedOn,
-  getIsInternetLedOn,
-  isGpsLock,
-} from 'services/heartBeat';
+import { getIsLTEUploadEnabled } from 'services/getFrameKmsService';
+import { fetchGNSSLatestSample, isGpsLock } from 'services/heartBeat';
 import { isWifiDevice } from './wifiModel';
 import { PLUGINS_LOCKED_KEY } from 'routes/plugin';
 import { createHash } from 'crypto';
-import { getUploadMode, isLTEHealthy } from './lte';
 
 const asyncExec = promisify(exec);
 
@@ -706,6 +701,19 @@ export async function promiseWithTimeout(
   ]);
 }
 
+export async function runCommand(cmd: string, args: (string | number)[] = []) {
+  const cli = `${cmd} ${args.join(' ')}`;
+  return new Promise<string>((resolve, reject) => {
+    exec(cli, (err, stdout, stderr) => {
+      if (err) {
+        reject(err);
+      } else {
+        resolve(stdout.concat(stderr));
+      }
+    });
+  });
+}
+
 export async function promiseWithTimeoutV2<T>(
   racePromise: Promise<T>,
   timeout: number,
@@ -726,19 +734,6 @@ export async function promiseWithTimeoutV2<T>(
       clearTimeout(timer);
     }
   }
-}
-
-export async function runCommand(cmd: string, args: (string | number)[] = []) {
-  const cli = `${cmd} ${args.join(' ')}`;
-  return new Promise<string>((resolve, reject) => {
-    exec(cli, (err, stdout, stderr) => {
-      if (err) {
-        reject(err);
-      } else {
-        resolve(stdout.concat(stderr));
-      }
-    });
-  });
 }
 
 export async function spawnProcess(
@@ -885,9 +880,8 @@ export async function getDashcamInfo() {
     dashcam: CAMERA_TYPE,
     api_version: API_VERSION,
     deviceId,
-    uploadMode: await getUploadMode(),
-    internetIsHealthy: getIsInternetLedOn(),
-    hasGnssLock: getIsGnssLedOn(),
+    lteEnabled: getIsLTEUploadEnabled(),
+    hasGnssLock: isGpsLock(await fetchGNSSLatestSample()),
     isWifiDevice: await isWifiDevice(),
     pluginsLocked: await getConfig(PLUGINS_LOCKED_KEY),
     build_date:

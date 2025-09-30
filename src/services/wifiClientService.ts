@@ -1,16 +1,16 @@
 import { IService } from '../types';
 import { getPrivateConfig } from 'sqlite/privateConfig';
+import { killWifiClient } from 'util/wifiClient/wifiClientStatusHelpers';
 import {
-  killWifiClient,
-  wifiClientHasInternet,
+  canSwitchtoWifiClient,
+  checkWifiClientHealth,
 } from 'util/wifiClient/wifiClientStatusHelpers';
-import { canSwitchtoWifiClient } from 'util/wifiClient/wifiClientStatusHelpers';
 import { associatedWithAccessPoint } from 'util/wifiClient/wifiClientConnection';
 import { wifiClientManager } from 'util/wifiClient/wifiClientClass';
 import { isBKEnabledAndLteDevice } from 'util/gnssAuth';
-import { WIFI_CLIENT_SETTINGS_KEY } from 'types/wifiClient';
 
-export const WIFI_CLIENT_INTERFACE_NAME = 'wlp1s0f1';
+export const WIFI_INTERFACE_NAME = 'wlp1s0f1';
+export const WIFI_CLIENT_SETTINGS_KEY = 'wifiClientSettings';
 
 let wifiClientHealthy = false;
 export const isWifiClientHealthy = (): boolean => wifiClientHealthy;
@@ -71,14 +71,7 @@ export const WifiClientService: IService = {
         return;
       }
 
-      const wifiClientHasInternetAccess = await wifiClientHasInternet();
-      const isConnectedToRouter = wifiClientManager.isConnectedToRouter;
-      wifiClientHealthy = wifiClientHasInternetAccess && isConnectedToRouter;
-      console.log(
-        'Wifi client has internet access:',
-        wifiClientHasInternetAccess,
-      );
-      console.log('Wifi client is connected to router:', isConnectedToRouter);
+      wifiClientHealthy = await checkWifiClientHealth();
       if (wifiClientHealthy) {
         console.log('WiFi client is healthy, no action needed');
         timeSinceLastSuccess.setDate(Date.now());

@@ -1,6 +1,5 @@
 import { runCommand } from './';
 import { Instrumentation } from './instrumentation';
-import { LTE_INTERFACE_NAME } from './lte';
 
 const OVERFLOW_THRESHOLD = 4 * 1024 * 1024 * 1024; // 4 GB
 const OVERFLOW_INSTRUMENTATION_INTERVAL = 1000 * 60 * 30; // 30 minutes
@@ -11,7 +10,7 @@ let timeSinceLastOverflowInstrumentation =
 export const getLteDataUsageHourly = async () => {
   try {
     //Returns the data usage for the last 24 hours ref: https://humdi.net/vnstat/
-    const usage = await runCommand(`vnstat --json h ${LTE_INTERFACE_NAME}`);
+    const usage = await runCommand('vnstat --json h wwan0');
     const usageData = JSON.parse(usage);
 
     if (

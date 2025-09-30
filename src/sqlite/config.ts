@@ -1,17 +1,7 @@
-import { getAsync, getDb, runAsync } from './index';
-import {
-  FrameKmUploadMode,
-  SystemConfig,
-  UPLOAD_MODE_KEY,
-} from 'types/motionModel';
+import { getAsync, runAsync } from './index';
+import { SystemConfig } from 'types/motionModel';
 import { exec } from 'child_process';
 import { IServiceRestart } from 'types';
-import { isWifiDevice } from 'util/wifiModel';
-import { promiseExec } from 'util/common';
-import { WIFI_CLIENT_INTERFACE_NAME } from 'services/wifiClientService';
-import { clearAllRedisLTEKeys, RedisLTEKeys } from 'util/redis';
-import { killWifiClient } from 'util/wifiClient/wifiClientStatusHelpers';
-import { LTE_INTERFACE_NAME } from 'util/lte';
 
 export const DEFAULT_TRIP_TRIM_DISTANCE = 100;
 export const DEFAULT_TRIM_DISTANCE_FROM_SERVER_KEY =
@@ -54,58 +44,6 @@ const defaultConfig: SystemConfig = {
 };
 
 const cachedConfig: { [key: string]: any } = {};
-
-export const initializeUploadMode = async (): Promise<void> => {
-  const db = await getDb();
-  if (!db) {
-    console.error('Database not initialized, cannot set upload mode');
-    return;
-  }
-
-  const config = await getConfig(UPLOAD_MODE_KEY, true);
-  if (!config) {
-    console.log('Upload mode not set, initializing to default');
-    if (await isWifiDevice()) {
-      console.log('Setting default upload mode to APP for WiFi device');
-      await setConfig(UPLOAD_MODE_KEY, FrameKmUploadMode.APP);
-    } else {
-      console.log('Setting default upload mode to LTE for non-WiFi device');
-      await setConfig(UPLOAD_MODE_KEY, FrameKmUploadMode.LTE);
-    }
-  } else {
-    console.log(`Upload mode already set to ${config}`);
-  }
-
-  const uploadMode = await getConfig(UPLOAD_MODE_KEY, true);
-  if (uploadMode === FrameKmUploadMode.LTE) {
-    console.log(`Upload mode is set to ${uploadMode}, killing wifi.`);
-    await killWifiClient();
-    await promiseExec('systemctl restart lte');
-    await promiseExec(`ip link set ${LTE_INTERFACE_NAME} up`);
-  } else {
-    try {
-      await promiseExec(`ip link set ${LTE_INTERFACE_NAME} down`);
-    } catch (error) {
-      console.error('Error bringing down LTE interface:', error);
-    }
-  }
-
-  if (uploadMode === FrameKmUploadMode.WIFI) {
-    console.log('Switching to WiFi client mode');
-    try {
-      await promiseExec('systemctl restart wpa_supplicant');
-    } catch (error) {
-      console.error('Error restarting wpa_supplicant:', error);
-    }
-  } else {
-    console.log('Not in WiFi client mode, stopping wpa_supplicant');
-    try {
-      await promiseExec('systemctl stop wpa_supplicant');
-    } catch (error) {
-      console.error('Error stopping wpa_supplicant:', error);
-    }
-  }
-};
 
 export const getConfig = async (
   keys: string | string[],
