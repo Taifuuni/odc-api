@@ -486,7 +486,8 @@ export const packFrameKm = async (frameKm: FrameKM) => {
                 /* mf_height */,
                 classId,
                 /* x1 */, /* y1 */, /* x2 */, /* y2 */,
-                confidence
+                confidence,
+                model_hash,
               ] = feat as any[];
 
               const id = mapFeatureId.toString();
@@ -498,6 +499,7 @@ export const packFrameKm = async (frameKm: FrameKM) => {
                   lat: mf_lat,
                   azimuth: mf_azimuth,
                   classId,
+                  modelHash: model_hash || undefined,
                   labelConfidence: confidence,
                   attributes: [],
                 };
@@ -706,6 +708,7 @@ export const getLandmarksMetadataByFrame = async (
         landmark.x2,
         landmark.y2,
         +landmark.confidence.toFixed(4),
+        landmark.model_hash || '',
       ]);
       if (!landmarkAttributesByFrame[landmark.image_name]) {
         landmarkAttributesByFrame[landmark.image_name] = {};

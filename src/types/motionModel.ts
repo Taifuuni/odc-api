@@ -175,7 +175,7 @@ export type FramesMetadata = GnssMetadata & {
 };
 // detections: class, box (4 numbers), confidence
 export type DetectionsData = [string, number, number, number, number, number];
-// landmarks: [ map_feature_id, lat, lon, alt, azimuth, width, height, class_id, box (4 numbers), confidence] , ... , [ ... ] ]
+// landmarks: [ map_feature_id, lat, lon, alt, azimuth, width, height, class_id, box (4 numbers), confidence, model_hash] , ... , [ ... ] ]
 export type LandmarksData = [
   number,
   number,
@@ -190,6 +190,7 @@ export type LandmarksData = [
   number,
   number,
   number,
+  string,
 ];
 
 export type LandmarkAttributes = Record<number, Record<string, any>>;
@@ -222,6 +223,7 @@ export type Landmark = {
   speed_label: number;
   speed_label_conf: number;
   rowid?: number;
+  model_hash?: string;
 };
 
 export type MapFeature = {
@@ -274,6 +276,7 @@ export interface ILandmarkDetectionTrimmed {
   azimuth: number;
   classId: number;
   labelConfidence?: number;
+  modelHash?: string;
   attributes: LandmarkAttributes[];
 }
 
