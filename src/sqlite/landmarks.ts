@@ -105,6 +105,11 @@ function getClassFilterQuery(
   let query = ' WHERE ';
   const params: any[] = [];
 
+  // helper: convert snake_case <-> camelCase
+  const toCamel = (str: string) =>
+    str.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
+  const toSnake = (str: string) => str.replace(/([A-Z])/g, '_$1').toLowerCase();
+
   for (let i = 0; i < classLabels.length; i++) {
     const classLabel = classLabels[i];
     query += `${i > 0 ? 'OR ' : ''}(class_label = ? `;
@@ -114,9 +119,16 @@ function getClassFilterQuery(
       if (labels.length) {
         query += 'AND (';
         for (let j = 0; j < labels.length; j++) {
-          const subClassLabel = labels[j];
-          query += `${j > 0 ? ' OR ' : ''}attributes LIKE ? `;
-          params.push(`%${subClassLabel}%`);
+          const subClassLabel = labels[j] as string;
+
+          // normalize to both variants
+          const camel = toCamel(subClassLabel);
+          const snake = toSnake(subClassLabel);
+
+          // add both conditions
+          query += `${j > 0 ? ' OR ' : ''}(attributes LIKE ? OR attributes LIKE ?) `;
+          params.push(`%${snake}%`);
+          params.push(`%${camel}%`);
         }
         query += `)`;
       }

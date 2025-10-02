@@ -81,9 +81,17 @@ const HERE_LANDMARK_CLASS_OUTPUTS = new Set([
 
 const SUBCLASS_LANDMARK_FILTER: any = {
   'speed-sign': {
-    speed_type: 'limit_start',
+    speed_type: 'limitStart',
   },
 };
+
+function toCamel(str: string): string {
+  return str.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
+}
+
+function toSnake(str: string): string {
+  return str.replace(/([A-Z])/g, '_$1').toLowerCase();
+}
 
 function filterAttributes(mf: any): any {
   const filtered: any = {};
@@ -104,7 +112,14 @@ function filterAttributes(mf: any): any {
     if (mf[f] !== undefined) filtered[f] = mf[f];
   }
   if (attrs) {
-    filtered.attributes = attrs;
+    // keep original but also make a normalized lookup map
+    const normalized: Record<string, any> = {};
+    for (const [k, v] of Object.entries(attrs)) {
+      normalized[k] = v;
+      normalized[toCamel(k)] = v;
+      normalized[toSnake(k)] = v;
+    }
+    filtered.attributes = normalized;
   }
   return filtered;
 }
@@ -116,22 +131,34 @@ function filterLandmarks(landmarks: any[]): any[] {
     const cls = lm.class_label;
     if (!HERE_LANDMARK_CLASS_OUTPUTS.has(cls)) continue;
 
-    let attrs: Record<string, any> | undefined;
-
     const filtered = filterAttributes(lm);
-    if (filtered.attributes) {
-      attrs = filtered.attributes;
-    } else {
-      continue;
-    }
-
-    // apply subclass rule if one exists
+    const attrs = filtered.attributes;
+    if (!attrs) continue;
     const req = SUBCLASS_LANDMARK_FILTER[cls];
     if (req) {
-      if (!attrs) continue;
       const keys = Object.keys(req);
-      // must match every key/value, and have no extras
-      if (!keys.every(k => attrs![k] === req[k])) continue;
+
+      const matches = keys.every(k => {
+        const expected = req[k];
+
+        // generate both variants of key
+        const camelK = toCamel(k);
+        const snakeK = toSnake(k);
+
+        // check if value matches directly or as normalized variant
+        const actual = attrs[k] ?? attrs[camelK] ?? attrs[snakeK];
+
+        if (actual == null) return false;
+
+        // allow either snake or camel variant of the expected value
+        return (
+          actual === expected ||
+          actual === toCamel(expected) ||
+          actual === toSnake(expected)
+        );
+      });
+
+      if (!matches) continue;
     }
 
     out.push(filtered);
