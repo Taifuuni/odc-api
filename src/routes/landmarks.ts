@@ -116,8 +116,6 @@ function filterAttributes(mf: any): any {
     const normalized: Record<string, any> = {};
     for (const [k, v] of Object.entries(attrs)) {
       normalized[k] = v;
-      normalized[toCamel(k)] = v;
-      normalized[toSnake(k)] = v;
     }
     filtered.attributes = normalized;
   }
