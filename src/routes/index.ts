@@ -1,16 +1,20 @@
 import { Request, Response, Router } from 'express';
-import { stat, Stats, writeFile, writeFileSync } from 'fs';
-import { setConfig } from 'sqlite/config';
+import { mkdir, readFileSync, stat, Stats, writeFile, writeFileSync } from 'fs';
+import { getConfig, setConfig } from 'sqlite/config';
 import {
   getAuthCookie,
   getLTEDebugInfo,
   getLTEUploadStatus,
 } from 'services/getFrameKmsService';
 import { exec, execSync, spawn } from 'child_process';
+import fetch from 'node-fetch';
 
 import {
+  API_VERSION,
+  BUILD_INFO_PATH,
   CAMERA_TYPE,
   configureOnBoot,
+  FRAMEKM_ROOT_FOLDER,
   HEALTH_MARKER_PATH,
   WEBSERVER_LOG_PATH,
 } from '../config';
@@ -63,10 +67,9 @@ import { makeFrameKmFolder } from 'util/framekm';
 import { passCookieToStorage } from 'services/getFrameKmsService';
 import {
   getStatsForKeyLike,
-  getStatsForLastHour,
-  UPLOADS_BY_DAY,
-  UPLOADS_BY_MINUTE,
-  UPLOADS_BY_WEEK,
+  LTE_UPLOADS_BY_WEEK,
+  LTE_UPLOADS_LAST_HOUR,
+  LTE_UPLOADS_TODAY,
 } from 'sqlite/stats';
 import { isBKEnabledAndLteDevice } from 'util/gnssAuth';
 import { BASE_URL, getLTEServiceStatus } from 'util/lte';
@@ -482,7 +485,10 @@ router.post('/lte-apn-config', async (req: Request, res: Response) => {
 
 router.get('/lte-upload-state', async (req: Request, res: Response) => {
   const status = await getLTEUploadStatus();
-  res.json({ status });
+  const uploadsLastHour = await getStatsForKeyLike(LTE_UPLOADS_LAST_HOUR + '%');
+  const uploadsToday = await getStatsForKeyLike(LTE_UPLOADS_TODAY + '%');
+  const uploadsWeekly = await getStatsForKeyLike(LTE_UPLOADS_BY_WEEK + '%');
+  res.json({ status, uploadsLastHour, uploadsToday, uploadsWeekly });
 });
 
 router.get('/lte-debug-info', async (req: Request, res: Response) => {
@@ -502,20 +508,5 @@ router.get(
     res.json(await getLTEServiceStatus());
   },
 );
-
-router.get('/upload-stats/:timestamp', async (req: Request, res: Response) => {
-  const timestamp = parseInt(req.params.timestamp, 10);
-  if (isNaN(timestamp)) {
-    res.status(400).json({ error: 'Invalid timestamp' });
-    return;
-  }
-  const uploadsLastTwoLastHours = await getStatsForLastHour(
-    UPLOADS_BY_MINUTE + '%',
-    timestamp,
-  );
-  const uploadsToday = await getStatsForKeyLike(UPLOADS_BY_DAY + '%');
-  const uploadsWeekly = await getStatsForKeyLike(UPLOADS_BY_WEEK + '%');
-  res.json({ uploadsLastTwoLastHours, uploadsToday, uploadsWeekly });
-});
 
 export default router;

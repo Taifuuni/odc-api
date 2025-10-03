@@ -13,15 +13,9 @@ import * as console from 'console';
 import {
   getConfig,
   getFullConfig,
-  initializeUploadMode,
   setConfig,
   updateConfig,
 } from 'sqlite/config';
-import { FrameKmUploadMode, UPLOAD_MODE_KEY } from 'types/motionModel';
-import { clearFrameKmServiceState } from 'services/getFrameKmsService';
-import { promiseExec } from 'util/common';
-import { WIFI_CLIENT_INTERFACE_NAME } from 'services/wifiClientService';
-import { clearAllRedisLTEKeys, RedisLTEKeys } from 'util/redis';
 
 const router = Router();
 
@@ -185,50 +179,6 @@ router.get('/camera_bridge/hash', async (req: Request, res: Response) => {
     res.json({ hash: hash.trim() });
   } catch (error: unknown) {
     res.json({ error, hash: '' });
-  }
-});
-
-router.get('/uploadMode', async (req: Request, res: Response) => {
-  try {
-    const mode = await getConfig(UPLOAD_MODE_KEY, true);
-    if (!mode) {
-      return res.status(500).json({ error: 'Upload mode was never set' });
-    }
-    res.status(200).json({ mode });
-  } catch (error) {
-    console.error('Error getting upload mode:', error);
-    res.status(500).json({ error: 'Error getting upload mode.' });
-  }
-});
-
-router.post('/uploadMode', async (req: Request, res: Response) => {
-  const { mode } = req.body;
-  if (!mode) {
-    return res.status(400).json({ error: 'Upload mode is required.' });
-  }
-
-  let modeEnum = FrameKmUploadMode.LTE;
-  if (mode.toLowerCase() === FrameKmUploadMode.WIFI.toLowerCase()) {
-    modeEnum = FrameKmUploadMode.WIFI;
-  } else if (mode.toLowerCase() === FrameKmUploadMode.APP.toLowerCase()) {
-    modeEnum = FrameKmUploadMode.APP;
-  } else if (mode.toLowerCase() === FrameKmUploadMode.LTE.toLowerCase()) {
-    modeEnum = FrameKmUploadMode.LTE;
-  } else {
-    return res.status(400).json({
-      error: `Invalid upload mode, must be ${Object.values(FrameKmUploadMode)}`,
-    });
-  }
-
-  try {
-    await setConfig(UPLOAD_MODE_KEY, modeEnum);
-    console.log(`Upload mode set to ${modeEnum} Clearing upload service state`);
-    await clearFrameKmServiceState();
-    await initializeUploadMode();
-    res.status(200).json({ message: `Upload mode set to ${modeEnum}` });
-  } catch (error) {
-    console.error('Error setting LTE upload mode:', error);
-    res.status(500).json({ error: 'Error setting upload mode.' });
   }
 });
 

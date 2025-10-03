@@ -1,38 +1,11 @@
 import { CLEAN_STATS_TABLE, getAsync, runAsync } from 'sqlite';
-import { FrameKmUploadMode } from 'types/motionModel';
 import { getLocalDateTime, getMondayOfWeek } from 'util/dateTimeUtil';
-import { getUploadMode } from 'util/lte';
 
-export const LAST_KNOWN_LAT = 'lastKnownLat';
-export const LAST_KNOWN_LON = 'lastKnownLon';
-export const UPLOADS_BY_MINUTE = 'UploadsByTimestamp-';
-export const UPLOADS_BY_DAY = 'UploadsByDay-';
-export const UPLOADS_BY_WEEK = 'UploadsByWeek-';
-
-export const getKeysBasedOnUploadMode = async (): Promise<{
-  currentMinute: string;
-  day: string;
-  week: string;
-} | null> => {
-  //Note: Uncomment below when we want to differentiate if fkms were uploaded by bee lte or bee wifi
-  // const mode = await getUploadMode();
-
-  // if (mode === FrameKmUploadMode.LTE || mode === FrameKmUploadMode.WIFI) {
-  //   const prefix = String(mode);
-  // return {
-  //   currentMinute: `${prefix}${UPLOADS_BY_MINUTE}`,
-  //   day: `${prefix}${UPLOADS_BY_DAY}`,
-  //   week: `${prefix}${UPLOADS_BY_WEEK}`,
-  // };
-  // }
-  // return null;
-  const prefix = 'bee';
-  return {
-    currentMinute: `${prefix}${UPLOADS_BY_MINUTE}`,
-    day: `${prefix}${UPLOADS_BY_DAY}`,
-    week: `${prefix}${UPLOADS_BY_WEEK}`,
-  };
-};
+export const LAST_KNOWN_LAT = 'lte-lastKnownLat';
+export const LAST_KNOWN_LON = 'lte-lastKnownLon';
+export const LTE_UPLOADS_LAST_HOUR = 'lteUploadsLastHour-';
+export const LTE_UPLOADS_TODAY = 'lteUploadsToday-';
+export const LTE_UPLOADS_BY_WEEK = 'lteUploadsByWeek-';
 
 export const setStats = async (key: string, value: any) => {
   const insertSQL = `INSERT OR REPLACE INTO stats (key, value) VALUES (?, ?)`;
@@ -61,26 +34,28 @@ export const getStats = async (key: string) => {
   }
 };
 
-export const getStatsForKeyLike = async (keyPart: string) => {
-  const pattern = `%${keyPart}%`;
-
-  const sql = `SELECT key, value FROM stats WHERE key LIKE ? COLLATE NOCASE`;
+export const getStatsForKeyLike = async (keyPattern: string) => {
+  const selectSQL = `SELECT key, value FROM stats WHERE key LIKE ?`;
 
   try {
-    // Use the function that returns ALL rows (e.g., sqlite3: db.all)
-    const rows = (await getAsync(sql, [pattern])) as Array<{
+    const rows = (await getAsync(selectSQL, [keyPattern])) as {
       key: string;
       value: string;
-    }>;
+    }[];
 
-    const result: Record<string, any> = {};
-    for (const { key, value } of rows) {
-      try {
-        result[key] = JSON.parse(value);
-      } catch {
-        result[key] = value;
-      }
-    }
+    const result = rows.reduce(
+      (acc, row) => {
+        try {
+          acc[row.key] = JSON.parse(row.value);
+        } catch (e) {
+          console.error('Error parsing value for key:', row.key, e);
+          acc[row.key] = row.value;
+        }
+        return acc;
+      },
+      {} as Record<string, any>,
+    );
+
     return result;
   } catch (error) {
     console.error('Error during fetching stats for key like:', error);
@@ -93,9 +68,8 @@ export const cleanLTEStatsFromTable = async () => {
     const lat = await getStats(LAST_KNOWN_LAT);
     const lon = await getStats(LAST_KNOWN_LON);
     const localDateTime = getLocalDateTime(lat, lon);
-    const keys = await getKeysBasedOnUploadMode();
     const dateToday = localDateTime.split('T')[0];
-    const dateTodayKey = `${keys?.day}${dateToday}`;
+    const dateTodayKey = `${LTE_UPLOADS_TODAY}${dateToday}`;
     const mondayOfWeek = getMondayOfWeek(dateToday);
 
     const mondayMinus21Days = mondayOfWeek
@@ -107,9 +81,9 @@ export const cleanLTEStatsFromTable = async () => {
       : null;
 
     await Promise.all([
-      deleteMinutelyUploadsOlderThanTwoDays(keys?.currentMinute || ''),
-      deleteTodayLTEUploads(keys?.day ?? '', dateTodayKey),
-      deleteOldWeeklyLTEUploads(keys?.week || '', mondayMinus21Days),
+      deleteLastHourLTEUploads(),
+      deleteTodayLTEUploads(dateTodayKey),
+      deleteOldWeeklyLTEUploads(mondayMinus21Days),
     ]);
 
     return true;
@@ -119,36 +93,25 @@ export const cleanLTEStatsFromTable = async () => {
   }
 };
 
-const deleteMinutelyUploadsOlderThanTwoDays = async (keyPrefix: string) => {
-  const deleteSQL = `
-    DELETE FROM stats
-    WHERE key LIKE ?
-      AND CAST(substr(key, -10) AS INTEGER) < CAST(strftime('%s','now','-2 days') AS INTEGER)
-  `;
-
+const deleteLastHourLTEUploads = async () => {
   try {
-    await runAsync(deleteSQL, [`${keyPrefix}%`]);
+    const deleteSQL = `DELETE FROM stats WHERE key LIKE ?`;
+    await runAsync(deleteSQL, [`${LTE_UPLOADS_LAST_HOUR}%`]);
   } catch (error) {
-    console.error('Error deleting uploads older than 2 days:', error);
+    console.error('Error during deleting last hour LTE uploads data:', error);
   }
 };
 
-const deleteTodayLTEUploads = async (
-  uploadModeKey: string,
-  dateTodayKey: string,
-) => {
+const deleteTodayLTEUploads = async (dateTodayKey: string) => {
   try {
     const deleteSQL = `DELETE FROM stats WHERE key LIKE ? AND key != ?`;
-    await runAsync(deleteSQL, [`${uploadModeKey}%`, dateTodayKey]);
+    await runAsync(deleteSQL, [`${LTE_UPLOADS_TODAY}%`, dateTodayKey]);
   } catch (error) {
     console.error('Error during deleting LTE uploads data for today:', error);
   }
 };
 
-const deleteOldWeeklyLTEUploads = async (
-  uploadModeKey: string,
-  mondayMinus21Days: string | null,
-) => {
+const deleteOldWeeklyLTEUploads = async (mondayMinus21Days: string | null) => {
   if (!mondayMinus21Days) return;
 
   try {
@@ -157,7 +120,7 @@ const deleteOldWeeklyLTEUploads = async (
       WHERE key LIKE ?
         AND SUBSTR(key, LENGTH(key) - 9, 10) < ?
     `;
-    await runAsync(deleteSQL, [`${uploadModeKey}%`, mondayMinus21Days]);
+    await runAsync(deleteSQL, [`${LTE_UPLOADS_BY_WEEK}%`, mondayMinus21Days]);
   } catch (error) {
     console.error(
       'Error during deleting older weekly LTE uploads data:',
@@ -170,9 +133,6 @@ export const updateStats = async (fileSizeInMB: number) => {
   try {
     const lat = await getStats(LAST_KNOWN_LAT);
     const lon = await getStats(LAST_KNOWN_LON);
-    const currentUTCDate = new Date();
-    currentUTCDate.setSeconds(0, 0);
-    const epochMinute = Math.floor(currentUTCDate.getTime() / 1000);
     const localDateTime = getLocalDateTime(lat, lon);
     const dateToday = localDateTime.split('T')[0];
 
@@ -184,75 +144,34 @@ export const updateStats = async (fileSizeInMB: number) => {
       }
     }
 
-    const keys = await getKeysBasedOnUploadMode();
-
-    //Update Uploads per minute stored as "UploadsByMinute-<timestamp>"
-    const currentMinuteKey = `${keys?.currentMinute}${epochMinute}`;
-    const uploadsLastHour = await getStats(currentMinuteKey);
+    //Update Hourly Uploads
+    const hour = parseInt(localDateTime.split('T')[1].split(':')[0], 10);
+    const uploadsLastHour = await getStats(
+      LTE_UPLOADS_LAST_HOUR + dateToday + '-' + hour.toString(),
+    );
     const newUploadsLastHour = uploadsLastHour
       ? uploadsLastHour + fileSizeInMB
       : fileSizeInMB;
-    await setStats(currentMinuteKey, newUploadsLastHour);
+    await setStats(
+      LTE_UPLOADS_LAST_HOUR + dateToday + '-' + hour,
+      newUploadsLastHour,
+    );
 
-    //Update Daily Uploads stored as "UploadsByDay-<date>"
-    const uploadsToday = await getStats(keys?.day + dateToday);
+    //Update Daily Uploads
+    const uploadsToday = await getStats(LTE_UPLOADS_TODAY + dateToday);
     const newUploadsToday = uploadsToday
       ? uploadsToday + fileSizeInMB
       : fileSizeInMB;
-    await setStats(keys?.day + dateToday, newUploadsToday);
+    await setStats(LTE_UPLOADS_TODAY + dateToday, newUploadsToday);
 
-    //Update Weekly Uploads stored as "UploadsByWeek-<mondayOfWeek>"
+    //Update Weekly Uploads
     const mondayOfWeek = getMondayOfWeek(dateToday);
-    const uploadsByWeek = await getStats(keys?.week + mondayOfWeek);
+    const uploadsByWeek = await getStats(LTE_UPLOADS_BY_WEEK + mondayOfWeek);
     const newUploadsByWeek = uploadsByWeek
       ? uploadsByWeek + fileSizeInMB
       : fileSizeInMB;
-    await setStats(keys?.week + mondayOfWeek, newUploadsByWeek);
+    await setStats(LTE_UPLOADS_BY_WEEK + mondayOfWeek, newUploadsByWeek);
   } catch (e) {
     console.log('Error while updating stats', e);
-  }
-};
-
-export const getStatsForLastHour = async (
-  keyPart: string,
-  timestamp: number, // e.g. 1756504980 (10-digit epoch seconds)
-) => {
-  const lowerBound = timestamp - 2 * 60 * 60; // -2 hours
-  const upperBound = timestamp + 10 * 60; // +10 minutes
-  const pattern = `%${keyPart}%`;
-
-  const sql = `
-    SELECT key, value
-    FROM stats
-    WHERE key LIKE ? COLLATE NOCASE
-      -- last 10 chars must be digits (the epoch in seconds)
-      AND substr(key, -10) GLOB '[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'
-      AND CAST(substr(key, -10) AS INTEGER) BETWEEN ? AND ?
-    ORDER BY CAST(substr(key, -10) AS INTEGER) ASC
-  `;
-
-  try {
-    const rows = (await getAsync(sql, [
-      pattern,
-      lowerBound,
-      upperBound,
-    ])) as Array<{
-      key: string;
-      value: string;
-    }>;
-
-    const result: Record<string, any> = {};
-    for (const { key, value } of rows) {
-      try {
-        result[key] = JSON.parse(value);
-      } catch {
-        const n = Number(value);
-        result[key] = Number.isNaN(n) ? value : n;
-      }
-    }
-    return result;
-  } catch (error) {
-    console.error('Error during fetching time-windowed stats:', error);
-    return null;
   }
 };

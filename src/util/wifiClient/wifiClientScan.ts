@@ -1,4 +1,4 @@
-import { WIFI_CLIENT_INTERFACE_NAME } from 'services/wifiClientService';
+import { WIFI_INTERFACE_NAME } from 'services/wifiClientService';
 import { NetworkScanInfo, WifiClientSecurity } from 'types/wifiClient';
 import { promiseExec } from 'util/common';
 
@@ -98,7 +98,7 @@ export const scanForWifiNetworks = async (): Promise<NetworkScanInfo[]> => {
 
   try {
     const { stdout } = await promiseExec(
-      `iw dev ${WIFI_CLIENT_INTERFACE_NAME} scan freq ${freqStr}`,
+      `iw dev ${WIFI_INTERFACE_NAME} scan freq ${freqStr}`,
     );
     networks = parseIwScan(stdout);
     console.log(

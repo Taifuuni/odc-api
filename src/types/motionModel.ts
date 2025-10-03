@@ -27,14 +27,6 @@ export type GnssFilter = {
   eph?: number;
   cno?: number;
 };
-
-export const UPLOAD_MODE_KEY = 'frameKmUploadMode';
-
-export enum FrameKmUploadMode {
-  WIFI = 'wifi',
-  LTE = 'lte',
-  APP = 'app',
-}
 export type SystemConfig = {
   DX: number;
   GnssFilter: GnssFilter;
@@ -74,7 +66,6 @@ export type SystemConfig = {
   isUSBRecordingEnabled?: boolean;
   isLowPowerModeEnabled?: boolean;
   pluginsLocked?: boolean;
-  frameKmUploadMode?: FrameKmUploadMode;
 };
 
 export type PrivateSystemConfig = {
