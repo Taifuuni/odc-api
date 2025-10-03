@@ -26,3 +26,5 @@ export interface NetworkScanInfo {
   security: WifiClientSecurity;
   freq: number;
 }
+
+export const WIFI_CLIENT_SETTINGS_KEY = 'wifiClientSettings';
