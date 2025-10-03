@@ -1,6 +1,6 @@
 import fetch from 'node-fetch';
 import { IService } from '../types';
-import { BASE_URL, isLTEHealthy } from 'util/lte';
+import { isInternetHealthy } from 'util/lte';
 import { getAuthCookie } from './getFrameKmsService';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import path from 'path';
@@ -32,7 +32,7 @@ async function getDashcamConfig(cookie: string) {
 export const GetConfigService: IService = {
   execute: async () => {
     try {
-      if (!(await isLTEHealthy())) {
+      if (!(await isInternetHealthy())) {
         return;
       }
 

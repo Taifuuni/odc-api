@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { WIFI_CLIENT_SETTINGS_KEY } from 'services/wifiClientService';
+import { WIFI_CLIENT_SETTINGS_KEY } from 'types/wifiClient';
 import { getPrivateConfig, updatePrivateConfig } from 'sqlite/privateConfig';
 import { WifiClientSecurity } from 'types/wifiClient';
 import { wifiClientManager } from 'util/wifiClient/wifiClientClass';
@@ -14,7 +14,7 @@ const router = Router();
 
 router.get('/settings', async (req, res) => {
   try {
-    const wifiConfig = await getPrivateConfig('wifiClientSettings');
+    const wifiConfig = await getPrivateConfig(WIFI_CLIENT_SETTINGS_KEY);
     if (wifiConfig?.password) {
       wifiConfig.password = '********'; // Mask the password
     }
@@ -88,7 +88,7 @@ router.post('/settings', async (req, res) => {
       },
     });
     const wifiConfig = await getPrivateConfig(WIFI_CLIENT_SETTINGS_KEY);
-    console.log('testttttttttt Updated WiFi client settings:', wifiConfig);
+    console.log('Updated WiFi client settings:', ssid, securityEnum, freq);
     await killWifiClient();
     console.log('Calling reset wifi client from /settings');
     void wifiClientManager.resetWifiClient(
@@ -118,7 +118,7 @@ router.post('/enable', async (req, res) => {
   }
 
   try {
-    const wifiConfig = await getPrivateConfig('wifiClientSettings');
+    const wifiConfig = await getPrivateConfig(WIFI_CLIENT_SETTINGS_KEY);
 
     if (!wifiConfig || !wifiConfig.ssid || !wifiConfig.password) {
       return res.status(400).json({ error: 'No WiFi configuration found' });
@@ -154,7 +154,7 @@ router.get('/scan', async (req, res) => {
 
 router.get('/reset', async (req, res) => {
   try {
-    const wifiConfig = await getPrivateConfig('wifiClientSettings');
+    const wifiConfig = await getPrivateConfig(WIFI_CLIENT_SETTINGS_KEY);
 
     if (
       !wifiConfig ||

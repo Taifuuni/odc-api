@@ -1,6 +1,6 @@
 import {
   isWifiClientHealthy,
-  WIFI_INTERFACE_NAME,
+  WIFI_CLIENT_INTERFACE_NAME,
 } from 'services/wifiClientService';
 import { WifiClientInfo, WifiClientStatus } from 'types/wifiClient';
 import { promiseExec } from 'util/common';
@@ -15,7 +15,9 @@ export const getWifiClientConnectionInfo = async () => {
     signalStrength: 0,
   };
   try {
-    const { stdout } = await promiseExec(`iw dev ${WIFI_INTERFACE_NAME} link`);
+    const { stdout } = await promiseExec(
+      `iw dev ${WIFI_CLIENT_INTERFACE_NAME} link`,
+    );
     if (stdout.includes('Connected to')) {
       results.associatedWithAccessPoint = true;
     } else {
@@ -51,7 +53,7 @@ export const getWifiClientConnectionInfo = async () => {
 export const associatedWithAccessPoint = async (): Promise<boolean> => {
   try {
     await promiseExec(
-      `iw dev ${WIFI_INTERFACE_NAME} link | grep -q 'Connected to'`,
+      `iw dev ${WIFI_CLIENT_INTERFACE_NAME} link | grep -q 'Connected to'`,
     );
     return true;
   } catch (error) {
@@ -73,7 +75,9 @@ export const getWifiClientStatus = async (): Promise<WifiClientStatus> => {
 
 const wifiInterfaceIsUp = async (): Promise<boolean> => {
   try {
-    const { stdout } = await promiseExec(`ip link show ${WIFI_INTERFACE_NAME}`);
+    const { stdout } = await promiseExec(
+      `ip link show ${WIFI_CLIENT_INTERFACE_NAME}`,
+    );
     return stdout.includes('state UP');
   } catch (error) {
     console.error('Error checking Wi-Fi interface status:', error);
@@ -83,7 +87,9 @@ const wifiInterfaceIsUp = async (): Promise<boolean> => {
 
 const getIpAddress = async (): Promise<string> => {
   try {
-    const { stdout } = await promiseExec(`ip addr show ${WIFI_INTERFACE_NAME}`);
+    const { stdout } = await promiseExec(
+      `ip addr show ${WIFI_CLIENT_INTERFACE_NAME}`,
+    );
     const match = stdout.match(/inet (\d+\.\d+\.\d+\.\d+)/);
     if (match) {
       return match[1];
