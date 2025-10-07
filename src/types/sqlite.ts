@@ -115,6 +115,14 @@ export type FrameKmRecord = {
   metrics?: string;
   model_hashes?: string;
   version?: string;
+  calib_M2?: string;
+  calib_D2?: string;
+  calib_R_rgb?: string;
+  calib_focal_length_px?: number;
+  calib_fx?: number;
+  calib_fy?: number;
+  calib_cx?: number;
+  calib_cy?: number;
 };
 
 export type ErrorRecord = {

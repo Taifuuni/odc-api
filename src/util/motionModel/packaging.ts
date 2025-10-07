@@ -766,6 +766,8 @@ export const getLandmarksMetadataByFrame = async (
         'tracking_confidence',
         'track_merging_error_m',
       ];
+      const mf_attributes_to_override = ['depth_azimuth'];
+
       if (landmark.mf_attributes) {
         for (const attr of mf_attributes_to_add) {
           if (
@@ -774,6 +776,13 @@ export const getLandmarksMetadataByFrame = async (
               landmark.map_feature_id
             ][attr] === undefined
           ) {
+            landmarkAttributesByFrame[landmark.image_name][
+              landmark.map_feature_id
+            ][attr] = Number(landmark.mf_attributes[attr]);
+          }
+        }
+        for (const attr of mf_attributes_to_override) {
+          if (landmark.mf_attributes[attr] !== undefined) {
             landmarkAttributesByFrame[landmark.image_name][
               landmark.map_feature_id
             ][attr] = Number(landmark.mf_attributes[attr]);
@@ -997,6 +1006,14 @@ export const packMetadata = async (
   let privacyModelHash = undefined;
   let modelHashes = undefined;
   let modelHashesJson: Record<string, string> = {};
+  let calibM2 = undefined;
+  let calibD2 = undefined;
+  let calibRRgb = undefined;
+  let calibFocalLengthPx = undefined;
+  let calibFx = undefined;
+  let calibFy = undefined;
+  let calibCx = undefined;
+  let calibCy = undefined;
 
   for (let i = 0; i < framesMetadata.length; i++) {
     const m: FrameKmRecord = framesMetadata[i];
@@ -1037,6 +1054,30 @@ export const packMetadata = async (
       }
       if (m.model_hashes) {
         modelHashes = m.model_hashes;
+      }
+      if (m.calib_M2) {
+        calibM2 = m.calib_M2;
+      }
+      if (m.calib_D2) {
+        calibD2 = m.calib_D2;
+      }
+      if (m.calib_R_rgb) {
+        calibRRgb = m.calib_R_rgb;
+      }
+      if (m.calib_focal_length_px) {
+        calibFocalLengthPx = m.calib_focal_length_px;
+      }
+      if (m.calib_fx) {
+        calibFx = m.calib_fx;
+      }
+      if (m.calib_fy) {
+        calibFy = m.calib_fy;
+      }
+      if (m.calib_cx) {
+        calibCx = m.calib_cx;
+      }
+      if (m.calib_cy) {
+        calibCy = m.calib_cy;
       }
       numBytes += bytes;
       if (m.hasImage) {
@@ -1102,6 +1143,14 @@ export const packMetadata = async (
         gnssAuthSessionId: gnssAuth?.session_id,
         gnssAuthSignature: gnssAuth?.signature,
         gnssAuthPublicKey: publicKey,
+        calibM2,
+        calibD2,
+        calibRRgb,
+        calibFocalLengthPx,
+        calibFx,
+        calibFy,
+        calibCx,
+        calibCy,
       },
       frames: validatedFrames,
     };
