@@ -44,6 +44,7 @@ import { initializeUploadMode } from 'sqlite/config';
 import { WifiClientService } from 'services/wifiClientService';
 import { BkGnssAuthService } from 'services/bkGnssAuth';
 import { CheckForLogRequestsService } from 'services/checkForLogRequests';
+import { CheckForUnityService } from 'services/checkForUnity';
 
 export async function initAppServer(): Promise<Application> {
   const app: Application = express();
@@ -158,6 +159,7 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(BkGnssAuthService);
     serviceRunner.add(WifiClientService);
     serviceRunner.add(CheckForLogRequestsService);
+    serviceRunner.add(CheckForUnityService);
 
     // Map AI v2 hosts motion model and frame selection via Sensor Fusion + Map AI redis communication
     // MotionModelController();

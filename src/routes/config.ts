@@ -28,6 +28,7 @@ const router = Router();
 // Config keys for boolean settings
 const USB_RECORDING_CONFIG_KEY = 'isUSBRecordingEnabled';
 const LOW_POWER_MODE_CONFIG_KEY = 'isLowPowerModeEnabled';
+export const UNITY_CONFIG_KEY = 'isUnity';
 
 router.get('/', async (req: Request, res: Response) => {
   try {
