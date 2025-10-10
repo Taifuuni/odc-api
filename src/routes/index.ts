@@ -1,6 +1,6 @@
 import { Request, Response, Router } from 'express';
 import { stat, Stats, writeFile, writeFileSync } from 'fs';
-import { setConfig } from 'sqlite/config';
+import { getConfig, setConfig } from 'sqlite/config';
 import {
   getAuthCookie,
   getLTEDebugInfo,
@@ -20,7 +20,7 @@ import loraRouter from './lora';
 import uploadRouter from './upload';
 import otaRouter from './ota';
 import aclRouter from './acl';
-import configRouter from './config';
+import configRouter, { UNITY_CONFIG_KEY } from './config';
 import kpiRouter from './kpi';
 import framekmRouter from './framekm';
 import metadataRouter from './metadata';
@@ -516,6 +516,11 @@ router.get('/upload-stats/:timestamp', async (req: Request, res: Response) => {
   const uploadsToday = await getStatsForKeyLike(UPLOADS_BY_DAY + '%');
   const uploadsWeekly = await getStatsForKeyLike(UPLOADS_BY_WEEK + '%');
   res.json({ uploadsLastTwoLastHours, uploadsToday, uploadsWeekly });
+});
+
+router.get('/unity-config', async (req: Request, res: Response) => {
+  const unityConfig = await getConfig(UNITY_CONFIG_KEY);
+  res.json({ unityConfig });
 });
 
 export default router;

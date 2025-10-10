@@ -1,4 +1,4 @@
-import { setConfig } from 'sqlite/config';
+import { getConfig, setConfig } from 'sqlite/config';
 import { IService } from '../types';
 import { callHmApi } from '../util/api';
 import { UNITY_CONFIG_KEY } from '../routes/config';
@@ -36,6 +36,7 @@ export const CheckForUnityService: IService = {
       ) {
         await setConfig(UNITY_CONFIG_KEY, data.isUnity);
       }
+      console.log('isUnity from server:', data.isUnity);
     } catch (error) {
       console.error('Error in CheckForUnityService:', error);
     }
