@@ -92,6 +92,7 @@ const VALID_DASHCAM_EVENTS = new Set([
   'DashcamSanitisedFrameKms',
   'DashcamFrameKmCleanupFailure',
   'DashcamPluginUpdateSuccess',
+  'DashcamPluginConfigUpdated',
   'DashcamPipelineMetrics',
   'DashcamMapAiStarted',
   'DashcamMapAiShutdown',

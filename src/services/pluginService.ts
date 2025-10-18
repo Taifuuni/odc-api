@@ -1,9 +1,16 @@
-import { getAllPluginsForState, PluginState } from 'sqlite/plugins';
+import {
+  getAllPluginsForState,
+  getPluginState,
+  PluginState,
+  setPluginState,
+} from 'sqlite/plugins';
 import { IService } from '../types';
 import { execSync } from 'child_process';
 import { BEEKEEPER_PLUGIN, EXTERNAL_PLUGIN_CONFIG_PATH } from 'config/bee';
 import { Instrumentation } from 'util/instrumentation';
 import { readFile } from 'fs/promises';
+import { existsSync, mkdirSync } from 'fs';
+import { DashcamConfigUpdateListener } from './getConfigService';
 
 export const ENABLE_PLUGIN = 'systemctl enable ';
 export const START_PLUGIN = 'systemctl start ';
@@ -93,4 +100,47 @@ export const PluginService: IService = {
     }
   },
   delay: 500,
+};
+
+// called by getConfigService when config is updated
+export const pluginOnDashcamConfigUpdated: DashcamConfigUpdateListener = async (
+  dashcamConfig: any,
+) => {
+  try {
+    console.log('pluginOnDashcamConfigUpdated reached');
+    const USER_PLUGIN = 'here-plugin';
+    const isHereUser = dashcamConfig?.userConfig?.isHereUser;
+    const state = isHereUser ? PluginState.ENABLED : PluginState.DISABLED;
+    console.log(`Setting user plugin to state ${state}`);
+    await setPluginState(USER_PLUGIN, state);
+    Instrumentation.add({
+      event: 'DashcamPluginConfigUpdated',
+      message: JSON.stringify({
+        plugin: USER_PLUGIN,
+        state: state,
+      }),
+    });
+  } catch (e) {
+    console.log('Error setting user plugin state', e);
+  }
+};
+
+export const isUserPluginEnabled: () => Promise<boolean> = async () => {
+  const state = await getPluginState('here-plugin');
+  return state === PluginState.ENABLED;
+};
+
+export const initializeUserPlugin = () => {
+  console.log('initializing user plugin');
+  if (existsSync('/data/plugins/here-plugin/here-plugin')) {
+    console.log('user plugin already found');
+    return;
+  }
+  if (!existsSync('/data/plugins/here-plugin/')) {
+    mkdirSync('/data/plugins/here-plugin/', { recursive: true });
+  }
+  execSync(
+    'ln -s /opt/here-plugin/here-plugin /data/plugins/here-plugin/here-plugin',
+  );
+  console.log('initialized user plugin');
 };

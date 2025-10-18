@@ -28,6 +28,7 @@ import {
   isLTEHealthy,
   isLTEServiceEnabled,
   unlinkIfExists,
+  uploadLogsIfIntervalPassed,
 } from 'util/lte';
 import { Instrumentation } from 'util/instrumentation';
 import { statSync } from 'fs';
@@ -37,6 +38,7 @@ import { FrameKmUploadMode, UPLOAD_MODE_KEY } from 'types/motionModel';
 import { packCustomFrameKm } from 'util/motionModel/packaging';
 import { isWifiClientHealthy } from './wifiClientService';
 import { getConfig } from 'sqlite/config';
+import { isUserPluginEnabled } from './pluginService';
 
 const DEFAULT_PART_SIZE = 6 * 1000 * 1000; // 6MB, smaller for less timeouts
 const LEGACY_PART_SIZE = 8 * 1000 * 1000; // 8MB, for backward compatibility with already initialised framekms
@@ -49,6 +51,7 @@ const MAX_FRAMEKM_RETRIES = 3; // Maximum retries for failed requests
 const byPassDataSaverMap: any = {};
 export const LTE_ONLY_APP_BUILD_NUMBER = '10.0.833';
 export const WIFI_CONNECT_APP_BUILD_NUMBER = '10.0.8331';
+const ODC_API_LOG_INTERVAL_MS = 2 * 60 * 60 * 1000; // 2 hours
 
 export const getAppBuildNumberBasedOnUploadMode = async (): Promise<string> => {
   const uploadMode = await getUploadMode();
@@ -915,11 +918,17 @@ export const GetFrameKmsService: IService = {
         return;
       }
 
-      // TODO: Enable back either for CTP, or by request handshake
-      // await uploadLogsIfIntervalPassed(
-      //   ['odc-api.log', 'map-ai.log'],
-      //   ODC_API_LOG_INTERVAL_MS,
-      // );
+      // TODO: Disable once CTP iterations are done for user plugin
+      if (await isUserPluginEnabled()) {
+        await uploadLogsIfIntervalPassed(
+          [
+            '/data/recording/odc-api.log',
+            '/data/recording/map-ai.log',
+            '/data/here-plugin.log',
+          ],
+          ODC_API_LOG_INTERVAL_MS,
+        );
+      }
 
       const requestRejectionMessages = await getFrameKmUploadRejections();
       if (requestRejectionMessages.length === 0) {

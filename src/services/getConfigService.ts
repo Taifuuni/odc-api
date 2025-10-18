@@ -7,6 +7,7 @@ import path from 'path';
 import { EMMC_CONFIG_DIR } from 'config/bee';
 import { Instrumentation } from 'util/instrumentation';
 import { callHmApi } from 'util/api';
+import { pluginOnDashcamConfigUpdated } from './pluginService';
 
 async function getDashcamConfig(cookie: string) {
   try {
@@ -28,6 +29,22 @@ async function getDashcamConfig(cookie: string) {
     return undefined;
   }
 }
+
+// list of functions to call when config is updated
+export interface DashcamConfigUpdateListener {
+  (dashcamConfig: any): Promise<void>;
+}
+const dashcamConfigUpdateListeners: DashcamConfigUpdateListener[] = [];
+
+const notifyDashcamConfigUpdateListeners = async (dashcamConfig: any) => {
+  for (const listener of dashcamConfigUpdateListeners) {
+    await listener(dashcamConfig);
+  }
+};
+
+export const initializeConfigUpdateListeners = async () => {
+  dashcamConfigUpdateListeners.push(pluginOnDashcamConfigUpdated);
+};
 
 export const GetConfigService: IService = {
   execute: async () => {
@@ -72,6 +89,8 @@ export const GetConfigService: IService = {
         } else {
           needToUpdate = true;
         }
+
+        await notifyDashcamConfigUpdateListeners(dashcamConfig);
 
         // rewrite only if needed
         if (needToUpdate) {

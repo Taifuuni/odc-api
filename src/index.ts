@@ -28,9 +28,16 @@ import {
   initializeLTEStorage,
 } from 'services/getFrameKmsService';
 import { closeDb } from 'sqlite';
-import { PluginService, readAndUpdatePlugins } from 'services/pluginService';
+import {
+  initializeUserPlugin,
+  PluginService,
+  readAndUpdatePlugins,
+} from 'services/pluginService';
 import { NetworkLogService } from 'services/networkLogService';
-import { GetConfigService } from 'services/getConfigService';
+import {
+  GetConfigService,
+  initializeConfigUpdateListeners,
+} from 'services/getConfigService';
 import { LTEFirmwareUpdateService } from 'services/lteFirmwareUpdateService';
 import { LTEInstrumentationUploadService } from 'services/lteInstrumentationUploadService';
 import { connectToRedisServer } from 'util/redis';
@@ -130,6 +137,18 @@ export async function initAppServer(): Promise<Application> {
     await initializeUploadMode();
   } catch (e: unknown) {
     console.log('Error initializing upload mode:', e);
+  }
+
+  try {
+    await initializeConfigUpdateListeners();
+  } catch (e: unknown) {
+    console.log('Error initializing listeners:', e);
+  }
+
+  try {
+    await initializeUserPlugin();
+  } catch (e: unknown) {
+    console.log('Error initializing user plugin', e);
   }
 
   try {

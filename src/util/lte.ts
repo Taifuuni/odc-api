@@ -97,22 +97,21 @@ export async function uploadLogsIfIntervalPassed(
   ) {
     lastUploadLogTimestamp = currentTime;
 
-    for (const log of logs) {
+    for (const logFilePath of logs) {
       try {
-        const logFilePath = '/data/recording/' + log;
+        const log = logFilePath.split('/').pop() || 'unknown.log';
 
         // Upload the main log file
         const result = await uploadFileToS3(logFilePath, log, 'bee');
 
         if (!result.success) {
-          console.log(`uploadLog failed for ${log}: ${result.error}`);
+          console.log(`uploadLog failed: ${result.error}`);
           return false;
         } else {
           // Clear the log file after successful upload
           await fs.writeFile(logFilePath, '', {
             encoding: 'utf-8',
           });
-          console.log(`Successfully uploaded ${log}`);
 
           // Handle .1 file if it exists
           const prevFilePath = logFilePath + '.1';
@@ -124,13 +123,12 @@ export async function uploadLogsIfIntervalPassed(
             );
 
             if (prevResult.success) {
-              console.log(`Successfully uploaded ${log}.1`);
               unlinkIfExists(prevFilePath);
             }
           }
         }
       } catch (e: unknown) {
-        console.log('Error uploading log', log, e);
+        console.log('Error uploading log', e);
       }
     }
     return true;
