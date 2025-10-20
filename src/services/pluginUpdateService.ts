@@ -228,6 +228,11 @@ export const PluginUpdateService: IService = {
         return;
       }
 
+      // Delete the old file (necessary if it's a symlink)
+      if (fs.existsSync(pluginExecutablePath)) {
+        await fs.promises.unlink(pluginExecutablePath);
+      }
+
       // move the temporary file to the final destination
       await fs.promises.copyFile(pluginTempPath, pluginExecutablePath);
       console.log(
