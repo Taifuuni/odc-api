@@ -9,6 +9,7 @@ import {
   fetchLocationsForUtcTimeInterval,
 } from 'sqlite/gnssConcise';
 import { GnssConciseRecord } from 'types/sqlite';
+import { isPrivateLocation } from 'util/privacy';
 const router = Router();
 
 router.get('/validGnssConcise/:n', async (req, res) => {
@@ -23,8 +24,28 @@ router.get('/validGnssConcise/:n', async (req, res) => {
 
 router.get('/latestValid', async (req, res) => {
   try {
-    const rows = await fetchLatestValidGnssConciseRecordForSession();
-    res.send(rows);
+    const row = await fetchLatestValidGnssConciseRecordForSession();
+
+    // If no valid GNSS record found, return empty object (default behavior)
+    if (!row || Object.keys(row).length === 0) {
+      return res.send({});
+    }
+
+    const { latitude, longitude } = row;
+
+    // Reject if coordinates are missing or invalid
+    if (typeof latitude !== 'number' || typeof longitude !== 'number') {
+      console.warn('Invalid coordinates in latestValid record');
+      return res.send({});
+    }
+
+    // Filter out private locations
+    if (await isPrivateLocation(latitude, longitude)) {
+      console.warn('Filtered out private location from latestValid');
+      return res.send({});
+    }
+
+    res.send(row);
   } catch (error) {
     res.status(500).send({ error });
   }
@@ -102,8 +123,28 @@ router.get('/locationsBetweenUtcTime', async (req, res) => {
       startTime as string,
       endTime as string,
     );
-    res.send(rows);
+
+    // Filter out private or invalid coordinates
+    const filteredRows: GnssConciseRecord[] = [];
+    for (const row of rows as GnssConciseRecord[]) {
+      const { latitude, longitude } = row;
+
+      // Reject rows with invalid coordinates
+      if (typeof latitude !== 'number' || typeof longitude !== 'number') {
+        continue;
+      }
+
+      // Skip private locations
+      const isPrivate = await isPrivateLocation(latitude, longitude);
+      if (!isPrivate) {
+        filteredRows.push(row);
+      }
+    }
+
+    // Always return something (even if empty)
+    res.send(filteredRows.length > 0 ? filteredRows : []);
   } catch (error) {
+    console.error(error);
     res.status(500).send({ error });
   }
 });

@@ -54,6 +54,7 @@ import { existsSync, mkdirSync, readFileSync } from 'fs';
 import { basename, join } from 'path';
 import { CACHED_OBSERVATIONS_FOLDER } from 'config';
 import { proxyFetch } from 'util/api';
+import { isPrivateLocation } from 'util/privacy';
 
 const router = Router();
 const GLOBAL_LIMIT = 5000;
@@ -437,7 +438,24 @@ router.get('/positionContext/:id', async (req, res) => {
         error: 'Landmark or positions not found.',
       });
     }
-    res.send(positions);
+    // Filter out invalid or private positions
+    const filtered = [];
+    for (const p of positions) {
+      const { latitude, longitude } = p;
+
+      if (typeof latitude !== 'number' || typeof longitude !== 'number') {
+        console.warn('Skipping invalid coordinate in positionContext:', p);
+        continue; // skip invalid rows
+      }
+
+      const isPrivate = await isPrivateLocation(latitude, longitude);
+      if (!isPrivate) {
+        filtered.push(p);
+      }
+    }
+
+    // Return default (empty array) if all filtered out
+    res.send(filtered.length > 0 ? filtered : []);
   } catch (error) {
     res.status(500).send({ error });
   }
