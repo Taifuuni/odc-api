@@ -16,6 +16,7 @@ export const LogSystemctlStatus: IService = {
         'depthai_gate',
         'hivemapper-folder-purger',
         'cpu-mem-logger',
+        'here-plugin',
       ];
       const stdout = await execAsync(
         `systemctl status ${services.join(' ')} --no-pager --lines=0 | grep '\\sLoaded: ' -C 1 || true`,
