@@ -145,6 +145,15 @@ export interface SensorQueryResponse {
   sensordata: SensorRecord[];
 }
 
+export interface LaneCount {
+  id: number;
+  ts: number;
+  image_name: string;
+  cam_lat: number;
+  cam_lon: number;
+  count: number;
+}
+
 export interface GnssConciseRecord {
   id: number;
   system_time: string;
