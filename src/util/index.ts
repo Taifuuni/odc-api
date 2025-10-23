@@ -56,7 +56,7 @@ import {
   isGpsLock,
 } from 'services/heartBeat';
 import { isWifiDevice } from './wifiModel';
-import { PLUGINS_LOCKED_KEY } from 'routes/plugin';
+import { PLUGIN_DEV_MODE_KEY, PLUGINS_LOCKED_KEY } from 'routes/plugin';
 import { createHash } from 'crypto';
 import { getUploadMode, isLTEHealthy } from './lte';
 
@@ -890,6 +890,7 @@ export async function getDashcamInfo() {
     hasGnssLock: getIsGnssLedOn(),
     isWifiDevice: await isWifiDevice(),
     pluginsLocked: await getConfig(PLUGINS_LOCKED_KEY),
+    pluginsDevMode: await getConfig(PLUGIN_DEV_MODE_KEY),
     build_date:
       versionInfo && versionInfo.build_date
         ? new Date(versionInfo.build_date).toISOString()

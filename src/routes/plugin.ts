@@ -8,6 +8,7 @@ import { Instrumentation } from 'util/instrumentation';
 const router = Router();
 
 export const PLUGINS_LOCKED_KEY = 'pluginsLocked';
+export const PLUGIN_DEV_MODE_KEY = 'pluginDevMode';
 
 const requirePluginsUnlocked = async (
   req: Request,
@@ -99,6 +100,21 @@ router.post('/setPluginLockState', async (req: Request, res: Response) => {
   res.json({
     status: 'success',
     message: `Plugins are now ${lockState ? 'locked' : 'unlocked'}`,
+  });
+});
+
+router.post('/setPluginDevMode', async (req: Request, res: Response) => {
+  const devMode = req.body.devMode;
+  if (devMode !== 'true' && devMode !== 'false') {
+    res.status(400).json({
+      status: 'error',
+      message: 'Invalid dev mode state',
+    });
+  }
+  await setConfig(PLUGIN_DEV_MODE_KEY, devMode === 'true');
+  res.json({
+    status: 'success',
+    message: `Plugin devMode is now ${devMode}`,
   });
 });
 

@@ -5,9 +5,15 @@ import { createHash } from 'crypto';
 import fetch from 'node-fetch';
 import fs from 'fs';
 import path from 'path';
-import { updatablePlugins, PluginConfig } from './pluginService';
+import {
+  updatablePlugins,
+  PluginConfig,
+  isUserPluginEnabled,
+} from './pluginService';
 import { Instrumentation } from 'util/instrumentation';
 import { promiseExec } from 'util/common';
+import { getConfig } from 'sqlite/config';
+import { PLUGIN_DEV_MODE_KEY } from 'routes/plugin';
 
 export const PLUGIN_CHECK_URL = 'https://beemaps.com/api/plugins';
 
@@ -119,9 +125,16 @@ export const PluginUpdateService: IService = {
         return;
       }
 
-      const pluginUpdateInfoResponse = await fetch(pluginCheckUrl, {
-        agent: getAgent(),
-      });
+      const isDevValue = await getConfig(PLUGIN_DEV_MODE_KEY, true);
+      const isDev = isDevValue === 'true' || isDevValue === true;
+      console.log('isDev:', isDev);
+
+      const pluginUpdateInfoResponse = await fetch(
+        `${pluginCheckUrl}${isDev ? '' : '-prod'}`,
+        {
+          agent: getAgent(),
+        },
+      );
       if (!pluginUpdateInfoResponse.ok) {
         console.error(
           'Failed to fetch external plugin update information:',
