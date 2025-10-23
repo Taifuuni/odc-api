@@ -78,6 +78,13 @@ const HERE_LANDMARK_CLASS_OUTPUTS = new Set([
 
   // US
   'regulatory-speed-sign',
+
+  // BOTH US and EU
+  'roadwork-cone',
+  'roadwork-post',
+  'roadwork-panel',
+  'roadwork-barrel',
+  'roadwork-barricade',
 ]);
 
 const SUBCLASS_LANDMARK_FILTER: any = {

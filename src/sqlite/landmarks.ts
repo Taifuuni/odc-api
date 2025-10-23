@@ -400,7 +400,7 @@ WITH feature AS (
   SELECT cam_lat AS lat, cam_lon AS lon
   FROM map_features
   WHERE id = ?
-    AND class_label IN ('speed-sign', 'regulatory-speed-sign')
+    AND class_label IN ('speed-sign', 'regulatory-speed-sign', 'roadwork-cone', 'roadwork-post', 'roadwork-panel', 'roadwork-barrel', 'roadwork-barricade')
 ),
 
 -- Use packed_framekms first
