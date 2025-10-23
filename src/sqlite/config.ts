@@ -30,7 +30,6 @@ const defaultConfig: SystemConfig = {
   MaxPendingTime: 1000 * 60 * 60 * 24 * 10,
   isCornerDetectionEnabled: true,
   isLightCheckDisabled: false,
-  isDashcamMLEnabled: true,
   isDebugLogEnabled: true,
   isInitialised: false,
   isGyroCalibrationEnabled: false,
@@ -220,42 +219,8 @@ export const updateConfig = async (configItems: SystemConfig) => {
 
   try {
     await runAsync(insertSQL, queryParams);
-    await shouldRestartServices(configItems);
   } catch (error) {
     console.error('Error during bulk inserting/updating config table:', error);
-  }
-};
-
-export const shouldRestartServices = async (configItems: SystemConfig) => {
-  const servicesToRestart: IServiceRestart = {};
-
-  // If any of those keys updated, we need to restart object-detection service
-  const objectDetectionConfigKeys = [
-    'isDashcamMLEnabled',
-    // 'PrivacyModelPath',
-    // 'PrivacyModelHash',
-    // 'PrivacyConfThreshold',
-    // 'PrivacyNmsThreshold',
-    // 'PrivacyNumThreads'
-  ];
-  // const dataLoggerConfigKeys = ['...']
-
-  for (const key of Object.keys(configItems)) {
-    if (objectDetectionConfigKeys.includes(key)) {
-      const currentVal = await getConfig(key);
-      const newVal = configItems[key as keyof SystemConfig];
-      if (currentVal != newVal) {
-        servicesToRestart.objectDetection = true;
-      }
-    }
-    // if (dataLoggerConfigKeys.includes(key)) {
-    //   ...
-    // }
-  }
-
-  if (servicesToRestart.objectDetection) {
-    console.log('Config updated for object-detection service. Restaring');
-    exec('systemctl restart object-detection');
   }
 };
 

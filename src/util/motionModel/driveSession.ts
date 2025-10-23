@@ -235,7 +235,7 @@ export class DriveSession {
     try {
       const firstRecord = await getFirstRecord();
       const firstKmId = firstRecord?.fkm_id;
-      const framekms = await getFrameKmsCount(false);
+      const framekms = await getFrameKmsCount();
       if (!this.lastCheckedFrameKmSize) {
         this.lastCheckedFrameKmSize = framekms;
       }

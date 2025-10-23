@@ -24,9 +24,8 @@ let sessionTrimmed = false;
 async function getNextFrameKMToProcess(
   ignorePostponed = false,
 ): Promise<FrameKM | null> {
-  const isDashcamMLEnabled = await getConfig('isDashcamMLEnabled');
-  if (await isFrameKmComplete(isDashcamMLEnabled)) {
-    const fkmId = await getFirstFrameKmId(isDashcamMLEnabled);
+  if (await isFrameKmComplete()) {
+    const fkmId = await getFirstFrameKmId();
     if (CAMERA_TYPE === CameraType.Bee && fkmId) {
       if (!(await checkIfLandmarksReady(fkmId))) {
         console.log(
@@ -53,7 +52,7 @@ async function getNextFrameKMToProcess(
       return null;
     }
 
-    if (isDashcamMLEnabled && !ignorePostponed) {
+    if (!ignorePostponed) {
       const firstPostponed = await getFirstPostponedFrameKm();
       if (firstPostponed) {
         await moveFrameKmBackToQueue(firstPostponed);

@@ -11,16 +11,13 @@ import { existsSync, promises } from 'fs';
 import { isPrivateLocation } from 'util/privacy';
 import { getConfig, getCutoffIndex, getDX } from './config';
 import { CameraType } from 'types';
-import { fetchLastLandmark } from './landmarks';
 
 let minFrameKmId = 1;
 
-export const isFrameKmComplete = async (
-  mlEnabled = false,
-): Promise<boolean> => {
+export const isFrameKmComplete = async (): Promise<boolean> => {
   try {
-    const totalFrameKmsInTable = await getFrameKmsCount(mlEnabled);
-    return totalFrameKmsInTable > 1;
+    const unpackedFrameKmsInTable = await getUnpackedFrameKmsCount();
+    return unpackedFrameKmsInTable > 1;
   } catch (error) {
     console.error('Error checking if framekm is complete:', error);
     return false;
@@ -63,12 +60,8 @@ export const getEstimatedProcessingTime = async (): Promise<number> => {
   }
 };
 
-export const getFrameKmsCount = async (mlEnabled = false): Promise<number> => {
-  const query = `SELECT COUNT(DISTINCT fkm_id) AS distinctCount FROM framekms${
-    mlEnabled
-      ? ' WHERE (ml_model_hash IS NOT NULL OR error IS NOT NULL) AND postponed = 0 AND landmarks_processed = 1 AND packed = 0'
-      : ''
-  };`;
+export const getUnpackedFrameKmsCount = async (): Promise<number> => {
+  const query = `SELECT COUNT(DISTINCT fkm_id) AS distinctCount FROM framekms WHERE (ml_model_hash IS NOT NULL OR error IS NOT NULL) AND postponed = 0 AND landmarks_processed = 1 AND packed = 0;`;
 
   try {
     const row: any = await getAsync(query);
@@ -79,13 +72,21 @@ export const getFrameKmsCount = async (mlEnabled = false): Promise<number> => {
   }
 };
 
-export const getFirstFrameKmId = async (
-  mlEnabled = false,
-): Promise<number | undefined> => {
+export const getFrameKmsCount = async (): Promise<number> => {
+  const query = `SELECT COUNT(DISTINCT fkm_id) AS distinctCount FROM framekms;`;
+
   try {
-    const query = `SELECT fkm_id FROM framekms${
-      mlEnabled ? ' WHERE postponed = 0 AND packed = 0' : ''
-    } ORDER BY time LIMIT 1;`;
+    const row: any = await getAsync(query);
+    return row.length ? row[0].distinctCount : 0;
+  } catch (error) {
+    console.error('Error checking distinct fkm_id count:', error);
+    return 0;
+  }
+};
+
+export const getFirstFrameKmId = async (): Promise<number | undefined> => {
+  try {
+    const query = `SELECT fkm_id FROM framekms WHERE postponed = 0 AND packed = 0 ORDER BY time LIMIT 1;`;
     const firstFkmIdRow: any = await getAsync(query);
     return firstFkmIdRow.length ? firstFkmIdRow[0].fkm_id : undefined;
   } catch (error) {

@@ -20,11 +20,6 @@ export async function MotionModelController() {
     }
     console.log('Iterating...');
 
-    // if (await getConfig('isDashcamMLEnabled')) {
-    //   // Repair ML job if needed
-    //   await session.checkObjectDetectionService();
-    // }
-
     const { gnss, imu, images } = await querySensorData(
       await session.getLastTime(),
       undefined,

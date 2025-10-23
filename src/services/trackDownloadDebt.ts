@@ -120,7 +120,7 @@ export const TrackDownloadDebtService: IService = {
 
             if (freeSpace < freeThresholdBytes && isIntegrityCheckDone()) {
               try {
-                const countFrameKms = await getFrameKmsCount(false);
+                const countFrameKms = await getFrameKmsCount();
                 if (countFrameKms > 300) {
                   for (let i = 0; i < 10; i++) {
                     const firstRecord = await getFirstRecord();

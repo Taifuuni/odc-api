@@ -285,19 +285,12 @@ export const packFrameKm = async (frameKm: FrameKM) => {
       return;
     }
 
-    const {
-      isDashcamMLEnabled,
-      isBrokenImageFixForHdcsEnabled,
-      isDebugLogEnabled,
-    } = await getConfig([
-      'isDashcamMLEnabled',
-      'isBrokenImageFixForHdcsEnabled',
-      'isDebugLogEnabled',
-    ]);
+    const { isBrokenImageFixForHdcsEnabled, isDebugLogEnabled } =
+      await getConfig(['isBrokenImageFixForHdcsEnabled', 'isDebugLogEnabled']);
     const frameWithError = frameKm.find(f => f.error);
     const framesWithMissedML = frameKm.find(f => !f.ml_model_hash);
     const errorFrame = frameWithError || framesWithMissedML;
-    if (isDashcamMLEnabled && errorFrame?.fkm_id) {
+    if (errorFrame?.fkm_id) {
       console.log(
         'Error found, postponing Framekm: ',
         frameKmName,
