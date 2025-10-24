@@ -918,17 +918,17 @@ export const GetFrameKmsService: IService = {
         return;
       }
 
-      // TODO: Disable once CTP iterations are done for user plugin
-      if (await isUserPluginEnabled()) {
-        await uploadLogsIfIntervalPassed(
-          [
-            '/data/recording/odc-api.log',
-            '/data/recording/map-ai.log',
-            '/data/here-plugin.log',
-          ],
-          ODC_API_LOG_INTERVAL_MS,
-        );
-      }
+      // Uncomment once you need logs coming automatically
+      // if (await isUserPluginEnabled()) {
+      //   await uploadLogsIfIntervalPassed(
+      //     [
+      //       '/data/recording/odc-api.log',
+      //       '/data/recording/map-ai.log',
+      //       '/data/here-plugin.log',
+      //     ],
+      //     ODC_API_LOG_INTERVAL_MS,
+      //   );
+      // }
 
       const requestRejectionMessages = await getFrameKmUploadRejections();
       if (requestRejectionMessages.length === 0) {
