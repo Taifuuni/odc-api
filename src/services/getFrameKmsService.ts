@@ -46,6 +46,7 @@ const COOKIE_KEY = 'connect.sid';
 const USER_INFO = 'userInfo';
 const LAST_FLEET_ID = 'lastFleetId';
 const JSON_PARSE_ERROR = 'JSON_PARSE_ERROR';
+const ENOENT_ERROR = 'ENOENT';
 const NEVER_PINGED = -1; // Initialize with current uptime in milliseconds
 const MAX_FRAMEKM_RETRIES = 3; // Maximum retries for failed requests
 const byPassDataSaverMap: any = {};
@@ -639,6 +640,7 @@ async function processFrameKms(requestRejectionMessages: string[]) {
         const modifiedErrorString = e.errorString.replace('Error: ', '');
         if (
           modifiedErrorString.includes(JSON_PARSE_ERROR) ||
+          modifiedErrorString.includes(ENOENT_ERROR) ||
           requestRejectionMessages.some(msg =>
             modifiedErrorString.includes(msg),
           )
