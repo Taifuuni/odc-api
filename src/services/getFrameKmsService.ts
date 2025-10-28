@@ -39,6 +39,7 @@ import { packCustomFrameKm } from 'util/motionModel/packaging';
 import { isWifiClientHealthy } from './wifiClientService';
 import { getConfig } from 'sqlite/config';
 import { isUserPluginEnabled } from './pluginService';
+import { DashcamConfigUpdateListener } from './getConfigService';
 
 const DEFAULT_PART_SIZE = 6 * 1000 * 1000; // 6MB, smaller for less timeouts
 const LEGACY_PART_SIZE = 8 * 1000 * 1000; // 8MB, for backward compatibility with already initialised framekms
@@ -884,6 +885,7 @@ export let fkmStorage: SqlStorage;
 let cookieStorage: SqlStorage;
 
 let busy = false;
+let allowLogsOverLTE = false;
 let lastFrameKmsCheck = 0;
 let lastSuccessfulPing = NEVER_PINGED; // No longer used, kept for debug purposes
 let numFrameKmErrorsInARow = 0;
@@ -920,17 +922,16 @@ export const GetFrameKmsService: IService = {
         return;
       }
 
-      // Uncomment once you need logs coming automatically
-      // if (await isUserPluginEnabled()) {
-      //   await uploadLogsIfIntervalPassed(
-      //     [
-      //       '/data/recording/odc-api.log',
-      //       '/data/recording/map-ai.log',
-      //       '/data/here-plugin.log',
-      //     ],
-      //     ODC_API_LOG_INTERVAL_MS,
-      //   );
-      // }
+      if (allowLogsOverLTE) {
+        await uploadLogsIfIntervalPassed(
+          [
+            '/data/recording/odc-api.log',
+            '/data/recording/map-ai.log',
+            '/data/here-plugin.log',
+          ],
+          ODC_API_LOG_INTERVAL_MS,
+        );
+      }
 
       const requestRejectionMessages = await getFrameKmUploadRejections();
       if (requestRejectionMessages.length === 0) {
@@ -950,3 +951,15 @@ export const GetFrameKmsService: IService = {
   },
   interval: 5000, // every 5 seconds, ignores execution if already in progress
 };
+
+export const getFrameKmServiceOnDashcamConfigUpdated: DashcamConfigUpdateListener =
+  async (dashcamConfig: any) => {
+    try {
+      console.log('getFrameKmServiceOnDashcamConfigUpdated reached');
+      allowLogsOverLTE =
+        dashcamConfig?.userConfig?.allowLogsOverLTE === true ||
+        dashcamConfig?.userConfig?.allowLogsOverLTE === 'true';
+    } catch (e) {
+      console.log('Error setting allowLogsOverLTE', e);
+    }
+  };

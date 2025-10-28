@@ -8,6 +8,7 @@ import { EMMC_CONFIG_DIR } from 'config/bee';
 import { Instrumentation } from 'util/instrumentation';
 import { callHmApi } from 'util/api';
 import { pluginOnDashcamConfigUpdated } from './pluginService';
+import { getFrameKmServiceOnDashcamConfigUpdated } from './getFrameKmsService';
 
 async function getDashcamConfig(cookie: string) {
   try {
@@ -44,6 +45,7 @@ const notifyDashcamConfigUpdateListeners = async (dashcamConfig: any) => {
 
 export const initializeConfigUpdateListeners = async () => {
   dashcamConfigUpdateListeners.push(pluginOnDashcamConfigUpdated);
+  dashcamConfigUpdateListeners.push(getFrameKmServiceOnDashcamConfigUpdated);
 };
 
 export const GetConfigService: IService = {
