@@ -102,6 +102,7 @@ const VALID_DASHCAM_EVENTS = new Set([
   'DashcamLTEUsageOverflow',
   'DashcamMapAiKilled',
   'DashcamWifiClientResetError',
+  'DashcamProxyMetrics',
 ]);
 
 async function readLastProcessMetrics(
