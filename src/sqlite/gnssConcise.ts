@@ -7,20 +7,20 @@ export const fetchLocationForTimestamp = async (
 ): Promise<GnssConciseRecord[]> => {
   const query = `
     SELECT * FROM gnss
-    WHERE 
+    WHERE
       ABS(
-        (strftime('%s', system_time) * 1000 + SUBSTR(system_time, 21, 3)) - 
+        (strftime('%s', system_time) * 1000 + SUBSTR(system_time, 21, 3)) -
         (strftime('%s', ?) * 1000 + SUBSTR(?, 21, 3))
       ) <= 500
-      AND latitude != 0 
-      AND longitude != 0 
-      AND speed > 0 
-      AND time_resolved = 1 
-      AND gnss_fix_ok = 1 
+      AND latitude != 0
+      AND longitude != 0
+      AND speed > 0
+      AND time_resolved = 1
+      AND gnss_fix_ok = 1
       AND eph < 10
       AND session = ?
     ORDER BY ABS(
-      (strftime('%s', system_time) * 1000 + SUBSTR(system_time, 21, 3)) - 
+      (strftime('%s', system_time) * 1000 + SUBSTR(system_time, 21, 3)) -
       (strftime('%s', ?) * 1000 + SUBSTR(?, 21, 3))
     )
     LIMIT 1;
@@ -84,7 +84,7 @@ export const fetchLatestValidGnssConciseRecordForSession = async (): Promise<
 
   // Now, retrieve the latest record from gnss where the session matches the one from gnss
   const query = `
-    SELECT id, utc_time, latitude, longitude, altitude, speed AS estimated_speed, hdop, gdop, eph
+    SELECT id, utc_time, latitude, longitude, altitude, ROUND(speed,3) AS estimated_speed, hdop, gdop, eph
     FROM gnss
     WHERE session = ? AND latitude != 0 AND longitude != 0
       AND speed > 0 AND time_resolved = 1 AND gnss_fix_ok = 1 AND eph < 10
@@ -120,13 +120,13 @@ export const fetchLastValidGnssConciseRecordsAfter = async (
   )) as { id: number }[];
 
   const queryWithIdFilter = `
-    SELECT * 
+    SELECT *
     FROM gnss
-    WHERE latitude != 0 
-      AND longitude != 0 
-      AND speed > 0 
-      AND time_resolved = 1 
-      AND gnss_fix_ok = 1 
+    WHERE latitude != 0
+      AND longitude != 0
+      AND speed > 0
+      AND time_resolved = 1
+      AND gnss_fix_ok = 1
       AND eph < 10
       AND id > ?
       AND session = ?
@@ -134,13 +134,13 @@ export const fetchLastValidGnssConciseRecordsAfter = async (
   `;
 
   const queryWithoutIdFilter = `
-    SELECT * 
+    SELECT *
     FROM gnss
-    WHERE latitude != 0 
-      AND longitude != 0 
-      AND speed > 0 
-      AND time_resolved = 1 
-      AND gnss_fix_ok = 1 
+    WHERE latitude != 0
+      AND longitude != 0
+      AND speed > 0
+      AND time_resolved = 1
+      AND gnss_fix_ok = 1
       AND eph < 10
       AND session = ?
     ORDER BY id;
@@ -172,15 +172,15 @@ export const fetchLocationsForInterval = async (
 ) => {
   const query = `
   SELECT * FROM gnss
-  WHERE 
-    (strftime('%s', system_time) * 1000 + SUBSTR(system_time, 21, 3)) BETWEEN 
-    (strftime('%s', ?) * 1000 + SUBSTR(?, 21, 3)) AND 
+  WHERE
+    (strftime('%s', system_time) * 1000 + SUBSTR(system_time, 21, 3)) BETWEEN
+    (strftime('%s', ?) * 1000 + SUBSTR(?, 21, 3)) AND
     (strftime('%s', ?) * 1000 + SUBSTR(?, 21, 3))
-    AND latitude != 0 
-    AND longitude != 0 
-    AND speed > 0 
-    AND time_resolved = 1 
-    AND gnss_fix_ok = 1 
+    AND latitude != 0
+    AND longitude != 0
+    AND speed > 0
+    AND time_resolved = 1
+    AND gnss_fix_ok = 1
     AND eph < 10
     AND session = ?
   ORDER BY id;
