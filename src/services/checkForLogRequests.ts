@@ -1,3 +1,4 @@
+import { isInternetHealthy } from 'util/lte';
 import { IService } from '../types';
 import { callHmApi } from '../util/api';
 import { uploadFilesOnDemand, UploadRequest } from '../util/fileUpload';
@@ -34,6 +35,13 @@ interface PendingLogRequestsResponse {
 export const CheckForLogRequestsService: IService = {
   execute: async () => {
     try {
+      if (!(await isInternetHealthy())) {
+        console.log(
+          'CheckForLogRequestsService - internet is not healthy, skipping check',
+        );
+        return;
+      }
+
       const response = await callHmApi(
         '/companion/logRequest/pending',
         {

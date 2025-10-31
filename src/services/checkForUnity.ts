@@ -2,6 +2,7 @@ import { getConfig, setConfig } from 'sqlite/config';
 import { IService } from '../types';
 import { callHmApi } from '../util/api';
 import { UNITY_CONFIG_KEY } from '../routes/config';
+import { isInternetHealthy } from 'util/lte';
 
 interface IsUnityResponse {
   isUnity?: boolean;
@@ -11,6 +12,13 @@ interface IsUnityResponse {
 export const CheckForUnityService: IService = {
   execute: async () => {
     try {
+      if (!(await isInternetHealthy())) {
+        console.log(
+          'CheckForUnityService - internet is not healthy, skipping check',
+        );
+        return;
+      }
+
       const response = await callHmApi(
         '/companion/isDeviceUnity',
         {
