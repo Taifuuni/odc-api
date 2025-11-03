@@ -10,7 +10,7 @@ import { BEEKEEPER_PLUGIN, EXTERNAL_PLUGIN_CONFIG_PATH } from 'config/bee';
 import { Instrumentation } from 'util/instrumentation';
 import { readFile } from 'fs/promises';
 import { existsSync, mkdirSync } from 'fs';
-import { DashcamConfigUpdateListener } from './getConfigService';
+import { UserConfig, UserConfigUpdateListener } from 'types/userConfig';
 
 export const ENABLE_PLUGIN = 'systemctl enable ';
 export const START_PLUGIN = 'systemctl start ';
@@ -102,14 +102,15 @@ export const PluginService: IService = {
   delay: 500,
 };
 
-// called by getConfigService when config is updated
-export const pluginOnDashcamConfigUpdated: DashcamConfigUpdateListener = async (
-  dashcamConfig: any,
+// called by getUserConfigService when config is updated
+export const pluginOnUserConfigUpdated: UserConfigUpdateListener = async (
+  userConfig: UserConfig,
 ) => {
   try {
-    console.log('pluginOnDashcamConfigUpdated reached');
+    console.log('pluginOnUserConfigUpdated reached');
     const USER_PLUGIN = 'here-plugin';
-    const isHereUser = dashcamConfig?.userConfig?.isHereUser;
+    const isHereUser =
+      userConfig?.isHereUser === true || userConfig?.isHereUser === 'true';
     const state = isHereUser ? PluginState.ENABLED : PluginState.DISABLED;
     console.log(`Setting user plugin to state ${state}`);
     await setPluginState(USER_PLUGIN, state);

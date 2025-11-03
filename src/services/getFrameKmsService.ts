@@ -39,7 +39,7 @@ import { packCustomFrameKm } from 'util/motionModel/packaging';
 import { isWifiClientHealthy } from './wifiClientService';
 import { getConfig } from 'sqlite/config';
 import { isUserPluginEnabled } from './pluginService';
-import { DashcamConfigUpdateListener } from './getConfigService';
+import { UserConfig, UserConfigUpdateListener } from 'types/userConfig';
 
 const DEFAULT_PART_SIZE = 6 * 1000 * 1000; // 6MB, smaller for less timeouts
 const LEGACY_PART_SIZE = 8 * 1000 * 1000; // 8MB, for backward compatibility with already initialised framekms
@@ -952,13 +952,13 @@ export const GetFrameKmsService: IService = {
   interval: 5000, // every 5 seconds, ignores execution if already in progress
 };
 
-export const getFrameKmServiceOnDashcamConfigUpdated: DashcamConfigUpdateListener =
-  async (dashcamConfig: any) => {
+export const getFrameKmServiceOnUserConfigUpdated: UserConfigUpdateListener =
+  async (userConfig: UserConfig) => {
     try {
       console.log('getFrameKmServiceOnDashcamConfigUpdated reached');
       allowLogsOverLTE =
-        dashcamConfig?.userConfig?.allowLogsOverLTE === true ||
-        dashcamConfig?.userConfig?.allowLogsOverLTE === 'true';
+        userConfig?.allowLogsOverLTE === true ||
+        userConfig?.allowLogsOverLTE === 'true';
     } catch (e) {
       console.log('Error setting allowLogsOverLTE', e);
     }

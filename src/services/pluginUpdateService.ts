@@ -14,6 +14,7 @@ import { Instrumentation } from 'util/instrumentation';
 import { promiseExec } from 'util/common';
 import { getConfig } from 'sqlite/config';
 import { PLUGIN_DEV_MODE_KEY } from 'routes/plugin';
+import { UserConfig, UserConfigUpdateListener } from 'types/userConfig';
 
 export const PLUGIN_CHECK_URL = 'https://beemaps.com/api/plugins';
 
@@ -21,6 +22,12 @@ interface PluginUpdateInfo {
   url: string;
   hash: string;
 }
+
+const targetHerePlugin: { version: number; url: string; hash: string } = {
+  version: 0,
+  url: '',
+  hash: '',
+};
 
 const getPathsForPlugin = (plugin: PluginConfig) => {
   const pluginName = plugin.name;
@@ -160,17 +167,18 @@ export const PluginUpdateService: IService = {
         return;
       }
 
-      const headerChecksum = pluginUpdateInfo.hash;
-      if (!headerChecksum) {
-        console.error(
-          'No SHA256 checksum found in external plugin update response headers',
-        );
-        return;
+      if (targetHerePlugin.hash) {
+        console.log(`Using targetHerePlugin hash: ${targetHerePlugin.hash}`);
+        pluginUpdateInfo.hash = targetHerePlugin.hash;
+      }
+      if (targetHerePlugin.url) {
+        console.log(`Using targetHerePlugin URL: ${targetHerePlugin.url}`);
+        pluginUpdateInfo.url = targetHerePlugin.url;
       }
 
       const previousChecksum = await getHash(pluginExecutablePath);
       console.log('Current external plugin SHA256 checksum:', previousChecksum);
-      if (previousChecksum === headerChecksum) {
+      if (previousChecksum === pluginUpdateInfo.hash) {
         console.log('External plugin is already up to date, no update needed');
         return;
       }
@@ -221,10 +229,10 @@ export const PluginUpdateService: IService = {
         'Calculated SHA256 checksum of downloaded external plugin:',
         downloadedFileChecksum,
       );
-      if (downloadedFileChecksum !== headerChecksum) {
+      if (downloadedFileChecksum !== pluginUpdateInfo.hash) {
         console.error(
           'SHA256 checksum mismatch for external plugin update. Expected:',
-          headerChecksum,
+          pluginUpdateInfo.hash,
           'but got:',
           downloadedFileChecksum,
         );
@@ -286,3 +294,19 @@ export const PluginUpdateService: IService = {
   },
   interval: 60000,
 };
+
+// listens for user config changes
+export const pluginUpdateServiceOnUserConfigUpdated: UserConfigUpdateListener =
+  async (userConfig: UserConfig) => {
+    try {
+      console.log('pluginUpdateServiceOnUserConfigUpdated reached');
+      if (userConfig?.targetHerePlugin) {
+        targetHerePlugin.version = userConfig.targetHerePlugin.version || 0;
+        targetHerePlugin.url = userConfig.targetHerePlugin.url || '';
+        targetHerePlugin.hash = userConfig.targetHerePlugin.hash || '';
+        console.log('Target Here Plugin updated:', targetHerePlugin);
+      }
+    } catch (e) {
+      console.log('Error in pluginUpdateServiceOnUserConfigUpdated', e);
+    }
+  };

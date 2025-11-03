@@ -24,27 +24,29 @@ import { FrameKmPackagingController } from 'util/motionModel/packFrameKms';
 import { UsbStateCheckService } from 'services/usbStateCheck';
 import Bonjour from 'bonjour';
 import {
+  getFrameKmServiceOnUserConfigUpdated,
   GetFrameKmsService,
   initializeLTEStorage,
 } from 'services/getFrameKmsService';
 import { closeDb } from 'sqlite';
 import {
   initializeUserPlugin,
+  pluginOnUserConfigUpdated,
   PluginService,
   readAndUpdatePlugins,
 } from 'services/pluginService';
 import { NetworkLogService } from 'services/networkLogService';
-import {
-  GetConfigService,
-  initializeConfigUpdateListeners,
-} from 'services/getConfigService';
+import { GetConfigService } from 'services/getConfigService';
 import { LTEFirmwareUpdateService } from 'services/lteFirmwareUpdateService';
 import { LTEInstrumentationUploadService } from 'services/lteInstrumentationUploadService';
 import { connectToRedisServer } from 'util/redis';
 import { LogSystemctlStatus } from 'services/logSystemctlStatus';
 import { isWifiDevice } from 'util/wifiModel';
 import { CleanupFramekmService } from 'services/cleanupFramekmService';
-import { PluginUpdateService } from 'services/pluginUpdateService';
+import {
+  PluginUpdateService,
+  pluginUpdateServiceOnUserConfigUpdated,
+} from 'services/pluginUpdateService';
 import { LogLteUsageService } from 'services/logLteUsage';
 import { LteGnssAuthService } from 'services/appGnssAuth';
 import { initializeUploadMode } from 'sqlite/config';
@@ -52,6 +54,11 @@ import { WifiClientService } from 'services/wifiClientService';
 import { BkGnssAuthService } from 'services/bkGnssAuth';
 import { CheckForLogRequestsService } from 'services/checkForLogRequests';
 import { CheckForUnityService } from 'services/checkForUnity';
+import {
+  bootstrapUserConfigUpdateListeners,
+  GetUserConfigService,
+  registerUserConfigUpdateListeners,
+} from 'services/getUserConfigService';
 
 export async function initAppServer(): Promise<Application> {
   const app: Application = express();
@@ -140,9 +147,14 @@ export async function initAppServer(): Promise<Application> {
   }
 
   try {
-    await initializeConfigUpdateListeners();
+    await registerUserConfigUpdateListeners([
+      pluginOnUserConfigUpdated,
+      getFrameKmServiceOnUserConfigUpdated,
+      pluginUpdateServiceOnUserConfigUpdated,
+    ]);
+    await bootstrapUserConfigUpdateListeners();
   } catch (e: unknown) {
-    console.log('Error initializing listeners:', e);
+    console.log('Error initializing user config listeners:', e);
   }
 
   try {
@@ -171,6 +183,7 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(LTEInstrumentationUploadService);
     serviceRunner.add(LogSystemctlStatus);
     serviceRunner.add(GetConfigService);
+    serviceRunner.add(GetUserConfigService);
     serviceRunner.add(CleanupFramekmService);
     serviceRunner.add(PluginUpdateService);
     serviceRunner.add(LogLteUsageService);
