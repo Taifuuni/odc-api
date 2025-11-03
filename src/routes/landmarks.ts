@@ -75,13 +75,9 @@ const LANDMARK_FIELDS = [
 const HERE_LANDMARK_CLASS_OUTPUTS = new Set([
   // EU
   'speed-sign',
-  'turn-restriction',
-  'turn-rules-eu',
 
   // US
   'regulatory-speed-sign',
-  'turn-rules-sign',
-  'turn-restriction-sign',
 
   // BOTH US and EU
   'roadwork-cone',
@@ -89,24 +85,11 @@ const HERE_LANDMARK_CLASS_OUTPUTS = new Set([
   'roadwork-panel',
   'roadwork-barrel',
   'roadwork-barricade',
-  'stop-sign',
 ]);
 
 const SUBCLASS_LANDMARK_FILTER: any = {
   'speed-sign': {
     speed_type: 'limitStart',
-  },
-  'turn-restriction': {
-    turn_rule: ['noLeftTurn', 'noRightTurn', 'noUTurnNoLeftTurn', 'noUTurn'],
-  },
-  'turn-rules-eu': {
-    turn_rule: ['noLeftTurn', 'noRightTurn', 'noUTurnNoLeftTurn', 'noUTurn'],
-  },
-  'turn-restriction-sign': {
-    turn_rule: ['noLeftTurn', 'noRightTurn', 'noUTurnNoLeftTurn', 'noUTurn'],
-  },
-  'turn-rules-sign': {
-    turn_rule: ['noLeftTurn', 'noRightTurn', 'noUTurnNoLeftTurn', 'noUTurn'],
   },
 };
 
@@ -174,14 +157,11 @@ function filterLandmarks(landmarks: any[]): any[] {
         if (actual == null) return false;
 
         // allow either snake or camel variant of the expected value
-        return Array.isArray(expected)
-          ? expected.some(
-              e =>
-                actual === e || actual === toCamel(e) || actual === toSnake(e),
-            )
-          : actual === expected ||
-              actual === toCamel(expected) ||
-              actual === toSnake(expected);
+        return (
+          actual === expected ||
+          actual === toCamel(expected) ||
+          actual === toSnake(expected)
+        );
       });
 
       if (!matches) continue;
