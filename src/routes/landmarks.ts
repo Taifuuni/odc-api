@@ -55,6 +55,7 @@ import { basename, join } from 'path';
 import { CACHED_OBSERVATIONS_FOLDER } from 'config';
 import { proxyFetch } from 'util/api';
 import { isPrivateLocation } from 'util/privacy';
+import { trackForLogging } from 'util/trackForLogging';
 
 const router = Router();
 const GLOBAL_LIMIT = 5000;
@@ -285,7 +286,7 @@ router.get('/id/:id', async (req, res) => {
  *  - `last_observation_id`: The rowid of the most recent observation.
  *  - `last_landmark_id`: The rowid of the most recent landmark.
  */
-router.get('/latest', async (req, res) => {
+router.get('/latest', trackForLogging, async (req, res) => {
   try {
     const lastObservation = await fetchLastLandmark(
       HERE_LANDMARK_CLASS_OUTPUTS,

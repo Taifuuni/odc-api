@@ -75,6 +75,7 @@ import { BASE_URL, getLTEServiceStatus } from 'util/lte';
 import { getLTEFirmwareUpdateStatus } from 'services/lteFirmwareUpdateService';
 import { callHmApi } from 'util/api';
 import { getLteDataUsageHourly } from 'util/dataUsage';
+import { trackForLogging } from 'util/trackForLogging';
 
 const router = Router();
 let isAppConnected = false;

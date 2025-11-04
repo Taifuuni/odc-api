@@ -1,4 +1,4 @@
-import express, { Application } from 'express';
+import express, { Application, Request, Response } from 'express';
 import router from './routes';
 import { Server as HttpServer } from 'http';
 import busboy from 'connect-busboy';
@@ -59,6 +59,10 @@ import {
   GetUserConfigService,
   registerUserConfigUpdateListeners,
 } from 'services/getUserConfigService';
+import morgan from 'morgan';
+import path from 'path';
+import { createWriteStream } from 'fs';
+import { RequestWithTrackForLogging } from 'util/trackForLogging';
 
 export async function initAppServer(): Promise<Application> {
   const app: Application = express();
@@ -80,6 +84,17 @@ export async function initAppServer(): Promise<Application> {
     console.log(`Received request: ${req.method} ${req.url}`);
     next();
   });
+
+  const accessLogStream = createWriteStream(
+    path.join(PUBLIC_FOLDER, 'plugin-api-access.log'),
+    { flags: 'a' },
+  );
+  app.use(
+    morgan('combined', {
+      skip: (req: RequestWithTrackForLogging) => !req?.trackForLogging,
+      stream: accessLogStream,
+    }),
+  );
 
   // Making all the files accessible via direct HTTP urls
   app.use('/public', express.static(PUBLIC_FOLDER));
