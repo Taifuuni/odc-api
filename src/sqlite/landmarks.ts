@@ -43,6 +43,14 @@ export const fetchLandmarksWithMapFeatureData = async (
   }
 };
 
+export function toCamel(str: string): string {
+  return str.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
+}
+
+export function toSnake(str: string): string {
+  return str.replace(/([A-Z])/g, '_$1').toLowerCase();
+}
+
 export const fetchMapFeaturesByFrameKmId = async (
   frameKmId: number,
 ): Promise<MapFeature[]> => {
@@ -95,7 +103,7 @@ export const checkIfLandmarksReady = async (
 
 function getClassFilterQuery(
   classLabelSet: Set<string>,
-  subClassFilter?: any,
+  subClassFilter?: Record<string, Record<string, string | string[]>>,
 ): { query: string; params: any[] } {
   if (!classLabelSet || classLabelSet.size === 0) {
     return { query: '', params: [] };
@@ -105,35 +113,36 @@ function getClassFilterQuery(
   let query = ' WHERE ';
   const params: any[] = [];
 
-  // helper: convert snake_case <-> camelCase
-  const toCamel = (str: string) =>
-    str.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
-  const toSnake = (str: string) => str.replace(/([A-Z])/g, '_$1').toLowerCase();
-
   for (let i = 0; i < classLabels.length; i++) {
     const classLabel = classLabels[i];
     query += `${i > 0 ? 'OR ' : ''}(class_label = ? `;
     params.push(classLabel);
-    if (subClassFilter && subClassFilter[classLabel]) {
-      const labels = Object.values(subClassFilter[classLabel]);
-      if (labels.length) {
-        query += 'AND (';
-        for (let j = 0; j < labels.length; j++) {
-          const subClassLabel = labels[j] as string;
 
-          // normalize to both variants
+    const subFilter = subClassFilter?.[classLabel];
+    if (subFilter) {
+      // flatten all values (support arrays or single strings)
+      const allSubClassLabels: string[] = Object.values(subFilter).flatMap(
+        val => (Array.isArray(val) ? val : [val]),
+      );
+
+      if (allSubClassLabels.length > 0) {
+        query += 'AND (';
+        for (let j = 0; j < allSubClassLabels.length; j++) {
+          const subClassLabel = allSubClassLabels[j];
+          if (typeof subClassLabel !== 'string') continue; // skip invalid
+
           const camel = toCamel(subClassLabel);
           const snake = toSnake(subClassLabel);
 
-          // add both conditions
           query += `${j > 0 ? ' OR ' : ''}(attributes LIKE ? OR attributes LIKE ?) `;
           params.push(`%${snake}%`);
           params.push(`%${camel}%`);
         }
-        query += `)`;
+        query += ')';
       }
     }
-    query += `)`;
+
+    query += ') ';
   }
 
   return { query, params };
@@ -310,6 +319,7 @@ export const fetchLandmarkById = async (
 export const fetchLastNLandmarks = async (
   n: number,
   classLabelSet?: Set<string>, // If classLabelSet is not provided, return any class_label
+  subClassFilter?: any,
 ): Promise<Array<MapFeature & { ts: number }>> => {
   const db = await getDb();
 
@@ -323,13 +333,16 @@ export const fetchLastNLandmarks = async (
   `;
 
   const queryParams: any[] = [];
-
-  if (classLabelSet && classLabelSet.size > 0) {
-    const classLabels = Array.from(classLabelSet);
-    const placeholders = classLabels.map(() => '?').join(', ');
-
-    query += ` WHERE mf.class_label IN (${placeholders})`;
-    queryParams.push(...classLabels);
+  // If classLabelSet is provided, filter by class_label
+  if (classLabelSet && subClassFilter) {
+    const { query: classQuery, params: classParams } = getClassFilterQuery(
+      classLabelSet,
+      subClassFilter,
+    );
+    if (classQuery) {
+      query += classQuery;
+      queryParams.push(...classParams);
+    }
   }
 
   query += `
