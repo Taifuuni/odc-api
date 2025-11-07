@@ -928,6 +928,8 @@ export const GetFrameKmsService: IService = {
             '/data/recording/odc-api.log',
             '/data/recording/map-ai.log',
             '/data/here-plugin.log',
+            '/data/recording/redis-handler.log',
+            '/data/recording/cpu-mem-logger.log',
           ],
           ODC_API_LOG_INTERVAL_MS,
         );
