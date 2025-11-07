@@ -86,7 +86,7 @@ export const checkIfLandmarksReady = async (
   frameKmId: number,
 ): Promise<boolean> => {
   // check if all landmarks related to framekm_id got map_feature_id assigned
-  const query = `SELECT COUNT(*) as count FROM landmarks WHERE framekm_id = ? AND map_feature_id IS NULL`;
+  const query = `SELECT COUNT(*) as count FROM landmarks WHERE framekm_id = ? AND map_feature_id IS NULL AND class_label NOT LIKE 'roadwork-%'`;
   const args = [frameKmId];
   const db = await getDb();
   return new Promise(resolve => {
@@ -188,7 +188,19 @@ export const fetchLastMapFeature = async (
 ): Promise<MapFeature | undefined> => {
   const db = await getDb();
 
-  let query = `SELECT id AS rowid, * FROM map_features`;
+  let query = `
+  SELECT
+    mf.id AS rowid,
+    mf.*,
+    (
+      SELECT l.confidence
+      FROM landmarks l
+      WHERE l.map_feature_id = mf.id
+      ORDER BY l.ts DESC
+      LIMIT 1
+    ) AS class_label_confidence
+  FROM map_features mf
+`;
   const queryParams: any[] = [];
 
   // If classLabelSet is provided, filter by class_label
@@ -224,7 +236,14 @@ export const fetchLandmarksWithTimestampRange = async (
 ): Promise<Array<MapFeature & { ts: number }>> => {
   const db = await getDb();
   let query = `
-      SELECT mf.*, MIN(l.ts) as ts
+      SELECT mf.*, MAX(l.ts) as ts,
+      (
+      SELECT l2.confidence
+      FROM landmarks l2
+      WHERE l2.map_feature_id = mf.id
+      ORDER BY l2.ts ASC
+      LIMIT 1
+    ) as class_label_confidence
       FROM map_features mf
       JOIN landmarks l ON l.map_feature_id = mf.id
     `;
@@ -298,13 +317,22 @@ export const fetchLandmarkById = async (
 ): Promise<(MapFeature & { ts: number }) | null> => {
   const db = await getDb();
   const query = `
-      SELECT mf.*, MIN(l.ts) as ts
-      FROM map_features mf
-      JOIN landmarks l ON l.map_feature_id = mf.id
-      WHERE mf.id = ?
-      GROUP BY mf.id
-      ORDER BY ts ASC
-    `;
+    SELECT
+      mf.*,
+      MAX(l.ts) as ts,
+      (
+        SELECT l2.confidence
+        FROM landmarks l2
+        WHERE l2.map_feature_id = mf.id
+        ORDER BY l2.ts DESC
+        LIMIT 1
+      ) as class_label_confidence
+    FROM map_features mf
+    JOIN landmarks l ON l.map_feature_id = mf.id
+    WHERE mf.id = ?
+    GROUP BY mf.id
+    ORDER BY ts ASC
+  `;
   return new Promise((resolve, reject) => {
     db.get(query, [id], (err, row) => {
       if (err) {
@@ -324,14 +352,24 @@ export const fetchLastNLandmarks = async (
   const db = await getDb();
 
   let query = `
-    SELECT mf.*, (
-      SELECT MAX(l.ts)
-      FROM landmarks l
-      WHERE l.map_feature_id = mf.id
-    ) as ts
+    SELECT
+      mf.*,
+      (
+        SELECT l.ts
+        FROM landmarks l
+        WHERE l.map_feature_id = mf.id
+        ORDER BY l.ts DESC
+        LIMIT 1
+      ) as ts,
+      (
+        SELECT l.confidence
+        FROM landmarks l
+        WHERE l.map_feature_id = mf.id
+        ORDER BY l.ts DESC
+        LIMIT 1
+      ) as class_label_confidence
     FROM map_features mf
   `;
-
   const queryParams: any[] = [];
   // If classLabelSet is provided, filter by class_label
   if (classLabelSet && subClassFilter) {
@@ -369,14 +407,23 @@ export const fetchLandmarksFromId = async (
 ): Promise<Array<MapFeature & { ts: number }>> => {
   const db = await getDb();
   const query = `
-      SELECT mf.*, MIN(l.ts) as ts
-      FROM map_features mf
-      JOIN landmarks l ON l.map_feature_id = mf.id
-      WHERE mf.id >= ?
-      GROUP BY mf.id
-      ORDER BY mf.id ASC
-      LIMIT ?
-    `;
+    SELECT
+      mf.*,
+      MIN(l.ts) as ts,
+      (
+        SELECT l2.confidence
+        FROM landmarks l2
+        WHERE l2.map_feature_id = mf.id
+        ORDER BY l2.ts ASC
+        LIMIT 1
+      ) AS class_label_confidence
+    FROM map_features mf
+    JOIN landmarks l ON l.map_feature_id = mf.id
+    WHERE mf.id >= ?
+    GROUP BY mf.id
+    ORDER BY mf.id ASC
+    LIMIT ?
+  `;
   return new Promise((resolve, reject) => {
     db.all(query, [id, limit], (err, rows) => {
       if (err) {
@@ -520,3 +567,17 @@ export async function deleteAllLandmarks(): Promise<void> {
   db.run('DELETE FROM landmarks');
   db.run('DELETE FROM map_features');
 }
+
+/**
+ * Fetch all observations (landmarks) for a given map_feature_id.
+ */
+export const fetchRoadworkObservations = async (): Promise<Landmark[]> => {
+  const query = `SELECT * FROM landmarks WHERE class_label LIKE 'roadwork%'`;
+  try {
+    const rows: any = await getAsync(query, []);
+    return rows || [];
+  } catch (error) {
+    console.error('Error fetching roadwork observations:', error);
+    return [];
+  }
+};

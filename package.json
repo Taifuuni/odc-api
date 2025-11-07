@@ -42,6 +42,16 @@
     "typescript": "^5.8.3"
   },
   "dependencies": {
+    "@turf/bearing": "^7.2.0",
+    "@turf/buffer": "^7.2.0",
+    "@turf/concave": "^7.2.0",
+    "@turf/convex": "^7.2.0",
+    "@turf/distance": "^7.2.0",
+    "@turf/helpers": "^7.2.0",
+    "@turf/midpoint": "^7.2.0",
+    "@turf/transform-rotate": "^7.2.0",
+    "@turf/transform-scale": "^7.2.0",
+    "@turf/turf": "^7.2.0",
     "@types/jimp": "^0.2.28",
     "@types/luxon": "^3.4.2",
     "@types/morgan": "^1.9.10",

@@ -48,6 +48,7 @@ Returns a JSON array of landmark objects:
 |------------------|----------|--------------------------------------------------|
 | `id`             | number   | Unique landmark identifier                       |
 | `class_label`    | string   | Type/category of the landmark                    |
+| `class_label_confidence`    | string   | Confidence of landmark label                    |
 | `ts`             | number   | Representative observation timestamp (ms)       |
 | `lat`            | number   | Latitude in decimal degrees                      |
 | `lon`            | number   | Longitude in decimal degrees                     |
@@ -275,5 +276,80 @@ Retrieves a cropped image ("chip") for a specific observation associated with th
 - **400 Bad Request**: Invalid `chip_id` or other parameter.
 - **404 Not Found**: Observation or base image not found.
 - **500 Internal Server Error**: Failed to process or read the image.
+
+---
+
+### GET /construction/zones
+
+Retrieves roadwork/construction zones as polygons based on recorded observations.
+
+#### Description
+
+This endpoint generates a GeoJSON FeatureCollection of polygons representing construction or roadwork zones. Zones are automatically clustered based on proximity between consecutive observations (default threshold: 25 meters).
+
+Single observation: Creates a small circular buffer around the point.
+
+Two observations: Creates a capsule-shaped polygon by buffering the line connecting the two points.
+
+Three or more observations: Attempts to create a concave polygon; falls back to a convex hull if concave generation fails.
+
+#### Response
+
+Returns a GeoJSON FeatureCollection of polygons and landmark counts.
+
+```json
+[
+  {
+    "zone": {
+      "type": "Feature",
+      "properties": {
+
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-122.397200441761, 37.7853209090367],
+            [-122.397178642718, 37.7853416582775],
+            [-122.397176674651, 37.7852942982313],
+            [-122.397196172673, 37.785262741505],
+            [-122.397201482902, 37.7852773728388],
+            [-122.397204142894, 37.7852849471961],
+            [-122.397200441761, 37.7853209090367]
+          ]
+        ]
+      }
+    },
+    "landmarks": {
+      "roadwork-cone": 7,
+      "roadwork-post": 1
+    }
+  },
+  {
+    "zone": {
+      "type": "Feature",
+      "properties": {
+
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-122.396920803152, 37.7854271512369],
+            [-122.396925121221, 37.7854320524271],
+            [-122.396919265087, 37.7854397255691],
+            [-122.396894604398, 37.7854280824287],
+            [-122.396905045785, 37.7854160392818],
+            [-122.396920803152, 37.7854271512369]
+          ]
+        ]
+      }
+    },
+    "landmarks": {
+      "roadwork-cone": 5
+    }
+  }
+]
+```
 
 ---

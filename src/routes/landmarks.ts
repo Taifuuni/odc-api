@@ -49,8 +49,20 @@ import {
   countLandmarks,
   toCamel,
   toSnake,
+  fetchRoadworkObservations,
 } from 'sqlite/landmarks';
 import { Jimp } from 'jimp';
+import concave from '@turf/concave';
+import buffer from '@turf/buffer';
+import convex from '@turf/convex';
+import { point, featureCollection, lineString } from '@turf/helpers';
+import type {
+  Feature,
+  FeatureCollection,
+  Point,
+  Polygon,
+  MultiPolygon,
+} from 'geojson';
 
 import { existsSync, mkdirSync, readFileSync } from 'fs';
 import { basename, join } from 'path';
@@ -58,6 +70,7 @@ import { CACHED_OBSERVATIONS_FOLDER } from 'config';
 import { proxyFetch } from 'util/api';
 import { isPrivateLocation } from 'util/privacy';
 import { trackForLogging } from 'util/trackForLogging';
+import { distance } from 'util/geomath';
 
 const router = Router();
 const GLOBAL_LIMIT = 5000;
@@ -65,6 +78,7 @@ const GLOBAL_LIMIT = 5000;
 const LANDMARK_FIELDS = [
   'id',
   'class_label',
+  'class_label_confidence',
   'ts',
   'lat',
   'lon',
@@ -575,6 +589,112 @@ router.get('/:id/chips/:chip_id', async (req, res) => {
     return res.send(jpegBuffer);
   } catch (error) {
     return res.status(500).send('Internal server error');
+  }
+});
+interface LatLon {
+  lat: number;
+  lon: number;
+}
+
+router.get('/construction/zones', async (req, res) => {
+  try {
+    const rows = await fetchRoadworkObservations();
+    if (!rows || rows.length === 0) {
+      return res.json([]);
+    }
+
+    const zones: LatLon[][] = [];
+    const zoneLabels: string[][] = [];
+    let current_zone: LatLon[] = [];
+    let current_labels: string[] = [];
+    let prev_lat: number | null = null;
+    let prev_lon: number | null = null;
+
+    for (const row of rows) {
+      const { lat, lon, class_label } = row;
+      if (prev_lat !== null && prev_lon !== null) {
+        const dist = distance(
+          { latitude: prev_lat, longitude: prev_lon },
+          { latitude: lat, longitude: lon },
+        );
+        if (dist > 25) {
+          zones.push(current_zone);
+          zoneLabels.push(current_labels);
+          current_zone = [{ lat, lon }];
+          current_labels = [class_label];
+        } else {
+          current_zone.push({ lat, lon });
+          current_labels.push(class_label);
+        }
+      } else {
+        current_zone = [{ lat, lon }];
+        current_labels = [class_label];
+      }
+      prev_lat = lat;
+      prev_lon = lon;
+    }
+
+    if (current_zone.length > 0) {
+      zones.push(current_zone);
+      zoneLabels.push(current_labels);
+    }
+
+    const zoneData: {
+      zone: Feature<Polygon | MultiPolygon>;
+      landmarks: Record<string, number>;
+    }[] = [];
+
+    for (let i = 0; i < zones.length; i++) {
+      const zone = zones[i];
+      const labels = zoneLabels[i];
+
+      const points: FeatureCollection<Point> = featureCollection(
+        zone.map(({ lat, lon }) => point([lon, lat])),
+      );
+
+      let polygon: Feature<Polygon | MultiPolygon> | null =
+        concave(points, { units: 'degrees', maxEdge: 0.0005 }) || null;
+
+      if (!polygon) {
+        if (zone.length === 1) {
+          polygon = buffer(points.features[0], 1, { units: 'meters' }) || null;
+        } else if (zone.length === 2) {
+          const p1 = points.features[0];
+          const p2 = points.features[1];
+          const line = lineString([
+            p1.geometry.coordinates,
+            p2.geometry.coordinates,
+          ]);
+
+          // Buffer the line to create a capsule/polygon with 1m radius
+          polygon = buffer(line, 1, { units: 'meters', steps: 64 }) || null;
+          if (!polygon) polygon = convex(points) || null;
+        } else {
+          polygon =
+            convex(points) ||
+            buffer(points.features[0], 1, { units: 'meters' }) ||
+            null;
+        }
+      }
+
+      // Count labels for this zone
+      const labelCounts: Record<string, number> = {};
+      for (const label of labels) {
+        labelCounts[label] = (labelCounts[label] || 0) + 1;
+      }
+
+      if (polygon) {
+        zoneData.push({
+          zone: polygon,
+          landmarks: labelCounts,
+        });
+      }
+    }
+
+    res.json(zoneData);
+  } catch (error) {
+    console.error('Error processing construction zones:', error);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
