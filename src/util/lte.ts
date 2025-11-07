@@ -8,6 +8,7 @@ import { isWifiClientHealthy } from 'services/wifiClientService';
 import { promiseExec } from 'util/common';
 import { getConfig } from 'sqlite/config';
 import { UPLOAD_MODE_KEY } from 'types/motionModel';
+import path from 'path';
 
 export const BASE_URL = 'https://hivemapper.com';
 export const LTE_INTERFACE_NAME = 'wwan0';
@@ -89,7 +90,7 @@ let lastUploadLogTimestamp = 0;
 export async function uploadLogsIfIntervalPassed(
   logs: string[],
   intervalMs: number,
-): Promise<boolean> {
+): Promise<void> {
   const currentTime = Date.now();
   if (
     !lastUploadLogTimestamp ||
@@ -98,42 +99,41 @@ export async function uploadLogsIfIntervalPassed(
     lastUploadLogTimestamp = currentTime;
 
     for (const logFilePath of logs) {
-      try {
-        const log = logFilePath.split('/').pop() || 'unknown.log';
+      for (const logFilePattern of [
+        logFilePath,
+        logFilePath + '.1',
+        logFilePath + '.2',
+      ]) {
+        try {
+          const result = await uploadFileToS3(
+            logFilePattern,
+            path.basename(logFilePattern),
+            'bee',
+          );
 
-        // Upload the main log file
-        const result = await uploadFileToS3(logFilePath, log, 'bee');
-
-        if (!result.success) {
-          console.log(`uploadLog failed: ${result.error}`);
-          return false;
-        } else {
-          // Clear the log file after successful upload
-          await fs.writeFile(logFilePath, '', {
-            encoding: 'utf-8',
-          });
-
-          // Handle .1 file if it exists
-          const prevFilePath = logFilePath + '.1';
-          if (existsSync(prevFilePath)) {
-            const prevResult = await uploadFileToS3(
-              prevFilePath,
-              log + '.1',
-              'bee',
+          if (!result.success) {
+            console.log(
+              `uploading of ${logFilePattern} failed: ${result.error}`,
             );
-
-            if (prevResult.success) {
-              unlinkIfExists(prevFilePath);
-            }
+            continue;
           }
+
+          // Clear the log file after successful upload
+          if (logFilePattern.endsWith('.log')) {
+            // Truncate to avoid invalidating the file handle
+            await fs.writeFile(logFilePattern, '', {
+              encoding: 'utf-8',
+            });
+          } else {
+            // For rotated logs, we can just unlink them
+            await unlinkIfExists(logFilePattern);
+          }
+        } catch (e: unknown) {
+          console.log('Error uploading log', e);
         }
-      } catch (e: unknown) {
-        console.log('Error uploading log', e);
-      }
-    }
-    return true;
+      } // for logfilePattern
+    } // for logfilePath
   }
-  return false;
 }
 
 export const getLTEServiceStatus = async () => {
