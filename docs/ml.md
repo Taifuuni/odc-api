@@ -1,39 +1,15 @@
 
 # ML API
 
-This module defines the ML router for handling API endpoints related to external model management and inference.
+This module defines the ML router for handling API endpoints related to external model inference.
 
 ## Endpoints
 
 ---
 
-### GET `/ml/models`
-
-Retrieves a list of all external models with their metadata.
-
-#### Response
-
-- **Status**: 200 OK
-- **Body**: JSON array of model records, e.g.:
-
-```json
-[
-  {
-    "model_name": "exampleClassificationModel",
-    "image_size": 256,
-    "classes": ["classA", "classB"],
-    "status": "deployed",
-    "error": ""
-  },
-  ...
-]
-```
-
----
-
 ### GET `/ml/models/:model_name`
 
-Retrieves the status for a specific model.
+Retrieves the hash and version for a specific model.
 
 #### URL Parameters
 
@@ -46,8 +22,9 @@ Retrieves the status for a specific model.
 
 ```json
 {
-  "status": "deployed",
-  "error": ""
+  "name": "modelName",
+  "version": 1,
+  "hash": "78095b3e8ea1388adb4e5eba1575f8d6"
 }
 ```
 
@@ -55,63 +32,7 @@ Retrieves the status for a specific model.
 
 ```json
 {
-  "error": "Model 'model_name' not found"
-}
-```
-
----
-
-### POST `/ml/models/deploy`
-
-Deploys a new external model by uploading its blob (OpenVino weights) along with associated metadata.
-
-#### Request
-
-- **Content Type**: `multipart/form-data`
-- **Fields**:
-  - `model_name` (string, required): Unique name for the model. Must be non-empty.
-  - `image_size` (integer, required): Input image size of a square input (e.g., 256).
-  - `classes` (JSON-encoded array of strings, required): List of class labels.
-  - `weights` (file, required): Binary blob file containing the model weights.
-
-#### Behavior
-
-1. Validate that `model_name`, `image_size`, and `classes` fields are present and valid.
-2. If any validation fails, returns **400 Bad Request** with an appropriate error message.
-3. If a record with `model_name` already exists and has status `deployed` or `deploying`, returns **409 Conflict**:
-
-   ```json
-   {
-     "status": "error",
-     "error": "Model already deployed. Undeploy it first."
-   }
-   ```
-
-4. Returns **200 OK** with:
-
-```json
-{
-  "status": "deploying",
-  "error": ""
-}
-```
-5. Status will be switched to **Deployed** when model is actually executed as part of the dashcam pipeline and ready for inference
----
-
-### POST `/ml/models/undeploy/:model_name`
-
-Undeploys and removes a deployed model by name.
-
-#### URL Parameters
-
-- `model_name` (required, string): Name of the model to undeploy.
-
-#### Response
-
-```json
-{
-  "status": "undeployed",
-  "error": ""
+  "error": "Model 'model_name' is not yet deployed to this device"
 }
 ```
 
@@ -171,6 +92,7 @@ Submits an inference request using a deployed model. Expects a JSON payload.
      {
        "status": "success",
        "model_name": "exampleModel",
+       "version": 1,
        "results": {
          "123": { "class": "labelA", "confidence": 0.98, "output": [...] },
          "456": { "class": "labelB", "confidence": 0.87, "output": [...] },
