@@ -295,58 +295,58 @@ Three or more observations: Attempts to create a concave polygon; falls back to 
 
 #### Response
 
-Returns a GeoJSON FeatureCollection of polygons and landmark counts.
+Returns a GeoJSON FeatureCollection of polygons, observation counts within the polygon, and associated landmark IDs.
 
 ```json
 [
-  {
-    "zone": {
-      "type": "Feature",
-      "properties": {
-
+{
+    "type": "Feature",
+    "properties": {
+      "observationCounts": {
+        "roadwork-cone": 7,
+        "roadwork-post": 1
       },
-      "geometry": {
-        "type": "Polygon",
-        "coordinates": [
-          [
-            [-122.397200441761, 37.7853209090367],
-            [-122.397178642718, 37.7853416582775],
-            [-122.397176674651, 37.7852942982313],
-            [-122.397196172673, 37.785262741505],
-            [-122.397201482902, 37.7852773728388],
-            [-122.397204142894, 37.7852849471961],
-            [-122.397200441761, 37.7853209090367]
-          ]
-        ]
+      "landmarkIds": {
+        "roadwork-cone": [277]
       }
     },
-    "landmarks": {
-      "roadwork-cone": 7,
-      "roadwork-post": 1
+    "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [-122.397200441761, 37.7853209090367],
+          [-122.397178642718, 37.7853416582775],
+          [-122.397176674651, 37.7852942982313],
+          [-122.397196172673, 37.785262741505],
+          [-122.397201482902, 37.7852773728388],
+          [-122.397204142894, 37.7852849471961],
+          [-122.397200441761, 37.7853209090367]
+        ]
+      ]
     }
   },
   {
-    "zone": {
-      "type": "Feature",
-      "properties": {
-
+    "type": "Feature",
+    "properties": {
+      "observationCounts": {
+        "roadwork-cone": 5
       },
-      "geometry": {
-        "type": "Polygon",
-        "coordinates": [
-          [
-            [-122.396920803152, 37.7854271512369],
-            [-122.396925121221, 37.7854320524271],
-            [-122.396919265087, 37.7854397255691],
-            [-122.396894604398, 37.7854280824287],
-            [-122.396905045785, 37.7854160392818],
-            [-122.396920803152, 37.7854271512369]
-          ]
-        ]
+      "landmarkIds": {
+        "roadwork-cone": [278]
       }
     },
-    "landmarks": {
-      "roadwork-cone": 5
+    "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [-122.396920803152, 37.7854271512369],
+          [-122.396925121221, 37.7854320524271],
+          [-122.396919265087, 37.7854397255691],
+          [-122.396894604398, 37.7854280824287],
+          [-122.396905045785, 37.7854160392818],
+          [-122.396920803152, 37.7854271512369]
+        ]
+      ]
     }
   }
 ]

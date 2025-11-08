@@ -605,13 +605,15 @@ router.get('/construction/zones', async (req, res) => {
 
     const zones: LatLon[][] = [];
     const zoneLabels: string[][] = [];
+    const zoneIds: (number | null)[][] = [];
     let current_zone: LatLon[] = [];
     let current_labels: string[] = [];
+    let current_ids: (number | null)[] = [];
     let prev_lat: number | null = null;
     let prev_lon: number | null = null;
 
     for (const row of rows) {
-      const { lat, lon, class_label } = row;
+      const { lat, lon, class_label, map_feature_id } = row;
       if (prev_lat !== null && prev_lon !== null) {
         const dist = distance(
           { latitude: prev_lat, longitude: prev_lon },
@@ -620,15 +622,19 @@ router.get('/construction/zones', async (req, res) => {
         if (dist > 25) {
           zones.push(current_zone);
           zoneLabels.push(current_labels);
+          zoneIds.push(current_ids);
           current_zone = [{ lat, lon }];
           current_labels = [class_label];
+          current_ids = [map_feature_id];
         } else {
           current_zone.push({ lat, lon });
           current_labels.push(class_label);
+          current_ids.push(map_feature_id);
         }
       } else {
         current_zone = [{ lat, lon }];
         current_labels = [class_label];
+        current_ids = [map_feature_id];
       }
       prev_lat = lat;
       prev_lon = lon;
@@ -637,16 +643,15 @@ router.get('/construction/zones', async (req, res) => {
     if (current_zone.length > 0) {
       zones.push(current_zone);
       zoneLabels.push(current_labels);
+      zoneIds.push(current_ids);
     }
 
-    const zoneData: {
-      zone: Feature<Polygon | MultiPolygon>;
-      landmarks: Record<string, number>;
-    }[] = [];
+    const zoneData: Feature<Polygon | MultiPolygon>[] = [];
 
     for (let i = 0; i < zones.length; i++) {
       const zone = zones[i];
       const labels = zoneLabels[i];
+      const ids = zoneIds[i];
 
       const points: FeatureCollection<Point> = featureCollection(
         zone.map(({ lat, lon }) => point([lon, lat])),
@@ -677,17 +682,33 @@ router.get('/construction/zones', async (req, res) => {
         }
       }
 
-      // Count labels for this zone
-      const labelCounts: Record<string, number> = {};
-      for (const label of labels) {
-        labelCounts[label] = (labelCounts[label] || 0) + 1;
-      }
-
       if (polygon) {
-        zoneData.push({
-          zone: polygon,
-          landmarks: labelCounts,
-        });
+        // Count observations by label
+        const observationCounts: Record<string, number> = {};
+        const landmarkIds: Record<string, number[]> = {};
+
+        for (let j = 0; j < labels.length; j++) {
+          const label = labels[j];
+          const id = ids[j];
+
+          // Count occurrences
+          observationCounts[label] = (observationCounts[label] || 0) + 1;
+
+          // Add map_feature_id if not null
+          if (id !== null) {
+            if (!landmarkIds[label]) landmarkIds[label] = [];
+            if (!landmarkIds[label].includes(id)) {
+              landmarkIds[label].push(id);
+            }
+          }
+        }
+
+        polygon.properties = {
+          observationCounts,
+          landmarkIds,
+        };
+
+        zoneData.push(polygon);
       }
     }
 
