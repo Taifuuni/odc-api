@@ -472,7 +472,10 @@ router.get('/positionContext/:id', async (req, res) => {
     if (isNaN(id)) {
       return res.status(400).send({ error: 'Invalid id provided' });
     }
-    const positions = await fetchLandmarkPositionContextById(id);
+    const positions = await fetchLandmarkPositionContextById(
+      id,
+      HERE_LANDMARK_CLASS_OUTPUTS,
+    );
     if (!positions || positions.length === 0) {
       return res.status(404).send({
         error: 'Landmark or positions not found.',
@@ -620,9 +623,11 @@ router.get('/construction/zones', async (req, res) => {
           { latitude: lat, longitude: lon },
         );
         if (dist > 25) {
-          zones.push(current_zone);
-          zoneLabels.push(current_labels);
-          zoneIds.push(current_ids);
+          if (current_ids.filter(id => id !== null).length > 0) {
+            zones.push(current_zone);
+            zoneLabels.push(current_labels);
+            zoneIds.push(current_ids);
+          }
           current_zone = [{ lat, lon }];
           current_labels = [class_label];
           current_ids = [map_feature_id];
@@ -640,7 +645,10 @@ router.get('/construction/zones', async (req, res) => {
       prev_lon = lon;
     }
 
-    if (current_zone.length > 0) {
+    if (
+      current_zone.length > 0 &&
+      current_ids.filter(id => id !== null).length > 0
+    ) {
       zones.push(current_zone);
       zoneLabels.push(current_labels);
       zoneIds.push(current_ids);

@@ -453,14 +453,19 @@ export const fetchObservationsByLandmarkId = async (
 
 export const fetchLandmarkPositionContextById = async (
   id: number,
+  classLabelsSet: Set<string>,
 ): Promise<Array<MapFeaturePositionContext & { ts: number }>> => {
+  // Convert the Set into a parameterized array for SQL
+  const classLabels = Array.from(classLabelsSet);
+  const placeholders = classLabels.map(() => '?').join(', ');
+
   const db = await getDb();
   const query = `
 WITH feature AS (
   SELECT cam_lat AS lat, cam_lon AS lon
   FROM map_features
   WHERE id = ?
-    AND class_label IN ('speed-sign', 'regulatory-speed-sign', 'roadwork-cone', 'roadwork-post', 'roadwork-panel', 'roadwork-barrel', 'roadwork-barricade')
+    AND class_label IN (${placeholders})
 ),
 
 -- Use packed_framekms first
@@ -528,7 +533,7 @@ WHERE NOT EXISTS (SELECT 1 FROM match_row);
   `;
 
   return new Promise((resolve, reject) => {
-    db.all(query, [id], (err, rows) => {
+    db.all(query, [id, ...classLabels], (err, rows) => {
       if (err) {
         console.error('Error fetching landmarks from id:', err);
         return reject(err);
