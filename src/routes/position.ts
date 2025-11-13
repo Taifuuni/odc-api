@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import { fetchLatestValidGnssConciseRecordForSession } from 'sqlite/gnssConcise';
-import { getLastYaw } from 'sqlite/yaw';
 import { isPrivateLocation } from 'util/privacy';
 const router = Router();
 

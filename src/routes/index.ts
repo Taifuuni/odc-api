@@ -36,6 +36,7 @@ import pluginRouter from './plugin';
 import aiEventsRouter from './aiEvents';
 import landmarksRouter from './landmarks';
 import positionRouter from './position';
+import timeRouter from './time';
 import instrumentationRouter from './instrumentation';
 import firmwareRouter from './firmware';
 import fileRouter from './file';
@@ -109,6 +110,7 @@ router.use('/zoo', modelZooRouter);
 router.use('/zoo/2', modelZooV2Router);
 router.use('/landmarks', landmarksRouter);
 router.use('/position', positionRouter);
+router.use('/time', timeRouter);
 router.use('/beekeeper', beekeeperRouter);
 router.use('/file', fileRouter);
 router.use('/lte', lteRouter);
@@ -149,10 +151,6 @@ router.get('/locktime', (req, res) => {
     isAppConnected = true;
     addAppConnectedLog();
   }
-});
-
-router.get('/time', (req, res) => {
-  res.json(getLatestGnssTime() || Date.now());
 });
 
 router.post('/cron', (req, res) => {
