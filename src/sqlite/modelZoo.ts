@@ -19,11 +19,15 @@ export const updateUploadedModelHash = async (
   }
 };
 
+const MODELS_TO_IGNORE = ['hereClassifier'];
+
 export const getCurrentModels = async (): Promise<
   Record<string, Record<string, string | number>>
 > => {
-  const sql = `SELECT * FROM model_zoo;`;
-  const rows = await getAsync(sql, []);
+  const sql = `SELECT * FROM model_zoo WHERE model_id NOT IN (${MODELS_TO_IGNORE.map(
+    () => '?',
+  ).join(', ')})`;
+  const rows = await getAsync(sql, MODELS_TO_IGNORE);
 
   const models: Record<
     string,
