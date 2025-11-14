@@ -98,13 +98,12 @@ Returns a JSON array of landmark objects (same structure as above).
 
 ### GET `/landmarks/latest`
 
-Retrieves the most recent observation and landmark IDs.
+Retrieves the most recent landmark ID.
 
 #### Response
 
 ```json
 {
-  "last_observation_id": 4124,
   "last_landmark_id": 1209
 }
 ```
@@ -113,8 +112,7 @@ Retrieves the most recent observation and landmark IDs.
 
 | Field                  | Type   | Description                                  |
 |------------------------|--------|----------------------------------------------|
-| `last_observation_id` | number | Most recent observation row ID               |
-| `last_landmark_id`    | number | Most recent landmark row ID                  |
+| `last_landmark_id`     | number | Most recent landmark row ID                  |
 
 ---
 

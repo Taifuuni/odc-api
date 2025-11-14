@@ -6,12 +6,20 @@ import {
 } from 'types/motionModel';
 import { getAsync, getDb } from './index';
 
+const OVERALL_CONFIDENCE_THRESHOLD = 0.6;
+
 export const fetchLandmarksWithMapFeatureData = async (
   frameKmId: number,
 ): Promise<MergedLandmark[]> => {
-  const query = `SELECT landmarks.*, map_features.lat as mf_lat, map_features.lon as mf_lon, map_features.alt as mf_alt, map_features.azimuth as mf_azimuth, map_features.width as mf_width, map_features.height as mf_height, map_features.pos_confidence as mf_pos_confidence, landmarks.attributes, map_features.attributes as mf_attributes FROM landmarks JOIN map_features ON landmarks.map_feature_id = map_features.id WHERE landmarks.framekm_id = ?`;
+  const query = `SELECT landmarks.*, map_features.lat as mf_lat, map_features.lon as mf_lon, map_features.alt as mf_alt, map_features.azimuth as mf_azimuth, map_features.width as mf_width, map_features.height as mf_height, map_features.pos_confidence as mf_pos_confidence, landmarks.attributes, map_features.attributes as mf_attributes 
+                 FROM landmarks JOIN map_features ON landmarks.map_feature_id = map_features.id 
+                 WHERE landmarks.framekm_id = ?
+                  AND map_features.overall_confidence >= ?`;
   try {
-    let rows: any = await getAsync(query, [frameKmId]);
+    let rows: any = await getAsync(query, [
+      frameKmId,
+      OVERALL_CONFIDENCE_THRESHOLD,
+    ]);
 
     rows = rows.map((landmark: any) => {
       if (landmark.attributes && landmark.attributes !== '') {
@@ -59,9 +67,13 @@ export const fetchMapFeaturesByFrameKmId = async (
         FROM map_features
         JOIN landmarks ON landmarks.map_feature_id = map_features.id
         WHERE landmarks.framekm_id = ?
+          AND map_features.overall_confidence >= ?
     `;
   try {
-    const rows = await getAsync(query, [frameKmId]);
+    const rows = await getAsync(query, [
+      frameKmId,
+      OVERALL_CONFIDENCE_THRESHOLD,
+    ]);
     return rows as MapFeature[];
   } catch (error) {
     console.error('Error fetching map features:', error);
@@ -110,7 +122,7 @@ function getClassFilterQuery(
   }
 
   const classLabels = Array.from(classLabelSet);
-  let query = ' WHERE ';
+  let query = '';
   const params: any[] = [];
 
   for (let i = 0; i < classLabels.length; i++) {
@@ -163,7 +175,7 @@ export const fetchLastLandmark = async (
       subClassFilter,
     );
     if (classQuery) {
-      query += classQuery;
+      query += ' WHERE ' + classQuery;
       queryParams.push(...classParams);
     }
   }
@@ -200,8 +212,10 @@ export const fetchLastMapFeature = async (
       LIMIT 1
     ) AS class_label_confidence
   FROM map_features mf
+  WHERE mf.overall_confidence >= ?
 `;
   const queryParams: any[] = [];
+  queryParams.push(OVERALL_CONFIDENCE_THRESHOLD);
 
   // If classLabelSet is provided, filter by class_label
   if (classLabelSet && subClassFilter) {
@@ -210,7 +224,7 @@ export const fetchLastMapFeature = async (
       subClassFilter,
     );
     if (classQuery) {
-      query += classQuery;
+      query += ' AND (' + classQuery + ')';
       queryParams.push(...classParams);
     }
   }
@@ -241,13 +255,15 @@ export const fetchLandmarksWithTimestampRange = async (
       SELECT l2.confidence
       FROM landmarks l2
       WHERE l2.map_feature_id = mf.id
-      ORDER BY l2.ts ASC
+      ORDER BY l2.ts DESC
       LIMIT 1
     ) as class_label_confidence
-      FROM map_features mf
-      JOIN landmarks l ON l.map_feature_id = mf.id
+      FROM map_features mf 
+      JOIN landmarks l ON l.map_feature_id = mf.id 
+      WHERE mf.overall_confidence >= ? 
     `;
   const args: (number | string)[] = [];
+  args.push(OVERALL_CONFIDENCE_THRESHOLD);
   if (since !== undefined && until !== undefined) {
     query += ' WHERE l.ts >= ? AND l.ts <= ?';
     args.push(since, until);
@@ -368,9 +384,11 @@ export const fetchLastNLandmarks = async (
         ORDER BY l.ts DESC
         LIMIT 1
       ) as class_label_confidence
-    FROM map_features mf
+    FROM map_features mf WHERE mf.overall_confidence >= ?
   `;
   const queryParams: any[] = [];
+  queryParams.push(OVERALL_CONFIDENCE_THRESHOLD);
+
   // If classLabelSet is provided, filter by class_label
   if (classLabelSet && subClassFilter) {
     const { query: classQuery, params: classParams } = getClassFilterQuery(
@@ -378,7 +396,7 @@ export const fetchLastNLandmarks = async (
       subClassFilter,
     );
     if (classQuery) {
-      query += classQuery;
+      query += ' AND (' + classQuery + ')';
       queryParams.push(...classParams);
     }
   }
@@ -409,23 +427,23 @@ export const fetchLandmarksFromId = async (
   const query = `
     SELECT
       mf.*,
-      MIN(l.ts) as ts,
+      MAX(l.ts) as ts,
       (
         SELECT l2.confidence
         FROM landmarks l2
         WHERE l2.map_feature_id = mf.id
-        ORDER BY l2.ts ASC
+        ORDER BY l2.ts DESC
         LIMIT 1
       ) AS class_label_confidence
     FROM map_features mf
     JOIN landmarks l ON l.map_feature_id = mf.id
-    WHERE mf.id >= ?
+    WHERE mf.id >= ? AND mf.overall_confidence >= ?
     GROUP BY mf.id
     ORDER BY mf.id ASC
     LIMIT ?
   `;
   return new Promise((resolve, reject) => {
-    db.all(query, [id, limit], (err, rows) => {
+    db.all(query, [id, OVERALL_CONFIDENCE_THRESHOLD, limit], (err, rows) => {
       if (err) {
         console.error('Error fetching landmarks from id:', err);
         return reject(err);

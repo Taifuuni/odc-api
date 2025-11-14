@@ -79,6 +79,7 @@ const LANDMARK_FIELDS = [
   'id',
   'class_label',
   'class_label_confidence',
+  'overall_confidence',
   'ts',
   'lat',
   'lon',
@@ -320,21 +321,16 @@ router.get('/id/:id', async (req, res) => {
  */
 router.get('/latest', trackForLogging, async (req, res) => {
   try {
-    const lastObservation = await fetchLastLandmark(
-      HERE_LANDMARK_CLASS_OUTPUTS,
-      SUBCLASS_LANDMARK_FILTER,
-    );
     const lastLandmark = await fetchLastMapFeature(
       HERE_LANDMARK_CLASS_OUTPUTS,
       SUBCLASS_LANDMARK_FILTER,
     );
 
     // Check if results are undefined before accessing rowid
-    const lastObservationId = lastObservation ? lastObservation.rowid : null;
     const lastLandmarkId = lastLandmark ? lastLandmark.rowid : null;
 
     // Handle case where either ID is missing
-    if (lastObservationId === null || lastLandmarkId === null) {
+    if (lastLandmarkId === null) {
       return res.status(404).send({
         error:
           'No observations or landmarks found within the given class label set.',
@@ -343,7 +339,6 @@ router.get('/latest', trackForLogging, async (req, res) => {
 
     // Send the results with last_observation_id and last_landmark_id
     res.send({
-      last_observation: filterAttributes(lastObservation),
       last_landmark: filterAttributes(lastLandmark),
     });
   } catch (error) {
