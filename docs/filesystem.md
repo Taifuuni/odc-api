@@ -214,7 +214,7 @@ Saves the current sensor data (logs, DB files, landmarks) to a compressed archiv
     }
     ```
 - Copies all relevant data from `/data/recording/` to a time-stamped directory
-- Archives the directory to `/data/recording/here/collection_<timestamp>.tar.gz`
+- Archives the directory to `/data/recording/collection_<timestamp>.tar.gz`
 - Green LEDs turn on during the save process
 
 #### Response
@@ -244,7 +244,7 @@ Restores a previously saved collection archive.
 - Deletes current log and DB files
 - Extracts the archive
 - Restores logs, databases, and landmarks
-- Green LEDs turn on during the save process
+- Green LEDs turn on during the load process
 
 #### Response
 
@@ -257,12 +257,12 @@ Restores a previously saved collection archive.
 ### Examples
 
 ```bash
-curl -X DELETE http://192.168.0.10:5000/collection/reset
+curl -X DELETE http://192.168.0.10:5000/file/collection/reset
 {"message":"All landmarks and logs deleted."}
 
-curl -X POST http://192.168.0.10:5000/collection/save
+curl -X POST http://192.168.0.10:5000/file/collection/save
 {"message":"Save collection script launched in background."}
 
-curl -X POST http://192.168.0.10:5000/collection/load/collection_2025041505
+curl -X POST http://192.168.0.10:5000/file/collection/load/collection_2025041505
 {"message":"Restore started in background"}
 ```
