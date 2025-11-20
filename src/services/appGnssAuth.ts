@@ -1,5 +1,5 @@
 import { IService } from '../types';
-import { isLTEHealthy } from 'util/lte';
+import { isInternetHealthy, isLTEHealthy } from 'util/lte';
 import { getAuthCookie, passCookieToStorage } from './getFrameKmsService';
 import { callHmApi } from 'util/api';
 
@@ -54,7 +54,7 @@ export const LteGnssAuthService: IService = {
     try {
       busy = true;
 
-      if (!(await isLTEHealthy())) {
+      if (!(await isInternetHealthy())) {
         console.log('App GNSS Auth - LTE is not healthy');
         return;
       }
