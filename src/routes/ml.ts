@@ -56,15 +56,10 @@ router.post(
     if (classifierBusy) {
       return res.status(409).json({ status: 'error', error: 'busy' });
     }
-    classifierBusy = true;
     try {
+      classifierBusy = true;
       const model_name = req.body.model_name;
-      let inputs = req.body.inputs;
-      try {
-        inputs = JSON.parse(inputs);
-      } catch {
-        // ignore
-      }
+      const inputs = req.body.inputs;
       if (typeof model_name !== 'string' || !Array.isArray(inputs)) {
         return res
           .status(400)
@@ -141,8 +136,9 @@ router.post(
       }
     } catch (e: any) {
       console.error('POST /ml/classify error:', e);
-      classifierBusy = false;
       res.status(500).json({ status: 'error', error: 'Internal server error' });
+    } finally {
+      classifierBusy = false;
     }
   },
 );
