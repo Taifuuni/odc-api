@@ -20,15 +20,17 @@ export const updateUploadedModelHash = async (
   }
 };
 
-const MODELS_TO_IGNORE = [`${getUserPluginName().split('-')[0]}Classifier`];
+export const getCurrentModels = async (
+  modelsToIgnore?: string[],
+): Promise<Record<string, Record<string, string | number>>> => {
+  if (!modelsToIgnore) {
+    modelsToIgnore = [];
+  }
 
-export const getCurrentModels = async (): Promise<
-  Record<string, Record<string, string | number>>
-> => {
-  const sql = `SELECT * FROM model_zoo WHERE model_id NOT IN (${MODELS_TO_IGNORE.map(
-    () => '?',
-  ).join(', ')})`;
-  const rows = await getAsync(sql, MODELS_TO_IGNORE);
+  const sql = `SELECT * FROM model_zoo WHERE model_id NOT IN (${modelsToIgnore
+    .map(() => '?')
+    .join(', ')})`;
+  const rows = await getAsync(sql, modelsToIgnore);
 
   const models: Record<
     string,
