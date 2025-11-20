@@ -1,3 +1,4 @@
+import { getUserPluginName } from 'services/pluginService';
 import { getAsync, runAsync } from './index';
 
 export const updateUploadedModelHash = async (
@@ -19,7 +20,7 @@ export const updateUploadedModelHash = async (
   }
 };
 
-const MODELS_TO_IGNORE = ['hereClassifier'];
+const MODELS_TO_IGNORE = [`${getUserPluginName().split('-')[0]}Classifier`];
 
 export const getCurrentModels = async (): Promise<
   Record<string, Record<string, string | number>>

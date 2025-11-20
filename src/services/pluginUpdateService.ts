@@ -23,7 +23,7 @@ interface PluginUpdateInfo {
   hash: string;
 }
 
-const targetHerePlugin: { version: number; url: string; hash: string } = {
+const targetUserPlugin: { version: number; url: string; hash: string } = {
   version: 0,
   url: '',
   hash: '',
@@ -167,13 +167,13 @@ export const PluginUpdateService: IService = {
         return;
       }
 
-      if (targetHerePlugin.hash) {
-        console.log(`Using targetHerePlugin hash: ${targetHerePlugin.hash}`);
-        pluginUpdateInfo.hash = targetHerePlugin.hash;
+      if (targetUserPlugin.hash) {
+        console.log(`Using targetUserPlugin hash: ${targetUserPlugin.hash}`);
+        pluginUpdateInfo.hash = targetUserPlugin.hash;
       }
-      if (targetHerePlugin.url) {
-        console.log(`Using targetHerePlugin URL: ${targetHerePlugin.url}`);
-        pluginUpdateInfo.url = targetHerePlugin.url;
+      if (targetUserPlugin.url) {
+        console.log(`Using targetUserPlugin URL: ${targetUserPlugin.url}`);
+        pluginUpdateInfo.url = targetUserPlugin.url;
       }
 
       const previousChecksum = await getHash(pluginExecutablePath);
@@ -300,11 +300,11 @@ export const pluginUpdateServiceOnUserConfigUpdated: UserConfigUpdateListener =
   async (userConfig: UserConfig) => {
     try {
       console.log('pluginUpdateServiceOnUserConfigUpdated reached');
-      if (userConfig?.targetHerePlugin) {
-        targetHerePlugin.version = userConfig.targetHerePlugin.version || 0;
-        targetHerePlugin.url = userConfig.targetHerePlugin.url || '';
-        targetHerePlugin.hash = userConfig.targetHerePlugin.hash || '';
-        console.log('Target Here Plugin updated:', targetHerePlugin);
+      if (userConfig?.targetUserPlugin) {
+        targetUserPlugin.version = userConfig.targetUserPlugin.version || 0;
+        targetUserPlugin.url = userConfig.targetUserPlugin.url || '';
+        targetUserPlugin.hash = userConfig.targetUserPlugin.hash || '';
+        console.log('Target User Plugin updated:', targetUserPlugin);
       }
     } catch (e) {
       console.log('Error in pluginUpdateServiceOnUserConfigUpdated', e);

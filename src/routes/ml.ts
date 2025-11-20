@@ -1,4 +1,5 @@
 import express, { Request, Response } from 'express';
+import { getUserPluginName } from 'services/pluginService';
 import { getCurrentModels } from 'sqlite/modelZoo';
 import {
   getValueFromRedis,
@@ -8,7 +9,7 @@ import {
 } from 'util/redis';
 
 const router = express.Router();
-const MODEL_NAME = 'hereClassifier';
+const MODEL_NAME = `${getUserPluginName().split('-')[0]}Classifier`;
 
 router.get(`/${MODEL_NAME}`, async (req: Request, res: Response) => {
   try {

@@ -1,10 +1,12 @@
 import { BEEKEEPER_PLUGIN } from 'config/bee';
 import { IService } from '../types';
 import { execAsync } from 'util/index';
+import { getUserPluginName } from './pluginService';
 
 export const LogSystemctlStatus: IService = {
   execute: async () => {
     try {
+      const userPluginService = getUserPluginName();
       const services = [
         'odc-api',
         'lte',
@@ -16,7 +18,7 @@ export const LogSystemctlStatus: IService = {
         'depthai_gate',
         'hivemapper-folder-purger',
         'cpu-mem-logger',
-        'here-plugin',
+        userPluginService,
       ];
       const stdout = await execAsync(
         `systemctl status ${services.join(' ')} --no-pager --lines=0 | grep '\\sLoaded: ' -C 1 || true`,

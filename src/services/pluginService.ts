@@ -9,7 +9,7 @@ import { execSync } from 'child_process';
 import { BEEKEEPER_PLUGIN, EXTERNAL_PLUGIN_CONFIG_PATH } from 'config/bee';
 import { Instrumentation } from 'util/instrumentation';
 import { readFile } from 'fs/promises';
-import { existsSync, mkdirSync } from 'fs';
+import { existsSync, mkdirSync, readFileSync } from 'fs';
 import { UserConfig, UserConfigUpdateListener } from 'types/userConfig';
 
 export const ENABLE_PLUGIN = 'systemctl enable ';
@@ -45,6 +45,17 @@ export const readAndUpdatePlugins = async () => {
   }
   console.log('All plugins:', allPlugins);
   console.log('Updatable plugins:', updatablePlugins);
+};
+
+let userPluginName: string | undefined;
+export const getUserPluginName = () => {
+  if (userPluginName) {
+    return userPluginName;
+  }
+  const data = readFileSync(EXTERNAL_PLUGIN_CONFIG_PATH, 'utf-8');
+  const plugins = (JSON.parse(data).plugins || []) as PluginConfig[];
+  userPluginName = plugins[0].name;
+  return userPluginName;
 };
 
 export const startPlugin = async (plugin: string) => {
@@ -108,10 +119,11 @@ export const pluginOnUserConfigUpdated: UserConfigUpdateListener = async (
 ) => {
   try {
     console.log('pluginOnUserConfigUpdated reached');
-    const USER_PLUGIN = 'here-plugin';
-    const isHereUser =
-      userConfig?.isHereUser === true || userConfig?.isHereUser === 'true';
-    const state = isHereUser ? PluginState.ENABLED : PluginState.DISABLED;
+    const USER_PLUGIN = getUserPluginName();
+    const isUserPluginUser =
+      userConfig?.isUserPluginUser === true ||
+      userConfig?.isUserPluginUser === 'true';
+    const state = isUserPluginUser ? PluginState.ENABLED : PluginState.DISABLED;
     console.log(`Setting user plugin to state ${state}`);
     await setPluginState(USER_PLUGIN, state);
     Instrumentation.add({
@@ -127,21 +139,23 @@ export const pluginOnUserConfigUpdated: UserConfigUpdateListener = async (
 };
 
 export const isUserPluginEnabled: () => Promise<boolean> = async () => {
-  const state = await getPluginState('here-plugin');
+  const userPluginName = getUserPluginName();
+  const state = await getPluginState(userPluginName);
   return state === PluginState.ENABLED;
 };
 
 export const initializeUserPlugin = () => {
   console.log('initializing user plugin');
-  if (existsSync('/data/plugins/here-plugin/here-plugin')) {
+  const userPluginName = getUserPluginName();
+  if (existsSync(`/data/plugins/${userPluginName}/${userPluginName}`)) {
     console.log('user plugin already found');
     return;
   }
-  if (!existsSync('/data/plugins/here-plugin/')) {
-    mkdirSync('/data/plugins/here-plugin/', { recursive: true });
+  if (!existsSync(`/data/plugins/${userPluginName}/`)) {
+    mkdirSync(`/data/plugins/${userPluginName}/`, { recursive: true });
   }
   execSync(
-    'ln -s /opt/here-plugin/here-plugin /data/plugins/here-plugin/here-plugin',
+    `ln -s /opt/${userPluginName}/${userPluginName} /data/plugins/${userPluginName}/${userPluginName}`,
   );
   console.log('initialized user plugin');
 };

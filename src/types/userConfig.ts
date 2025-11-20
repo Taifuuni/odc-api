@@ -1,7 +1,7 @@
 export interface UserConfig {
   allowLogsOverLTE?: boolean | string;
-  isHereUser?: boolean | string;
-  targetHerePlugin?: {
+  isUserPluginUser?: boolean | string;
+  targetUserPlugin?: {
     version: number;
     url: string;
     hash: string;

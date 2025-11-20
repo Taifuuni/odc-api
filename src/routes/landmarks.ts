@@ -90,7 +90,7 @@ const LANDMARK_FIELDS = [
   'azimuth',
 ];
 
-const HERE_LANDMARK_CLASS_OUTPUTS = new Set([
+const USER_LANDMARK_CLASS_OUTPUTS = new Set([
   // EU
   'speed-sign',
   'turn-restriction',
@@ -162,7 +162,7 @@ function filterLandmarks(landmarks: any[]): any[] {
 
   for (const lm of landmarks) {
     const cls = lm.class_label;
-    if (!HERE_LANDMARK_CLASS_OUTPUTS.has(cls)) continue;
+    if (!USER_LANDMARK_CLASS_OUTPUTS.has(cls)) continue;
 
     const filtered = filterAttributes(lm);
     const attrs = filtered.attributes;
@@ -278,7 +278,7 @@ router.get('/last/:n', async (req, res) => {
     }
     const data = await fetchLastNLandmarks(
       n,
-      HERE_LANDMARK_CLASS_OUTPUTS,
+      USER_LANDMARK_CLASS_OUTPUTS,
       SUBCLASS_LANDMARK_FILTER,
     );
     res.send(filterLandmarks(data));
@@ -322,7 +322,7 @@ router.get('/id/:id', async (req, res) => {
 router.get('/latest', trackForLogging, async (req, res) => {
   try {
     const lastLandmark = await fetchLastMapFeature(
-      HERE_LANDMARK_CLASS_OUTPUTS,
+      USER_LANDMARK_CLASS_OUTPUTS,
       SUBCLASS_LANDMARK_FILTER,
     );
 
@@ -469,7 +469,7 @@ router.get('/positionContext/:id', async (req, res) => {
     }
     const positions = await fetchLandmarkPositionContextById(
       id,
-      HERE_LANDMARK_CLASS_OUTPUTS,
+      USER_LANDMARK_CLASS_OUTPUTS,
     );
     if (!positions || positions.length === 0) {
       return res.status(404).send({

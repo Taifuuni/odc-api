@@ -38,7 +38,7 @@ import { FrameKmUploadMode, UPLOAD_MODE_KEY } from 'types/motionModel';
 import { packCustomFrameKm } from 'util/motionModel/packaging';
 import { isWifiClientHealthy } from './wifiClientService';
 import { getConfig } from 'sqlite/config';
-import { isUserPluginEnabled } from './pluginService';
+import { getUserPluginName, isUserPluginEnabled } from './pluginService';
 import { UserConfig, UserConfigUpdateListener } from 'types/userConfig';
 
 const DEFAULT_PART_SIZE = 6 * 1000 * 1000; // 6MB, smaller for less timeouts
@@ -923,11 +923,12 @@ export const GetFrameKmsService: IService = {
       }
 
       if (allowLogsOverLTE) {
+        const userPluginName = getUserPluginName();
         await uploadLogsIfIntervalPassed(
           [
             '/data/recording/odc-api.log',
             '/data/recording/map-ai.log',
-            '/data/here-plugin.log',
+            `/data/${userPluginName}.log`,
             '/data/recording/redis-handler.log',
             '/data/recording/cpu-mem-logger.log',
           ],
