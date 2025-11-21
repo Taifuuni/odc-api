@@ -277,7 +277,7 @@ Retrieves a cropped image ("chip") for a specific observation associated with th
 
 ---
 
-### GET /construction/zones
+### GET `/landmarks/construction/zones`
 
 Retrieves roadwork/construction zones as polygons based on recorded observations.
 
