@@ -265,13 +265,13 @@ export const fetchLandmarksWithTimestampRange = async (
   const args: (number | string)[] = [];
   args.push(OVERALL_CONFIDENCE_THRESHOLD);
   if (since !== undefined && until !== undefined) {
-    query += ' WHERE l.ts >= ? AND l.ts <= ?';
+    query += ' AND l.ts >= ? AND l.ts <= ?';
     args.push(since, until);
   } else if (since !== undefined) {
-    query += ' WHERE l.ts >= ?';
+    query += ' AND l.ts >= ?';
     args.push(since);
   } else if (until !== undefined) {
-    query += ' WHERE l.ts <= ?';
+    query += ' AND l.ts <= ?';
     args.push(until);
   }
   query += ' GROUP BY mf.id ORDER BY ts ASC';
