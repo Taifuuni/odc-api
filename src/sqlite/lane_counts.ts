@@ -43,7 +43,7 @@ export const fetchLaneCountsWithTimestampRange = async (
 export const fetchLastNLaneCounts = async (n: number): Promise<LaneCount[]> => {
   try {
     const query = `SELECT * FROM lane_counts
-                    ORDER BY id ASC
+                    ORDER BY id DESC
                     LIMIT ?`;
     const rows: any = await getAsync(query, [n]);
     return (rows || []) as LaneCount[];
