@@ -10,6 +10,29 @@ import {
 
 const router = express.Router();
 const MODEL_NAME = `${getUserPluginName().split('-')[0]}Classifier`;
+const ERROR_404 = 'is not yet deployed to this device';
+
+/**
+ * Get the current model information
+ * @returns {Promise<Object>} Model information with name, version, and hash
+ * @throws {Error} If model is not deployed or not found
+ */
+async function getCurrentModel(): Promise<{
+  name: string;
+  version: number;
+  hash: string;
+}> {
+  const models = await getCurrentModels();
+  if (!models || Object.keys(models).length === 0 || !models[MODEL_NAME]) {
+    throw new Error(`Model '${MODEL_NAME}' ${ERROR_404}`);
+  }
+
+  return {
+    name: MODEL_NAME,
+    version: models[MODEL_NAME].current_version as number,
+    hash: models[MODEL_NAME].current_hash as string,
+  };
+}
 
 /**
  * GET /ml/{model_name}Classifier
@@ -37,19 +60,12 @@ const MODEL_NAME = `${getUserPluginName().split('-')[0]}Classifier`;
  */
 router.get(`/${MODEL_NAME}`, async (req: Request, res: Response) => {
   try {
-    const models = await getCurrentModels();
-    if (!models || Object.keys(models).length === 0 || !models[MODEL_NAME]) {
-      return res.status(404).json({
-        error: `Model '${MODEL_NAME}' is not yet deployed to this device`,
-      });
-    }
-
-    res.json({
-      name: MODEL_NAME,
-      version: models[MODEL_NAME].current_version,
-      hash: models[MODEL_NAME].current_hash,
-    });
+    const model = await getCurrentModel();
+    res.json(model);
   } catch (e: any) {
+    if (e.message && e.message.includes(ERROR_404)) {
+      return res.status(404).json({ error: e.message });
+    }
     console.error(`GET /ml/${MODEL_NAME} error:`, e);
     res.status(500).json({ error: 'Internal server error' });
   }
@@ -94,6 +110,12 @@ router.get(`/${MODEL_NAME}`, async (req: Request, res: Response) => {
  * {
  *   "status": "error",
  *   "error": "busy"
+ * }
+ *
+ * @example
+ * // Error response (404 Not Found):
+ * {
+ *   "error": "Model '{model_name}Classifier' is not yet deployed to this device"
  * }
  *
  * @example
@@ -214,11 +236,13 @@ router.post(
           .json({ status: 'error', error: 'invalid JSON in reply' });
       }
 
+      const curr_model = await getCurrentModel();
+
       if (replyObj.status === 'success') {
         return res.json({
           status: 'success',
           model_name: replyObj.model_name,
-          version: replyObj.version,
+          version: curr_model.version,
           results: replyObj.results,
         });
       } else {
@@ -228,6 +252,9 @@ router.post(
         });
       }
     } catch (e: any) {
+      if (e.message && e.message.includes(ERROR_404)) {
+        return res.status(404).json({ error: e.message });
+      }
       console.error('POST /ml/classify error:', e);
       res.status(500).json({ status: 'error', error: 'Internal server error' });
     } finally {
