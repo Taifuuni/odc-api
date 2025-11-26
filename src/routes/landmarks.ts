@@ -75,6 +75,8 @@ import { distance } from 'util/geomath';
 const router = Router();
 const GLOBAL_LIMIT = 5000;
 
+const GENERIC_SIGN_LABEL = 'generic-sign';
+
 const LANDMARK_FIELDS = [
   'id',
   'class_label',
@@ -108,6 +110,26 @@ const USER_LANDMARK_CLASS_OUTPUTS = new Set([
   'roadwork-barrel',
   'roadwork-barricade',
   'stop-sign',
+]);
+
+// Trasnform these to be `generic-sign` class for plugin users
+const USER_LANDMARK_CLASS_TRANSFORM_OUTPUTS = new Set([
+  // EU
+  'blue-polygon-sign',
+  'blue-circle-sign',
+  'general-yellow-sign',
+  'warning-sign',
+
+  // US
+  'highway-sign',
+  'one-way-sign',
+  'vehicle-flow-sign',
+  'advisory-speed-sign',
+
+  // BOTH US AND EU
+  'yield-sign',
+  'do-not-enter-sign',
+  'other-prohibitory-sign',
 ]);
 
 const SUBCLASS_LANDMARK_FILTER: any = {
@@ -157,11 +179,48 @@ function filterAttributes(mf: any): any {
   return filtered;
 }
 
+function maybeTransformGenericLandmark(landmark: any) {
+  const isGenericClass = USER_LANDMARK_CLASS_TRANSFORM_OUTPUTS.has(
+    landmark.class_label,
+  );
+
+  const maybeTransformSubclass =
+    landmark.class_label in SUBCLASS_LANDMARK_FILTER;
+  let isSubclassToOverride = false;
+  if (maybeTransformSubclass) {
+    isSubclassToOverride = true;
+    const notGenericMap = SUBCLASS_LANDMARK_FILTER[landmark.class_label];
+    const filtered = filterAttributes(landmark);
+    for (const [k, v] of Object.entries(notGenericMap)) {
+      const valsToNotTransform = (Array.isArray(v) ? v : [v]) as string[];
+      if (valsToNotTransform.includes(toCamel(filtered.attributes[k]))) {
+        isSubclassToOverride = false;
+        break;
+      }
+    }
+  }
+  if (isGenericClass || isSubclassToOverride) {
+    landmark.class_label = GENERIC_SIGN_LABEL;
+    const filtered = filterAttributes(landmark);
+    filtered.attributes = {};
+    return filtered;
+  }
+
+  return landmark;
+}
+
 function filterLandmarks(landmarks: any[]): any[] {
   const out: any[] = [];
 
   for (const lm of landmarks) {
+    // Override a subset of landmarks to appear as generic classes to plugins
+    const maybeGeneric = maybeTransformGenericLandmark(lm);
+    if (maybeGeneric.class_label === GENERIC_SIGN_LABEL) {
+      out.push(maybeGeneric);
+      continue;
+    }
     const cls = lm.class_label;
+
     if (!USER_LANDMARK_CLASS_OUTPUTS.has(cls)) continue;
 
     const filtered = filterAttributes(lm);
@@ -278,7 +337,10 @@ router.get('/last/:n', async (req, res) => {
     }
     const data = await fetchLastNLandmarks(
       n,
-      USER_LANDMARK_CLASS_OUTPUTS,
+      new Set([
+        ...USER_LANDMARK_CLASS_OUTPUTS,
+        ...USER_LANDMARK_CLASS_TRANSFORM_OUTPUTS,
+      ]),
       SUBCLASS_LANDMARK_FILTER,
     );
     res.send(filterLandmarks(data));
@@ -469,7 +531,10 @@ router.get('/positionContext/:id', async (req, res) => {
     }
     const positions = await fetchLandmarkPositionContextById(
       id,
-      USER_LANDMARK_CLASS_OUTPUTS,
+      new Set([
+        ...USER_LANDMARK_CLASS_OUTPUTS,
+        ...USER_LANDMARK_CLASS_TRANSFORM_OUTPUTS,
+      ]),
     );
     if (!positions || positions.length === 0) {
       return res.status(404).send({
