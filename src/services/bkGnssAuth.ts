@@ -160,7 +160,7 @@ export const BkGnssAuthService: IService = {
         }
         console.log('BK GNSS Auth - Fetching device session token');
 
-        let gnssAuthJson = {};
+        let gnssAuthJson = '{}';
 
         try {
           gnssAuthJson = JSON.stringify({

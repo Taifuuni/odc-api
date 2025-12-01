@@ -684,15 +684,23 @@ async function processFrameKms(requestRejectionMessages: string[]) {
         }
       } else if (e instanceof FrameKmCommitError) {
         console.log('FrameKmCommitError:', e.status, e.message);
-        await cleanup(framekm);
-        Instrumentation.add({
-          event: 'DashcamLTEUploadEvent',
-          message: JSON.stringify({
-            framekm,
-            status,
-            error: e.message,
-          }),
-        });
+        const currentCount =
+          (unexpectedFrameKmErrorCounts.get(framekm) || 0) + 1;
+        unexpectedFrameKmErrorCounts.set(framekm, currentCount);
+        if (currentCount >= MAX_FRAMEKM_RETRIES) {
+          console.log(
+            `Framekm ${framekm} has reached ${MAX_FRAMEKM_RETRIES} commit errors, removing the framekm.`,
+          );
+          await cleanup(framekm);
+          Instrumentation.add({
+            event: 'DashcamLTEUploadEvent',
+            message: JSON.stringify({
+              framekm,
+              status,
+              error: e.message,
+            }),
+          });
+        }
       } else {
         console.log('Unexpected Error', e);
         const currentCount = unexpectedFrameKmErrorCounts.get(framekm) || 0;
