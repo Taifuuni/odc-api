@@ -19,12 +19,43 @@ function parseIntStrict(value: string | undefined): number | undefined {
 
 /**
  * GET /lane_counts/
- * Optional query params:
- *   - since (number, ms) inclusive
- *   - until (number, ms) inclusive
- * Behavior:
- *   - If neither is provided, returns last 5000 rows by id desc.
- *   - If either/both provided, returns rows matching range ordered by ts asc.
+ * @description
+ * Retrieves lane count rows. If no filters are provided, returns the last 1000 rows by id (ascending).
+ *
+ * @param {Request} req - The HTTP request object
+ * @param {Response} res - The HTTP response object
+ *
+ * @queryparam {string} [since] - Optional. Unix timestamp ms (inclusive). Return rows with ts >= since.
+ * @queryparam {string} [until] - Optional. Unix timestamp ms (inclusive). Return rows with ts <= until.
+ *
+ * @returns {void} Responds with JSON array of lane count objects
+ *
+ * @example
+ * // Success response (200 OK):
+ * [
+ *   {
+ *     "id": 23,
+ *     "ts": 1739373464,
+ *     "image_name": "1739373454_391000_1128244.jpg",
+ *     "cam_lat": 37.891717742293274,
+ *     "cam_lon": -122.12098873508988,
+ *     "count": 2
+ *   }
+ * ]
+ *
+ * @example
+ * // Error response (500 Internal Server Error):
+ * {
+ *   "error": "Failed to fetch lane counts."
+ * }
+ *
+ * @responseFields
+ * - id (number): Unique row id
+ * - ts (number): Observation timestamp (Unix epoch ms)
+ * - image_name (string): Associated image filename
+ * - cam_lat (number): Latitude of the dashcam
+ * - cam_lon (number): Longitude of the dashcam
+ * - count (number): Count of the lanes detected on the image
  */
 router.get('/', async (req, res) => {
   try {
@@ -45,7 +76,47 @@ router.get('/', async (req, res) => {
 
 /**
  * GET /lane_counts/last/:n
- * Returns the last N rows by ascending id.
+ * @description
+ * Retrieves the last n lane count rows, ordered by ascending id (most recent first).
+ *
+ * @param {Request} req - The HTTP request object
+ * @param {Response} res - The HTTP response object
+ * @param {string} req.params.n - Number of rows to return (positive integer)
+ *
+ * @returns {void} Responds with JSON array of lane count objects
+ *
+ * @example
+ * // Success response (200 OK):
+ * [
+ *   {
+ *     "id": 23,
+ *     "ts": 1739373464,
+ *     "image_name": "1739373454_391000_1128244.jpg",
+ *     "cam_lat": 37.891717742293274,
+ *     "cam_lon": -122.12098873508988,
+ *     "count": 2
+ *   }
+ * ]
+ *
+ * @example
+ * // Error response (400 Bad Request):
+ * {
+ *   "error": "Invalid n. It must be a positive integer."
+ * }
+ *
+ * @example
+ * // Error response (500 Internal Server Error):
+ * {
+ *   "error": "Failed to fetch last N lane counts."
+ * }
+ *
+ * @responseFields
+ * - id (number): Unique row id
+ * - ts (number): Observation timestamp (Unix epoch ms)
+ * - image_name (string): Associated image filename
+ * - cam_lat (number): Latitude of the dashcam
+ * - cam_lon (number): Longitude of the dashcam
+ * - count (number): Count of the lanes detected on the image
  */
 router.get('/last/:n', async (req, res) => {
   try {
@@ -65,7 +136,47 @@ router.get('/last/:n', async (req, res) => {
 
 /**
  * GET /lane_counts/id/:id
- * Returns rows with id >= :id, ordered by ascending id.
+ * @description
+ * Retrieves all rows with id >= :id, ordered by ascending id.
+ *
+ * @param {Request} req - The HTTP request object
+ * @param {Response} res - The HTTP response object
+ * @param {string} req.params.id - Starting row id (inclusive)
+ *
+ * @returns {void} Responds with JSON array of lane count objects
+ *
+ * @example
+ * // Success response (200 OK):
+ * [
+ *   {
+ *     "id": 23,
+ *     "ts": 1739373464,
+ *     "image_name": "1739373454_391000_1128244.jpg",
+ *     "cam_lat": 37.891717742293274,
+ *     "cam_lon": -122.12098873508988,
+ *     "count": 2
+ *   }
+ * ]
+ *
+ * @example
+ * // Error response (400 Bad Request):
+ * {
+ *   "error": "Invalid id. It must be a non-negative integer."
+ * }
+ *
+ * @example
+ * // Error response (500 Internal Server Error):
+ * {
+ *   "error": "Failed to fetch lane counts from id."
+ * }
+ *
+ * @responseFields
+ * - id (number): Unique row id
+ * - ts (number): Observation timestamp (Unix epoch ms)
+ * - image_name (string): Associated image filename
+ * - cam_lat (number): Latitude of the dashcam
+ * - cam_lon (number): Longitude of the dashcam
+ * - count (number): Count of the lanes detected on the image
  */
 router.get('/id/:id', async (req, res) => {
   try {

@@ -12,6 +12,8 @@ Retrieves the most recent synchronized GNSS time sample, along with the current 
 
 #### Response
 
+**Success (200 OK):**
+
 ```json
 {
   "syncd": {
@@ -23,22 +25,41 @@ Retrieves the most recent synchronized GNSS time sample, along with the current 
 }
 ```
 
+**Error (404 Not Found):**
+
+```json
+{
+  "error": "Invalid time information"
+}
+```
+
+**Error (204 No Content):**
+
+Returned when GPS sample file exists but is missing required fields.
+
+**Error (500 Internal Server Error):**
+
+```json
+{
+  "error": "Invalid time information"
+}
+```
+
+or
+
+```json
+{
+  "error": "Internal server error"
+}
+```
+
 #### Response Fields
 
 | Field               | Type   | Description                                                                                 |
 | ------------------- | ------ | ------------------------------------------------------------------------------------------- |
-| `syncd.system_time` | string | System timestamp when the GNSS sample was recorded                    |
+| `syncd.system_time` | string | System timestamp when the GNSS sample was recorded                                          |
 | `syncd.uptime_ms`   | number | System uptime (in milliseconds) when the GNSS sample was recorded                           |
-| `syncd.utc_time`    | string | UTC timestamp from GNSS time                                         |
+| `syncd.utc_time`    | string | UTC timestamp from GNSS time                                                                |
 | `request_uptime_ms` | number | System uptime (in milliseconds) at the moment of this API request, read from `/proc/uptime` |
-
-#### Status Codes
-
-| Code | Description                                                                                               |
-| ---- | --------------------------------------------------------------------------------------------------------- |
-| 200  | Successful retrieval of latest GNSS time data                                                             |
-| 404  | The GNSS sample file was not found on the system                                                          |
-| 500  | Internal server error JSON                                                         |
-
 
 ---

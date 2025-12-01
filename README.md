@@ -42,6 +42,7 @@ To configure it for your device,
 create your own camera config file under `/config` folder, and make sure it is set as default under `/config/index.ts`
 
 To build a standalone server file:
+
 ```
 npm run compile-dev --camera=hdc
 ```
@@ -57,7 +58,9 @@ npm run start-compiled
 And double-check if it's healthy: `http://localhost:5000/api/1/info`
 
 ## Running on Dashcam
+
 Steps taken on your machine:
+
 ```sh
 npm run compile-dev --camera=hdc
 
@@ -68,17 +71,19 @@ scp ./compiled/dashcam-api.js root@192.168.0.10:/tmp/
 ssh -t root@192.168.0.10
 ```
 
-First, configure the service on your camera to run & keep alive Node process for ODC API file, here is an example of such a service configuration for HDC camera: 
+First, configure the service on your camera to run & keep alive Node process for ODC API file, here is an example of such a service configuration for HDC camera:
 
 https://github.com/Hivemapper/hdc_firmware/blob/main/dashcam/package/camera-node/files/camera-node.service
 
 Once configured,
+
 ```sh
 systemctl stop <your camera service>
 rm /opt/dashcam/bin/dashcam-api.js
 mv /tmp/dashcam-api.js /opt/dashcam/bin/
 systemctl start  <your camera service>
 ```
+
 And you can now test!
 
 # Troubleshooting

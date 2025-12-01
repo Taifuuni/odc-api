@@ -3,6 +3,7 @@
 This document defines the **Lane Counts** router for simple access to lane count detections.
 
 > Field description:
+>
 > - `id` — unique row id
 > - `ts` — observation timestamp (Unix epoch ms)
 > - `image_name` — associated image filename
@@ -80,4 +81,3 @@ Same structure as above.
 ## Notes
 
 - Default page size for the unfiltered list endpoint is **1000** records
-

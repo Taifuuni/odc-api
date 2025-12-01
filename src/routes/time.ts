@@ -13,6 +13,54 @@ router.get('/', (req, res) => {
   res.json(getLatestGnssTime() || Date.now());
 });
 
+/**
+ * GET /time/latest
+ * @description
+ * Retrieves the most recent synchronized GNSS time sample, along with the current system uptime
+ * at the time of the request.
+ *
+ * @param {Request} req - The HTTP request object
+ * @param {Response} res - The HTTP response object
+ *
+ * @returns {void} Responds with JSON object containing GNSS time data and request uptime
+ *
+ * @example
+ * // Success response (200 OK):
+ * {
+ *   "syncd": {
+ *     "system_time": "2025-05-05 17:46:37.593365157",
+ *     "uptime_ms": 604185.101204,
+ *     "utc_time": "2025-11-12 08:13:57.592856012"
+ *   },
+ *   "request_uptime_ms": 604370
+ * }
+ *
+ * @example
+ * // Error response (404 Not Found):
+ * {
+ *   "error": "Invalid time information"
+ * }
+ *
+ * @example
+ * // Error response (204 No Content):
+ * // Returned when GPS sample file exists but is missing required fields
+ *
+ * @example
+ * // Error response (500 Internal Server Error):
+ * {
+ *   "error": "Invalid time information"
+ * }
+ * // or
+ * {
+ *   "error": "Internal server error"
+ * }
+ *
+ * @responseFields
+ * - syncd.system_time (string): System timestamp when the GNSS sample was recorded
+ * - syncd.uptime_ms (number): System uptime (in milliseconds) when the GNSS sample was recorded
+ * - syncd.utc_time (string): UTC timestamp from GNSS time
+ * - request_uptime_ms (number): System uptime (in milliseconds) at the moment of this API request, read from /proc/uptime
+ */
 router.get('/latest', async (req, res) => {
   console.log('Received request for latest time data');
   try {

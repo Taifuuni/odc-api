@@ -44,19 +44,18 @@ Returns a JSON array of landmark objects:
 
 #### Landmark Object Fields
 
-| Field             | Type     | Description                                      |
-|------------------|----------|--------------------------------------------------|
-| `id`             | number   | Unique landmark identifier                       |
-| `class_label`    | string   | Type/category of the landmark                    |
-| `class_label_confidence`    | string   | Confidence of landmark label                    |
-| `ts`             | number   | Representative observation timestamp (ms)       |
-| `lat`            | number   | Latitude in decimal degrees                      |
-| `lon`            | number   | Longitude in decimal degrees                     |
-| `alt`            | number   | Altitude in meters                               |
-| `pos_confidence` | number   | Positional confidence (0.0 - 1.0)                |
-| `azimuth`        | number   | Orientation or heading (degrees)                 |
-| `attributes`     | object   | Optional parsed attributes (if present)          |
-
+| Field                    | Type   | Description                               |
+| ------------------------ | ------ | ----------------------------------------- |
+| `id`                     | number | Unique landmark identifier                |
+| `class_label`            | string | Type/category of the landmark             |
+| `class_label_confidence` | string | Confidence of landmark label              |
+| `ts`                     | number | Representative observation timestamp (ms) |
+| `lat`                    | number | Latitude in decimal degrees               |
+| `lon`                    | number | Longitude in decimal degrees              |
+| `alt`                    | number | Altitude in meters                        |
+| `pos_confidence`         | number | Positional confidence (0.0 - 1.0)         |
+| `azimuth`                | number | Orientation or heading (degrees)          |
+| `attributes`             | object | Optional parsed attributes (if present)   |
 
 ## Example
 
@@ -98,21 +97,27 @@ Returns a JSON array of landmark objects (same structure as above).
 
 ### GET `/landmarks/latest`
 
-Retrieves the most recent landmark ID.
+Retrieves the most recent landmark object.
 
 #### Response
 
+**Success (200 OK):**
+
 ```json
 {
-  "last_landmark_id": 1209
+  "last_landmark": {
+    ...most recent landmark object...
+  }
 }
 ```
 
-#### Response Fields
+**Error (404 Not Found):**
 
-| Field                  | Type   | Description                                  |
-|------------------------|--------|----------------------------------------------|
-| `last_landmark_id`     | number | Most recent landmark row ID                  |
+```json
+{
+  "error": "No observations or landmarks found within the given class label set."
+}
+```
 
 ---
 
@@ -127,7 +132,6 @@ Retrieves positions nearby specified landmark ID.
 #### Response
 
 Returns a JSON array of positions.
-
 
 ```json
 [
@@ -154,72 +158,140 @@ Returns a JSON array of positions.
 ---
 
 ### GET `/landmarks/images/:id`
-Retrieve observation image file paths for a given landmark.
+
+Retrieves observation image file paths for a given landmark.
 
 #### URL Parameters
+
 - `id` (required, number): Landmark ID.
 
 #### Response
-A JSON array of image paths:
+
+**Success (200 OK):**
+
 ```json
 [
   "/data/cached_observations/12345/1746377551_043000_2945055.jpg",
-  ...
+  "/data/cached_observations/12345/1746377552_043000_2945056.jpg"
 ]
 ```
 
-Returns 400 if `id` is invalid, 404 if no images found, or 500 on server error.
+**Error (400 Bad Request):**
+
+```json
+{
+  "error": "Invalid landmark_id"
+}
+```
+
+**Error (404 Not Found):**
+
+```json
+{
+  "error": "No images found for landmark 123"
+}
+```
+
+**Error (500 Internal Server Error):**
+
+```json
+{
+  "error": "Failed to retrieve images"
+}
+```
 
 ---
 
 ### POST `/landmarks/upload/:id`
-Upload up to three latest cached observation images for a given landmark to a provided URL.
+
+Uploads up to three latest cached observation images for a given landmark to a provided URL. Each image is sent as multipart/form-data with field name 'image'.
 
 #### URL Parameters
+
 - `id` (required, number): Landmark ID.
 
 #### Request Body (JSON)
+
 ```json
 {
   "url": "https://your-http-service/upload"
 }
 ```
 
-#### Behavior
-1. Fetch up to three latest images
-2. For each image:
-   - Reads the file from dashcam
-   - Wraps it in `multipart/form-data` as field `image` with proper `filename` and `Content-Type`
-   - Streams each image to provided URL
-3. Aggregates upload status per file
-
 #### Response
+
+**Success (200 OK):**
+
 ```json
 {
   "result": {
     "1746377551_043000_2945055.jpg": {
       "uploaded": true,
       "status": 200,
-      "body": { /* parsed JSON from external service */ }
+      "body": { "id": 123, "status": "processed" }
     },
-    ...
+    "1746377552_043000_2945056.jpg": {
+      "uploaded": true,
+      "status": 200,
+      "body": { "id": 124, "status": "processed" }
+    }
   }
 }
 ```
 
-Returns 400 if parameters invalid, 404 if no images to upload, or 500 on server error.
+**Error (400 Bad Request):**
+
+```json
+{
+  "error": "Must include landmark_id (number) and url (string)"
+}
+```
+
+**Error (404 Not Found):**
+
+```json
+{
+  "error": "No valid images found to upload"
+}
+```
+
+**Error (500 Internal Server Error):**
+
+```json
+{
+  "error": "Failed to upload images"
+}
+```
 
 ---
 
 ### DELETE `/landmarks/deleteAll`
 
-Deletes all previously recorded landmark records.
+Deletes all previously recorded landmark records from the database.
 
 #### Response
+
+**Success (200 OK):**
 
 ```json
 {
   "message": "All landmarks deleted."
+}
+```
+
+**Error (403 Forbidden):**
+
+```json
+{
+  "error": "Not in dev mode. Deletion not allowed."
+}
+```
+
+**Error (500 Internal Server Error):**
+
+```json
+{
+  "error": "Failed to delete landmarks"
 }
 ```
 
@@ -235,7 +307,7 @@ Retrieves chip endpoints for each observation associated with a specified landma
 
 #### Response
 
-Returns a JSON array of chip descriptors:
+**Success (200 OK):**
 
 ```json
 [
@@ -246,22 +318,39 @@ Returns a JSON array of chip descriptors:
   {
     "chip_id": 5679,
     "path": "/landmarks/123/chips/5679"
-  },
-  ...
+  }
 ]
 ```
 
-## Error Handling
+**Error (400 Bad Request):**
 
-- **400 Bad Request**: Invalid landmark ID.
-- **404 Not Found**: No observations found for the given landmark ID.
-- **500 Internal Server Error**: Unexpected server error.
+```json
+{
+  "error": "Invalid landmark ID"
+}
+```
+
+**Error (404 Not Found):**
+
+```json
+{
+  "error": "No observations found for landmark 123"
+}
+```
+
+**Error (500 Internal Server Error):**
+
+```json
+{
+  "error": "Internal server error"
+}
+```
 
 ---
 
 ### GET `/landmarks/:id/chips/:chip_id`
 
-Retrieves a cropped image ("chip") for a specific observation associated with the given landmark.
+Retrieves a cropped image ("chip") for a specific observation associated with the given landmark. The chip is a bounding-box crop of the original observation image.
 
 #### URL Parameters
 
@@ -270,34 +359,50 @@ Retrieves a cropped image ("chip") for a specific observation associated with th
 
 #### Response
 
-- **200 OK**: JPEG image for the cropped observation chip.
-- **400 Bad Request**: Invalid `chip_id` or other parameter.
-- **404 Not Found**: Observation or base image not found.
-- **500 Internal Server Error**: Failed to process or read the image.
+**Success (200 OK):**
+
+- Content-Type: image/jpeg
+- Binary JPEG image data
+
+**Error (400 Bad Request):**
+
+```
+Invalid chip ID
+```
+
+**Error (404 Not Found):**
+
+```
+Observation not found
+```
+
+or
+
+```
+Base image not found
+```
+
+**Error (500 Internal Server Error):**
+
+```
+Internal server error
+```
 
 ---
 
 ### GET `/landmarks/construction/zones`
 
-Retrieves roadwork/construction zones as polygons based on recorded observations.
-
-#### Description
-
-This endpoint generates a GeoJSON FeatureCollection of polygons representing construction or roadwork zones. Zones are automatically clustered based on proximity between consecutive observations (default threshold: 25 meters).
-
-Single observation: Creates a small circular buffer around the point.
-
-Two observations: Creates a capsule-shaped polygon by buffering the line connecting the two points.
-
-Three or more observations: Attempts to create a concave polygon; falls back to a convex hull if concave generation fails.
+Retrieves roadwork/construction zones as polygons based on recorded observations. Zones are automatically clustered based on proximity between consecutive observations.
 
 #### Response
+
+**Success (200 OK):**
 
 Returns a GeoJSON FeatureCollection of polygons, observation counts within the polygon, and associated landmark IDs.
 
 ```json
 [
-{
+  {
     "type": "Feature",
     "properties": {
       "observationCounts": {
@@ -348,6 +453,20 @@ Returns a GeoJSON FeatureCollection of polygons, observation counts within the p
     }
   }
 ]
+```
+
+**Empty response (200 OK) - No roadwork observations:**
+
+```json
+[]
+```
+
+**Error (500 Internal Server Error):**
+
+```json
+{
+  "error": "Internal server error"
+}
 ```
 
 ---

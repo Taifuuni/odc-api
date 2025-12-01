@@ -273,6 +273,39 @@ function filterLandmarks(landmarks: any[]): any[] {
  * @queryparam {string} [until] - Optional. The upper bound (inclusive) for unix timestamp of landmark's first observation.
  *
  * @returns {Array<Object>} A list of landmark objects with an aggregated observation timestamp.
+ *
+ * @example
+ * // Success response (200 OK):
+ * [
+ *   {
+ *     "id": 101,
+ *     "class_label": "speed-limit",
+ *     "ts": 1716020000000,
+ *     "lat": 37.773972,
+ *     "lon": -122.431297,
+ *     "alt": 15,
+ *     "pos_confidence": 0.98,
+ *     "azimuth": 120,
+ *     "width": 0.59,
+ *     "height": 0.72,
+ *     "attributes": {
+ *       "speed_label": 50,
+ *       "speed_label_conf": 0.999674
+ *     }
+ *   }
+ * ]
+ *
+ * @responseFields
+ * - id (number): Unique landmark identifier
+ * - class_label (string): Type/category of the landmark
+ * - class_label_confidence (string): Confidence of landmark label
+ * - ts (number): Representative observation timestamp (ms)
+ * - lat (number): Latitude in decimal degrees
+ * - lon (number): Longitude in decimal degrees
+ * - alt (number): Altitude in meters
+ * - pos_confidence (number): Positional confidence (0.0 - 1.0)
+ * - azimuth (number): Orientation or heading (degrees)
+ * - attributes (object): Optional parsed attributes (if present)
  */
 router.get('/', async (req, res) => {
   try {
@@ -293,6 +326,9 @@ router.get('/', async (req, res) => {
 });
 
 /**
+ * @internal
+ * Internal endpoint. Not for public use.  Markdown documentation should not be generated!
+ *
  * GET /landmark/count
  * @description Retrieves the number of landmarks that were first observed within a given time range.
  * The endpoint supports two optional query parameters: `since` and `until`.
@@ -328,6 +364,27 @@ router.get('/count', async (req, res) => {
  * @param {string} n - The number of recent landmark records to retrieve.
  *
  * @returns {Array<Object>} A list of landmark objects sorted by descending id order.
+ *
+ * @example
+ * // Success response (200 OK):
+ * [
+ *   {
+ *     "id": 101,
+ *     "class_label": "speed-limit",
+ *     "ts": 1716020000000,
+ *     "lat": 37.773972,
+ *     "lon": -122.431297,
+ *     "alt": 15,
+ *     "pos_confidence": 0.98,
+ *     "azimuth": 120,
+ *     "width": 0.59,
+ *     "height": 0.72,
+ *     "attributes": {
+ *       "speed_label": 50,
+ *       "speed_label_conf": 0.999674
+ *     }
+ *   }
+ * ]
  */
 router.get('/last/:n', async (req, res) => {
   try {
@@ -357,6 +414,27 @@ router.get('/last/:n', async (req, res) => {
  * @param {string} id - The starting landmark identifier.
  *
  * @returns {Array<Object>} A list of landmark objects.
+ *
+ * @example
+ * // Success response (200 OK):
+ * [
+ *   {
+ *     "id": 101,
+ *     "class_label": "speed-limit",
+ *     "ts": 1716020000000,
+ *     "lat": 37.773972,
+ *     "lon": -122.431297,
+ *     "alt": 15,
+ *     "pos_confidence": 0.98,
+ *     "azimuth": 120,
+ *     "width": 0.59,
+ *     "height": 0.72,
+ *     "attributes": {
+ *       "speed_label": 50,
+ *       "speed_label_conf": 0.999674
+ *     }
+ *   }
+ * ]
  */
 router.get('/id/:id', async (req, res) => {
   try {
@@ -376,10 +454,21 @@ router.get('/id/:id', async (req, res) => {
 
 /**
  * GET /landmarks/latest
- * @description Retrieves the latest observation and landmark IDs from the database.
+ * @description Retrieves the most recent landmark object from the database.
  * @returns {Object} JSON object containing:
- *  - `last_observation_id`: The rowid of the most recent observation.
- *  - `last_landmark_id`: The rowid of the most recent landmark.
+ *  - `last_landmark`: The full landmark object (filtered by class labels and attributes)
+ *
+ * @example
+ * // Success response (200 OK):
+ * {
+ *   "last_landmark": { ...most recent landmark object... }
+ * }
+ *
+ * @example
+ * // Error response (404 Not Found):
+ * {
+ *   "error": "No observations or landmarks found within the given class label set."
+ * }
  */
 router.get('/latest', trackForLogging, async (req, res) => {
   try {
@@ -429,6 +518,42 @@ async function getObservationsImagePathsByLandmarkId(landmarkId: number) {
   return validPaths;
 }
 
+/**
+ * GET /landmarks/images/:id
+ * @description
+ * Retrieves observation image file paths for a given landmark.
+ *
+ * @param {Request} req - The HTTP request object
+ * @param {string} req.params.id - Landmark ID (required, number)
+ * @param {Response} res - The HTTP response object
+ *
+ * @returns {void} Responds with JSON array of image file paths
+ *
+ * @example
+ * // Success response (200 OK):
+ * [
+ *   "/data/cached_observations/12345/1746377551_043000_2945055.jpg",
+ *   "/data/cached_observations/12345/1746377552_043000_2945056.jpg"
+ * ]
+ *
+ * @example
+ * // Error response (400 Bad Request):
+ * {
+ *   "error": "Invalid landmark_id"
+ * }
+ *
+ * @example
+ * // Error response (404 Not Found):
+ * {
+ *   "error": "No images found for landmark 123"
+ * }
+ *
+ * @example
+ * // Error response (500 Internal Server Error):
+ * {
+ *   "error": "Failed to retrieve images"
+ * }
+ */
 router.get('/images/:id', async (req, res) => {
   const landmarkId = parseInt(req.params.id, 10);
   if (isNaN(landmarkId)) {
@@ -450,6 +575,61 @@ router.get('/images/:id', async (req, res) => {
   }
 });
 
+/**
+ * POST /landmarks/upload/:id
+ * @description
+ * Uploads up to three latest cached observation images for a given landmark to a provided URL.
+ * Each image is sent as multipart/form-data with field name 'image'.
+ *
+ * @param {Request} req - The HTTP request object
+ * @param {string} req.params.id - Landmark ID (required, number)
+ * @param {Object} req.body - JSON request body
+ * @param {string} req.body.url - Target URL to upload images to (required)
+ * @param {Response} res - The HTTP response object
+ *
+ * @returns {void} Responds with JSON object containing upload status for each file
+ *
+ * @example
+ * // Request body:
+ * {
+ *   "url": "https://your-http-service/upload"
+ * }
+ *
+ * @example
+ * // Success response (200 OK):
+ * {
+ *   "result": {
+ *     "1746377551_043000_2945055.jpg": {
+ *       "uploaded": true,
+ *       "status": 200,
+ *       "body": { "id": 123, "status": "processed" }
+ *     },
+ *     "1746377552_043000_2945056.jpg": {
+ *       "uploaded": true,
+ *       "status": 200,
+ *       "body": { "id": 124, "status": "processed" }
+ *     }
+ *   }
+ * }
+ *
+ * @example
+ * // Error response (400 Bad Request):
+ * {
+ *   "error": "Must include landmark_id (number) and url (string)"
+ * }
+ *
+ * @example
+ * // Error response (404 Not Found):
+ * {
+ *   "error": "No valid images found to upload"
+ * }
+ *
+ * @example
+ * // Error response (500 Internal Server Error):
+ * {
+ *   "error": "Failed to upload images"
+ * }
+ */
 router.post('/upload/:id', async (req, res) => {
   const landmarkId = parseInt(req.params.id, 10);
   const { url: targetUrl } = req.body;
@@ -517,11 +697,32 @@ router.post('/upload/:id', async (req, res) => {
 
 /**
  * GET /landmarks/positionContext/:id
- * @description Retrieves position context of the specified map feature id
+ * @description Retrieves positions nearby specified landmark ID.
  *
  * @param {string} id - The map feature identifier.
  *
  * @returns {Array<Object>} A list of position objects.
+ *
+ * @example
+ * // Success response (200 OK):
+ * [
+ *   {
+ *     "unix_timestamp": 1745427610345,
+ *     "latitude": 37.6411744198726,
+ *     "longitude": -122.405861053677,
+ *     "altitude": -28.0009404761905,
+ *     "estimated_speed": 28.7596985271999,
+ *     "eph": 0.359
+ *   },
+ *   {
+ *     "unix_timestamp": 1745427611547,
+ *     "latitude": 37.6413001854137,
+ *     "longitude": -122.405890111928,
+ *     "altitude": -27.9415021459227,
+ *     "estimated_speed": 28.8591388162114,
+ *     "eph": 0.358763948497854
+ *   }
+ * ]
  */
 router.get('/positionContext/:id', async (req, res) => {
   try {
@@ -564,7 +765,34 @@ router.get('/positionContext/:id', async (req, res) => {
   }
 });
 
-// Delete all landmarks
+/**
+ * DELETE /landmarks/deleteAll
+ * @description
+ * Deletes all previously recorded landmark records from the database.
+ *
+ * @param {Request} req - The HTTP request object
+ * @param {Response} res - The HTTP response object
+ *
+ * @returns {void} Responds with JSON message indicating success or error
+ *
+ * @example
+ * // Success response (200 OK):
+ * {
+ *   "message": "All landmarks deleted."
+ * }
+ *
+ * @example
+ * // Error response (403 Forbidden):
+ * {
+ *   "error": "Not in dev mode. Deletion not allowed."
+ * }
+ *
+ * @example
+ * // Error response (500 Internal Server Error):
+ * {
+ *   "error": "Failed to delete landmarks"
+ * }
+ */
 router.delete('/deleteAll', async (req, res) => {
   const configPath = join('/data', 'external-plugin-config.json');
 
@@ -593,6 +821,49 @@ router.delete('/deleteAll', async (req, res) => {
   }
 });
 
+/**
+ * GET /landmarks/:id/chips
+ * @description
+ * Retrieves chip endpoints for each observation associated with a specified landmark ID.
+ * Each "chip" corresponds to a bounding-box crop of the observation image.
+ *
+ * @param {Request} req - The HTTP request object
+ * @param {string} req.params.id - Landmark ID (required, number)
+ * @param {Response} res - The HTTP response object
+ *
+ * @returns {void} Responds with JSON array of chip descriptors
+ *
+ * @example
+ * // Success response (200 OK):
+ * [
+ *   {
+ *     "chip_id": 5678,
+ *     "path": "/landmarks/123/chips/5678"
+ *   },
+ *   {
+ *     "chip_id": 5679,
+ *     "path": "/landmarks/123/chips/5679"
+ *   }
+ * ]
+ *
+ * @example
+ * // Error response (400 Bad Request):
+ * {
+ *   "error": "Invalid landmark ID"
+ * }
+ *
+ * @example
+ * // Error response (404 Not Found):
+ * {
+ *   "error": "No observations found for landmark 123"
+ * }
+ *
+ * @example
+ * // Error response (500 Internal Server Error):
+ * {
+ *   "error": "Internal server error"
+ * }
+ */
 router.get('/:id/chips', async (req, res) => {
   const landmarkId = parseInt(req.params.id, 10);
   if (isNaN(landmarkId)) {
@@ -622,6 +893,38 @@ router.get('/:id/chips', async (req, res) => {
   }
 });
 
+/**
+ * GET /landmarks/:id/chips/:chip_id
+ * @description
+ * Retrieves a cropped image ("chip") for a specific observation associated with the given landmark.
+ * The chip is a bounding-box crop of the original observation image.
+ *
+ * @param {Request} req - The HTTP request object
+ * @param {string} req.params.id - Landmark ID (used to group observations; must match the landmark in question)
+ * @param {string} req.params.chip_id - Observation ID whose bounding-boxed image should be returned (required, number)
+ * @param {Response} res - The HTTP response object
+ *
+ * @returns {void} Responds with JPEG image buffer or error message
+ *
+ * @example
+ * // Success response (200 OK):
+ * // Content-Type: image/jpeg
+ * // Binary JPEG image data
+ *
+ * @example
+ * // Error response (400 Bad Request):
+ * "Invalid chip ID"
+ *
+ * @example
+ * // Error response (404 Not Found):
+ * "Observation not found"
+ * // or
+ * "Base image not found"
+ *
+ * @example
+ * // Error response (500 Internal Server Error):
+ * "Internal server error"
+ */
 router.get('/:id/chips/:chip_id', async (req, res) => {
   const chipId = parseInt(req.params.chip_id, 10);
   if (isNaN(chipId)) {
@@ -659,6 +962,58 @@ interface LatLon {
   lon: number;
 }
 
+/**
+ * GET /landmarks/construction/zones
+ * @description
+ * Retrieves roadwork/construction zones as polygons based on recorded observations.
+ * Zones are automatically clustered based on proximity between consecutive observations.
+ *
+ * @param {Request} req - The HTTP request object
+ * @param {Response} res - The HTTP response object
+ *
+ * @returns {void} Responds with GeoJSON FeatureCollection of polygons
+ *
+ * @example
+ * // Success response (200 OK):
+ * [
+ *   {
+ *     "type": "Feature",
+ *     "properties": {
+ *       "observationCounts": {
+ *         "roadwork-cone": 7,
+ *         "roadwork-post": 1
+ *       },
+ *       "landmarkIds": {
+ *         "roadwork-cone": [277]
+ *       }
+ *     },
+ *     "geometry": {
+ *       "type": "Polygon",
+ *       "coordinates": [
+ *         [
+ *           [-122.397200441761, 37.7853209090367],
+ *           [-122.397178642718, 37.7853416582775],
+ *           [-122.397176674651, 37.7852942982313],
+ *           [-122.397196172673, 37.785262741505],
+ *           [-122.397201482902, 37.7852773728388],
+ *           [-122.397204142894, 37.7852849471961],
+ *           [-122.397200441761, 37.7853209090367]
+ *         ]
+ *       ]
+ *     }
+ *   }
+ * ]
+ *
+ * @example
+ * // Empty response (200 OK) - No roadwork observations:
+ * []
+ *
+ * @example
+ * // Error response (500 Internal Server Error):
+ * {
+ *   "error": "Internal server error"
+ * }
+ */
 router.get('/construction/zones', async (req, res) => {
   try {
     const rows = await fetchRoadworkObservations();

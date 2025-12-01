@@ -152,15 +152,6 @@ router.get(`/${MODEL_NAME}`, async (req: Request, res: Response) => {
  *   "status": "error",
  *   "error": "inference error"
  * }
- *
- * @behavior
- * 1. Checks if classifier is busy; returns 409 if true
- * 2. Validates payload format (model_name is string, inputs is array of numbers)
- * 3. Verifies model_name matches deployed model ("{model_name}Classifier")
- * 4. Checks Redis READY flag is 'True'; returns 400 if inference service not ready
- * 5. Pushes inference request to Redis input queue
- * 6. Waits for response on Redis output queue (timeout = inputs.length * 2 seconds)
- * 7. Returns classification results or timeout/error
  */
 let classifierBusy = false;
 

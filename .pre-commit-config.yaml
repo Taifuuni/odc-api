@@ -11,7 +11,7 @@ repos:
     hooks:
       - id: type-check
         name: TypeScript type check
-        entry: npm run type-check 
+        entry: npm run type-check
         language: system
         types: [ts]
         pass_filenames: false
