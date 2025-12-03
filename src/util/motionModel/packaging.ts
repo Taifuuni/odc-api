@@ -39,6 +39,8 @@ import {
   LandmarkAttributesByFrame,
   LandmarksByFrame,
   MergedLandmark,
+  UPLOAD_MODE_KEY,
+  FrameKmUploadMode,
 } from 'types/motionModel';
 import { FrameKM, FrameKmRecord, GnssAuthRecord } from 'types/sqlite';
 import {
@@ -62,13 +64,15 @@ import { getConfig, getDX } from 'sqlite/config';
 import { freemem } from 'os';
 import { getUsbState } from 'services/usbStateCheck';
 import { getAnonymousID } from 'sqlite/deviceInfo';
+import { getPluginState, PluginState } from 'sqlite/plugins';
+import { getUserPluginName } from 'services/pluginService';
+import { exec, execSync, ExecException } from 'child_process';
 
 import { fetchGnssAuthLogsByTime } from 'sqlite/gnss_auth';
 import { getPublicKeyFromEeprom } from 'services/getPublicKeyFromEeprom';
 import { getLatestGnssTime } from 'util/lock';
 import { repairCameraBridge } from 'util/index';
 import { CameraType, PackagingError } from 'types';
-import { exec } from 'child_process';
 import {
   fetchLandmarksWithMapFeatureData,
   fetchMapFeaturesByFrameKmId,
@@ -96,6 +100,52 @@ const INTEGRITY_CHECK_RESULT = {
 };
 
 const frameKmPackingErrorCounts = new Map<string, number>();
+
+const isExecException = (error: unknown): error is ExecException => {
+  return typeof error === 'object' && error !== null && 'code' in error;
+};
+
+const isServiceActive = (serviceName: string): boolean => {
+  try {
+    execSync(`systemctl is-active --quiet ${serviceName}`);
+
+    // Service is active
+    return true;
+  } catch (error) {
+    // Check the exit code to distinguish
+
+    if (isExecException(error)) {
+      if (error.code === 3) {
+        // Service is inactive
+        // Nothing console logs needed
+      } else if (error.code === 4) {
+        console.error(
+          `Service ${serviceName} not found, but was configured to be enabled.`,
+        );
+      }
+    } else {
+      console.error(`Service ${serviceName} unexpected error:`, error);
+    }
+
+    return false;
+  }
+};
+
+const checkIsUserPluginEnabled = async (): Promise<boolean> => {
+  const userPluginName = getUserPluginName();
+  const state = await getPluginState(userPluginName);
+  const mode = await getConfig(UPLOAD_MODE_KEY, true);
+  const isModeWifiOrLte =
+    mode === FrameKmUploadMode.LTE || mode === FrameKmUploadMode.WIFI;
+
+  if (isModeWifiOrLte && state === PluginState.ENABLED) {
+    // Check if the service is active since the state is enabled.
+    // NOTE: Conincidentally, the service name is the same as the plugin name.
+    return isServiceActive(userPluginName);
+  }
+
+  return false;
+};
 
 export const packCustomFrameKm = async (
   frameKmName: string,
@@ -1107,6 +1157,8 @@ export const packMetadata = async (
       }
     }
 
+    const isUserPluginEnabled = await checkIsUserPluginEnabled();
+
     const metadataJSON = {
       bundle: {
         name,
@@ -1144,6 +1196,7 @@ export const packMetadata = async (
         calibFy,
         calibCx,
         calibCy,
+        isUserPluginEnabled,
       },
       frames: validatedFrames,
     };

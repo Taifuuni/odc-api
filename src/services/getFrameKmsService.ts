@@ -38,7 +38,7 @@ import { FrameKmUploadMode, UPLOAD_MODE_KEY } from 'types/motionModel';
 import { packCustomFrameKm } from 'util/motionModel/packaging';
 import { isWifiClientHealthy } from './wifiClientService';
 import { getConfig } from 'sqlite/config';
-import { getUserPluginName, isUserPluginEnabled } from './pluginService';
+import { getUserPluginName } from './pluginService';
 import { UserConfig, UserConfigUpdateListener } from 'types/userConfig';
 
 const DEFAULT_PART_SIZE = 6 * 1000 * 1000; // 6MB, smaller for less timeouts
@@ -362,6 +362,7 @@ async function postFrameKmRequest(framekm_name: string) {
       calibFy: metadata.bundle.calibFy,
       calibCx: metadata.bundle.calibCx,
       calibCy: metadata.bundle.calibCy,
+      isUserPluginEnabled: metadata.bundle.isUserPluginEnabled,
     },
     frames: metadata.frames,
     landmarks: supportsDataSaver ? landmarks : undefined,
