@@ -89,7 +89,7 @@ export async function callHmApi(
   throw lastError;
 }
 
-const PROXY_URL = 'https://bee-internet-gateway.hmworkers.workers.dev/';
+const PROXY_URL = 'https://gateway.beemaps.com/';
 
 export interface ProxyFetchResult {
   status: number;
@@ -99,44 +99,33 @@ export interface ProxyFetchResult {
 /**
  * Routes any HTTP request through our Workers-based proxy.
  *
- * @param targetUrl  The real URL you want to hit.
- * @param method     Any valid HTTP method, e.g. "GET", "POST", etc.
- * @param body       A string or Buffer; can be JSON, form-data, whatever.
- * @param headers    A plain object of { [headerName]: string }.
+ * @param targetUrl       The real URL you want to hit.
+ * @param targetMethod    Any valid HTTP method, e.g. "GET", "POST", etc.
+ * @param body            A Buffer
+ * @param targetHeaders   A plain object of { [headerName]: string }.
  */
 export async function proxyFetch(
   targetUrl: string,
-  method: string,
-  body: any,
-  headers: Record<string, string> = {},
+  targetMethod: string,
+  body: Buffer,
+  targetHeaders: Record<string, string> = {},
 ): Promise<ProxyFetchResult> {
-  if (body instanceof FormData) {
-    const passthroughHeaders = {
-      ...body.getHeaders(),
-      'x-target-url': targetUrl,
-    };
-    const resp = await fetch(PROXY_URL, {
-      method: 'POST',
-      headers: passthroughHeaders,
-      body: body,
-    });
-    const data = await resp.json();
-    console.log(data);
-    return { status: resp.status, body: data };
-  }
-
   const proxyPayload = {
     url: targetUrl,
-    method,
-    body: typeof body === 'string' ? body : (body as Buffer).toString('base64'),
-    isBase64: !(typeof body === 'string'),
-    headers,
+    method: targetMethod,
+    body: body.toString('base64'),
+    headers: targetHeaders,
   };
   const resp = await fetch(PROXY_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(proxyPayload),
   });
+
+  if (!resp.ok) {
+    return { status: resp.status, body: resp.statusText };
+  }
+
   const data = await resp.json();
   return { status: resp.status, body: data };
 }

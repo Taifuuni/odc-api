@@ -64,7 +64,7 @@ import type {
   MultiPolygon,
 } from 'geojson';
 
-import { existsSync, mkdirSync, readFileSync } from 'fs';
+import { existsSync, mkdirSync, readFileSync, createReadStream } from 'fs';
 import { basename, join } from 'path';
 import { CACHED_OBSERVATIONS_FOLDER } from 'config';
 import { proxyFetch } from 'util/api';
@@ -576,15 +576,17 @@ router.get('/images/:id', async (req, res) => {
 });
 
 /**
- * POST /landmarks/upload/:id
+ * PUT /landmarks/upload
  * @description
- * Uploads up to three latest cached observation images for a given landmark to a provided URL.
- * Each image is sent as multipart/form-data with field name 'image'.
+ * Uploads the specified image file to the target URL.
+ * The image file MUST have been returned by the `/landmarks/images/:id` endpoint.
  *
  * @param {Request} req - The HTTP request object
- * @param {string} req.params.id - Landmark ID (required, number)
  * @param {Object} req.body - JSON request body
  * @param {string} req.body.url - Target URL to upload images to (required)
+ * @param {string} req.body.filePath - Full path to the image file to upload (required)
+ * @param {string} req.body.imageName - Name of the image file to use in the upload (required)
+ * @param {string} req.body.headers - Optional JSON string of additional headers to include in the request
  * @param {Response} res - The HTTP response object
  *
  * @returns {void} Responds with JSON object containing upload status for each file
@@ -593,29 +595,21 @@ router.get('/images/:id', async (req, res) => {
  * // Request body:
  * {
  *   "url": "https://your-http-service/upload"
+ *   "filePath": "/data/cached_observations/12345/1746377551_043000_2945055.jpg",
+ *   "imageName": "my_img.jpg",
+ *   "headers": "{\"Authorization\": \"Bearer your_token\"}"
  * }
  *
  * @example
  * // Success response (200 OK):
  * {
- *   "result": {
- *     "1746377551_043000_2945055.jpg": {
- *       "uploaded": true,
- *       "status": 200,
- *       "body": { "id": 123, "status": "processed" }
- *     },
- *     "1746377552_043000_2945056.jpg": {
- *       "uploaded": true,
- *       "status": 200,
- *       "body": { "id": 124, "status": "processed" }
- *     }
- *   }
+ *   "result": 200
  * }
  *
  * @example
  * // Error response (400 Bad Request):
  * {
- *   "error": "Must include landmark_id (number) and url (string)"
+ *   "error": "Must include url (string), imageName (string), and filePath (string)"
  * }
  *
  * @example
@@ -627,70 +621,66 @@ router.get('/images/:id', async (req, res) => {
  * @example
  * // Error response (500 Internal Server Error):
  * {
- *   "error": "Failed to upload images"
+ *   "error": "File not found: /data/cached_observations/12345/1746377551_043000_2945055.jpg"
  * }
  */
-router.post('/upload/:id', async (req, res) => {
-  const landmarkId = parseInt(req.params.id, 10);
-  const { url: targetUrl } = req.body;
+router.put('/upload/', async (req, res) => {
+  const { url: targetUrl, filePath, imageName, headers } = req.body;
 
-  if (isNaN(landmarkId) || typeof targetUrl !== 'string' || !targetUrl) {
-    return res
-      .status(400)
-      .send({ error: 'Must include landmark_id (number) and url (string)' });
+  if (!targetUrl || !imageName || !filePath) {
+    return res.status(400).send({
+      error:
+        'Must include url (string), imageName (string), and filePath (string)',
+    });
+  }
+
+  let parsedHeaders: Record<string, string> = {};
+  try {
+    parsedHeaders = JSON.parse(headers);
+  } catch (err) {
+    console.error('Failed to parse headers:', err);
   }
 
   try {
-    let toUpload = await getObservationsImagePathsByLandmarkId(landmarkId);
-    if (!toUpload.length) {
-      return res.status(404).send({ error: 'No valid images found to upload' });
-    }
-    toUpload = toUpload.slice(0, 3);
-
-    // ensure cache folder exists
-    if (!existsSync(CACHED_OBSERVATIONS_FOLDER)) {
-      mkdirSync(CACHED_OBSERVATIONS_FOLDER, { recursive: true });
+    if (!existsSync(filePath)) {
+      return res.status(404).send({ error: `File not found: ${filePath}` });
     }
 
-    const upload_status: any = {};
-    for (const filePath of toUpload) {
-      const form = new FormData();
-      const image_name = basename(filePath);
-      const fileBuf = readFileSync(filePath);
-      form.append('image', fileBuf, {
-        filename: image_name,
-        contentType: 'image/jpeg',
-      });
+    const imageData = readFileSync(filePath);
+    const formData = new FormData();
+    formData.append('image', imageData, {
+      filename: imageName,
+      contentType: 'image/jpeg',
+    });
 
-      try {
-        const { status, body } = await proxyFetch(targetUrl, 'POST', form);
-        if (status >= 200 && status < 300) {
-          console.log(`Uploaded ${image_name}`);
-          upload_status[image_name] = {
-            uploaded: true,
-            status,
-            body,
-          };
-        } else {
-          console.error(`Upload failed for ${image_name}:`, status, body);
-          upload_status[image_name] = {
-            uploaded: false,
-            status,
-            body,
-          };
-        }
-      } catch (err) {
-        console.error(`Error uploading ${image_name}:`, err);
-        upload_status[image_name] = {
-          uploaded: false,
-          error: err,
-        };
-      }
+    const mergedHeaders: Record<string, string> = {
+      ...formData.getHeaders(),
+      ...parsedHeaders,
+    };
+
+    const formBody = formData.getBuffer();
+    const { status, body } = await proxyFetch(
+      targetUrl,
+      'PUT',
+      formBody,
+      mergedHeaders,
+    );
+
+    if (status >= 200 && status < 300) {
+      console.log(
+        `Uploaded ${filePath} as ${imageName}: ${formBody.length} bytes`,
+      );
+    } else {
+      console.error(
+        `Upload failed for ${filePath} (${imageName}):`,
+        status,
+        body,
+        parsedHeaders,
+      );
     }
-
-    res.send({ result: upload_status });
+    res.send({ result: status });
   } catch (err) {
-    console.error('Error in POST /upload/:id:', err);
+    console.error(`Error in POST /upload/`, err);
     res.status(500).send({ error: 'Failed to upload images' });
   }
 });
