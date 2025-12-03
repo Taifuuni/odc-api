@@ -202,21 +202,27 @@ Retrieves observation image file paths for a given landmark.
 
 ---
 
-### POST `/landmarks/upload/:id`
+### PUT `/landmarks/upload`
 
-Uploads up to three latest cached observation images for a given landmark to a provided URL. Each image is sent as multipart/form-data with field name 'image'.
-
-#### URL Parameters
-
-- `id` (required, number): Landmark ID.
+Uploads the specified image file to the target URL. The image file MUST have been returned by the `/landmarks/images/:id` endpoint.
 
 #### Request Body (JSON)
 
 ```json
 {
-  "url": "https://your-http-service/upload"
+  "url": "https://your-http-service/upload",
+  "filePath": "/data/cached_observations/12345/1746377551_043000_2945055.jpg",
+  "imageName": "my_img.jpg",
+  "headers": "{\"Authorization\": \"Bearer your_token\"}"
 }
 ```
+
+**Fields:**
+
+- `url` (string, required): Target URL to upload images to
+- `filePath` (string, required): Full path to the image file to upload
+- `imageName` (string, required): Name of the image file to use in the upload
+- `headers` (string, optional): JSON string of additional headers to include in the request
 
 #### Response
 
@@ -224,18 +230,7 @@ Uploads up to three latest cached observation images for a given landmark to a p
 
 ```json
 {
-  "result": {
-    "1746377551_043000_2945055.jpg": {
-      "uploaded": true,
-      "status": 200,
-      "body": { "id": 123, "status": "processed" }
-    },
-    "1746377552_043000_2945056.jpg": {
-      "uploaded": true,
-      "status": 200,
-      "body": { "id": 124, "status": "processed" }
-    }
-  }
+  "result": 200
 }
 ```
 
@@ -243,7 +238,7 @@ Uploads up to three latest cached observation images for a given landmark to a p
 
 ```json
 {
-  "error": "Must include landmark_id (number) and url (string)"
+  "error": "Must include url (string), imageName (string), and filePath (string)"
 }
 ```
 
@@ -259,7 +254,7 @@ Uploads up to three latest cached observation images for a given landmark to a p
 
 ```json
 {
-  "error": "Failed to upload images"
+  "error": "File not found: /data/cached_observations/12345/1746377551_043000_2945055.jpg"
 }
 ```
 
