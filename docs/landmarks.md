@@ -211,7 +211,7 @@ Uploads the specified image file to the target URL. The image file MUST have bee
 ```json
 {
   "url": "https://your-http-service/upload",
-  "filePath": "/data/cached_observations/12345/1746377551_043000_2945055.jpg",
+  "landmarkId": 1,
   "imageName": "my_img.jpg",
   "headers": "{\"Authorization\": \"Bearer your_token\"}"
 }
@@ -220,7 +220,7 @@ Uploads the specified image file to the target URL. The image file MUST have bee
 **Fields:**
 
 - `url` (string, required): Target URL to upload images to
-- `filePath` (string, required): Full path to the image file to upload
+- `landmarkId` (number, required): ID of the landmark to get the image from
 - `imageName` (string, required): Name of the image file to use in the upload
 - `headers` (string, optional): JSON string of additional headers to include in the request
 
@@ -238,7 +238,7 @@ Uploads the specified image file to the target URL. The image file MUST have bee
 
 ```json
 {
-  "error": "Must include url (string), imageName (string), and filePath (string)"
+  "error": "Must include url (string), imageName (string), and landmarkId (number)"
 }
 ```
 
@@ -254,7 +254,7 @@ Uploads the specified image file to the target URL. The image file MUST have bee
 
 ```json
 {
-  "error": "File not found: /data/cached_observations/12345/1746377551_043000_2945055.jpg"
+  "error": "Error in PUT /upload/ ..."
 }
 ```
 

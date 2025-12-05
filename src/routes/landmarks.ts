@@ -584,7 +584,7 @@ router.get('/images/:id', async (req, res) => {
  * @param {Request} req - The HTTP request object
  * @param {Object} req.body - JSON request body
  * @param {string} req.body.url - Target URL to upload images to (required)
- * @param {string} req.body.filePath - Full path to the image file to upload (required)
+ * @param {string} req.body.landmarkId - ID of the landmark to get the image from (required)
  * @param {string} req.body.imageName - Name of the image file to use in the upload (required)
  * @param {string} req.body.headers - Optional JSON string of additional headers to include in the request
  * @param {Response} res - The HTTP response object
@@ -595,7 +595,7 @@ router.get('/images/:id', async (req, res) => {
  * // Request body:
  * {
  *   "url": "https://your-http-service/upload"
- *   "filePath": "/data/cached_observations/12345/1746377551_043000_2945055.jpg",
+ *   "landmarkId": 1,
  *   "imageName": "my_img.jpg",
  *   "headers": "{\"Authorization\": \"Bearer your_token\"}"
  * }
@@ -609,7 +609,7 @@ router.get('/images/:id', async (req, res) => {
  * @example
  * // Error response (400 Bad Request):
  * {
- *   "error": "Must include url (string), imageName (string), and filePath (string)"
+ *   "error": "Must include url (string), imageName (string), and landmarkId (number)"
  * }
  *
  * @example
@@ -621,16 +621,16 @@ router.get('/images/:id', async (req, res) => {
  * @example
  * // Error response (500 Internal Server Error):
  * {
- *   "error": "File not found: /data/cached_observations/12345/1746377551_043000_2945055.jpg"
+ *   "error": "Error in PUT /upload/ ..."
  * }
  */
 router.put('/upload/', async (req, res) => {
-  const { url: targetUrl, filePath, imageName, headers } = req.body;
+  const { url: targetUrl, landmarkId, imageName, headers } = req.body;
 
-  if (!targetUrl || !imageName || !filePath) {
+  if (!targetUrl || !imageName || !landmarkId) {
     return res.status(400).send({
       error:
-        'Must include url (string), imageName (string), and filePath (string)',
+        'Must include url (string), imageName (string), and landmarkId (number)',
     });
   }
 
@@ -642,9 +642,11 @@ router.put('/upload/', async (req, res) => {
   }
 
   try {
-    if (!existsSync(filePath)) {
-      return res.status(404).send({ error: `File not found: ${filePath}` });
+    const paths = await getObservationsImagePathsByLandmarkId(landmarkId);
+    if (!paths.length) {
+      return res.status(404).send({ error: `No valid images found to upload` });
     }
+    const filePath = paths[paths.length - 1]; // Last image has the highest confidence
 
     const imageData = readFileSync(filePath);
     const formData = new FormData();
@@ -680,7 +682,7 @@ router.put('/upload/', async (req, res) => {
     }
     res.send({ result: status });
   } catch (err) {
-    console.error(`Error in POST /upload/`, err);
+    console.error(`Error in PUT /upload/`, err);
     res.status(500).send({ error: 'Failed to upload images' });
   }
 });
