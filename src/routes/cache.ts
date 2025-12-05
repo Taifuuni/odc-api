@@ -9,7 +9,14 @@ const router = Router();
 router.get('/enable', async (req: Request, res: Response) => {
   try {
     writeFileSync(DATA_CACHE_MARKER, '');
-    execSync('systemctl restart map-ai');
+    execSync('systemctl stop map-ai');
+    execSync('systemctl stop redis-handler');
+    execSync('systemctl stop hivemapper-data-logger');
+    execSync('systemctl stop redis');
+    execSync('systemctl start redis');
+    execSync('systemctl start hivemapper-data-logger');
+    execSync('systemctl start redis-handler');
+    execSync('systemctl start map-ai');
     res.json({
       cache: true,
     });
@@ -23,7 +30,14 @@ router.get('/disable', async (req: Request, res: Response) => {
     if (existsSync(DATA_CACHE_MARKER)) {
       rmSync(DATA_CACHE_MARKER);
     }
-    execSync('systemctl restart map-ai');
+    execSync('systemctl stop map-ai');
+    execSync('systemctl stop redis-handler');
+    execSync('systemctl stop hivemapper-data-logger');
+    execSync('systemctl stop redis');
+    execSync('systemctl start redis');
+    execSync('systemctl start hivemapper-data-logger');
+    execSync('systemctl start redis-handler');
+    execSync('systemctl start map-ai');
     res.json({
       cache: false,
     });
