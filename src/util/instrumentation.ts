@@ -6,13 +6,10 @@ import { getSessionId, getCpuLoad, getTimeFromBoot } from 'util/index';
 import { GnssRecord } from 'types/sqlite';
 import { getLatestGnssTime } from './lock';
 import { getAsync, runAsync } from 'sqlite';
-import { access } from 'fs/promises';
-import { createReadStream } from 'fs';
-import { constants } from 'fs';
-import { createInterface } from 'readline';
-import { CPU_MEM_LOG_PATH } from 'config/bee';
 
 const VALID_DASHCAM_EVENTS = new Set([
+  'DashcamHeartbeat',
+  'DashcamState',
   'DashcamLoaded',
   'DashcamReceivedFirstGpsLock',
   'DashcamFetchedFirstGpsFile',
@@ -106,96 +103,6 @@ const VALID_DASHCAM_EVENTS = new Set([
   'DashcamObjDetectionConfidenceStats',
 ]);
 
-async function readLastProcessMetrics(
-  logFilePath: string,
-): Promise<Record<string, any>> {
-  try {
-    await access(logFilePath, constants.F_OK); // Check if file exists
-  } catch {
-    // File doesn't exist, return empty data
-    console.error(`Log file not found: ${logFilePath}`);
-    return {
-      cpu_usage: {},
-      memory_usage: {},
-      cpu_ticks: {},
-      memory_rss: {},
-      vmrss_kb: {},
-      vmswap_kb: {},
-    };
-  }
-
-  const stream = createReadStream(logFilePath, { encoding: 'utf-8' });
-  const rl = createInterface({ input: stream, crlfDelay: Infinity });
-
-  const lines: string[] = [];
-  const MAX_LINES = 20; // Read only the last 100 lines
-
-  for await (const line of rl) {
-    lines.push(line);
-    if (lines.length > MAX_LINES) {
-      lines.shift(); // Keep only the last MAX_LINES
-    }
-  }
-
-  lines.reverse(); // Reverse for processing
-  const cpuUsage: Record<string, number> = {};
-  const memoryUsage: Record<string, number> = {};
-  const cpuTicks: Record<string, number> = {};
-  const memoryRss: Record<string, number> = {};
-  const vmrssKb: Record<string, number> = {};
-  const vmswapKb: Record<string, number> = {};
-  const seenProcesses = new Set<string>();
-
-  for (const line of lines) {
-    if (
-      line.startsWith(
-        'timestamp,pid,process_name,cpu_percent,memory_percent,cpu_ticks,memory_rss',
-      )
-    ) {
-      break; // Stop at header row
-    }
-
-    const parts = line.split(',');
-    if (parts.length !== 9) continue;
-
-    const [
-      timestamp,
-      pid,
-      process_name,
-      cpu_percent,
-      memory_percent,
-      cpu_tick_part,
-      memory_rss_part,
-      vmrss_kb_part,
-      vmswap_kb_part,
-    ] = parts;
-    // replace . and - with _ to avoid issues with JSON keys
-    const process_name_key = process_name.replace(/\.|-/g, '_');
-
-    if (seenProcesses.has(process_name_key)) {
-      break; // Stop if process name repeats
-    }
-
-    cpuUsage[process_name_key] = parseFloat(cpu_percent);
-    memoryUsage[process_name_key] = parseFloat(memory_percent);
-    cpuTicks[process_name_key] = parseFloat(cpu_tick_part);
-    memoryRss[process_name_key] = parseFloat(memory_rss_part);
-    vmrssKb[process_name_key] = parseFloat(vmrss_kb_part);
-    vmswapKb[process_name_key] = parseFloat(vmswap_kb_part);
-
-    seenProcesses.add(process_name_key);
-  }
-
-  return {
-    cpu_usage: cpuUsage,
-    memory_usage: memoryUsage,
-    cpu_ticks: cpuTicks,
-    memory_rss: memoryRss,
-    vmrss_kb: vmrssKb,
-    vmswap_kb: vmswapKb,
-  };
-}
-
 export class InstrumentationClass {
   public async add(record: InstrumentationData) {
     if (!VALID_DASHCAM_EVENTS.has(record.event)) {
@@ -205,12 +112,10 @@ export class InstrumentationClass {
 
     try {
       getCpuLoad(async (cpuLoad: number) => {
-        const logFilePath = CPU_MEM_LOG_PATH;
-
-        const newJson = await readLastProcessMetrics(logFilePath);
-        const existingJson = JSON.parse(record.message || '{}');
-        const combinedJson = { ...existingJson, ...newJson };
-
+        const telemetryMessage =
+          typeof record.message !== 'string'
+            ? JSON.stringify(record.message)
+            : record.message;
         const insertSQL = `
           INSERT INTO instrumentation (
             timestamp, firmware_version, session, event,
@@ -226,7 +131,7 @@ export class InstrumentationClass {
           getTimeFromBoot(),
           record.size || 0,
           cpuLoad,
-          JSON.stringify(combinedJson),
+          telemetryMessage,
         ];
 
         try {

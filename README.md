@@ -62,13 +62,14 @@ And double-check if it's healthy: `http://localhost:5000/api/1/info`
 Steps taken on your machine:
 
 ```sh
-npm run compile-dev --camera=hdc
+# Build
+npm ci
+npm run compile-dev --camera=bee
 
 # Connect to dashcam wifi
 
-scp ./compiled/dashcam-api.js root@192.168.0.10:/tmp/
-
-ssh -t root@192.168.0.10
+scp ./compiled/odc-api-bee.js bee-wired:/tmp/
+ssh bee-wired
 ```
 
 First, configure the service on your camera to run & keep alive Node process for ODC API file, here is an example of such a service configuration for HDC camera:
@@ -78,10 +79,21 @@ https://github.com/Hivemapper/hdc_firmware/blob/main/dashcam/package/camera-node
 Once configured,
 
 ```sh
-systemctl stop <your camera service>
-rm /opt/dashcam/bin/dashcam-api.js
-mv /tmp/dashcam-api.js /opt/dashcam/bin/
-systemctl start  <your camera service>
+# Make it writable
+mount -o remount,rw /
+
+# Stop the service and update file
+systemctl stop odc-api
+rm -v /opt/odc-api/odc-api-bee.js
+mv /tmp/odc-api-bee.js /opt/odc-api/
+systemctl start odc-api
+
+# Confirm it's running
+systemctl status odc-api
+
+# Reboot and confirm it's running
+reboot
+systemctl status odc-api
 ```
 
 And you can now test!

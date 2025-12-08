@@ -17,6 +17,12 @@ import { getConfig } from 'sqlite/config';
 import { getUploadMode, isInternetHealthy, isLTEHealthy } from 'util/lte';
 import { FrameKmUploadMode } from 'types/motionModel';
 import { promiseExec } from 'util/common';
+import { Instrumentation } from 'util/instrumentation';
+import { CPU_MEM_LOG_PATH } from 'config/bee';
+import { access } from 'fs/promises';
+import { createReadStream } from 'fs';
+import { constants } from 'fs';
+import { createInterface } from 'readline';
 
 let mostRecentPing = 0;
 let lastSuccessfulLock = 0;
@@ -25,7 +31,9 @@ let isFirmwareUpdate = false;
 let isPreviewInProgress = false;
 let isLedControlledByDashcam = true;
 let lastTimeCheckWasPrivate = false;
+let lastHeartbeatTimeMs: number | undefined = undefined;
 
+const HEARTBEAT_INTERVAL_MS = 4 * 60 * 1000; // 4 minutes
 const DIM_GPS_LIGHT_DELAY = 20000;
 const DIM_INTERNET_STATUS_LIGHT_DELAY = 90000;
 
@@ -126,6 +134,117 @@ const somethingIsConnectedToDevice = async () => {
   }
 };
 
+async function readLastProcessMetrics(
+  logFilePath: string,
+): Promise<Record<string, any>> {
+  try {
+    await access(logFilePath, constants.F_OK); // Check if file exists
+  } catch {
+    // File doesn't exist, return empty data
+    console.error(`Log file not found: ${logFilePath}`);
+    return {
+      cpu_usage: {},
+      memory_usage: {},
+      cpu_ticks: {},
+      memory_rss: {},
+      vmrss_kb: {},
+      vmswap_kb: {},
+    };
+  }
+
+  const stream = createReadStream(logFilePath, { encoding: 'utf-8' });
+  const rl = createInterface({ input: stream, crlfDelay: Infinity });
+
+  const lines: string[] = [];
+  const MAX_LINES = 20; // Read only the last 100 lines
+
+  for await (const line of rl) {
+    lines.push(line);
+    if (lines.length > MAX_LINES) {
+      lines.shift(); // Keep only the last MAX_LINES
+    }
+  }
+
+  lines.reverse(); // Reverse for processing
+  const cpuUsage: Record<string, number> = {};
+  const memoryUsage: Record<string, number> = {};
+  const cpuTicks: Record<string, number> = {};
+  const memoryRss: Record<string, number> = {};
+  const vmrssKb: Record<string, number> = {};
+  const vmswapKb: Record<string, number> = {};
+  const seenProcesses = new Set<string>();
+
+  for (const line of lines) {
+    if (
+      line.startsWith(
+        'timestamp,pid,process_name,cpu_percent,memory_percent,cpu_ticks,memory_rss',
+      )
+    ) {
+      break; // Stop at header row
+    }
+
+    const parts = line.split(',');
+    if (parts.length !== 9) continue;
+
+    const [
+      _timestamp,
+      _pid,
+      process_name,
+      cpu_percent,
+      memory_percent,
+      cpu_tick_part,
+      memory_rss_part,
+      vmrss_kb_part,
+      vmswap_kb_part,
+    ] = parts;
+    // replace . and - with _ to avoid issues with JSON keys
+    const process_name_key = process_name.replace(/\.|-/g, '_');
+
+    if (seenProcesses.has(process_name_key)) {
+      break; // Stop if process name repeats
+    }
+
+    cpuUsage[process_name_key] = parseFloat(cpu_percent);
+    memoryUsage[process_name_key] = parseFloat(memory_percent);
+    cpuTicks[process_name_key] = parseFloat(cpu_tick_part);
+    memoryRss[process_name_key] = parseFloat(memory_rss_part);
+    vmrssKb[process_name_key] = parseFloat(vmrss_kb_part);
+    vmswapKb[process_name_key] = parseFloat(vmswap_kb_part);
+
+    seenProcesses.add(process_name_key);
+  }
+
+  return {
+    cpu_usage: cpuUsage,
+    memory_usage: memoryUsage,
+    cpu_ticks: cpuTicks,
+    memory_rss: memoryRss,
+    vmrss_kb: vmrssKb,
+    vmswap_kb: vmswapKb,
+  };
+}
+
+const maybeTelemeterHeartbeat = async () => {
+  if (
+    lastHeartbeatTimeMs &&
+    Date.now() - lastHeartbeatTimeMs < HEARTBEAT_INTERVAL_MS
+  ) {
+    return;
+  }
+
+  const systemPerformanceMetrics =
+    await readLastProcessMetrics(CPU_MEM_LOG_PATH);
+
+  Instrumentation.add({
+    event: 'DashcamHeartbeat',
+    message: JSON.stringify({
+      systemPerformanceMetrics,
+    }),
+  });
+
+  lastHeartbeatTimeMs = Date.now();
+};
+
 export const isGpsLock = (gpsSample: any) => {
   const lock =
     gpsSample &&
@@ -152,6 +271,8 @@ export const getIsGnssLedOn = () => {
 export const HeartBeatService: IService = {
   execute: async () => {
     try {
+      await maybeTelemeterHeartbeat();
+
       createHealthMarker();
 
       if (isFirmwareUpdateInProcess()) {
