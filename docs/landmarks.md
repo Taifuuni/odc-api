@@ -202,6 +202,48 @@ Retrieves observation image file paths for a given landmark.
 
 ---
 
+### GET `/landmarks/boundingBox/:id`
+
+Retrieves the bounding box coordinates for the specified landmark ID.
+The bounding box is defined by four numeric coordinates: x1, x2, y1, and y2.
+
+#### Path Parameters
+
+- id (number, required): The ID of the landmark.
+
+#### Response
+
+**Success (200 OK):**
+
+{
+  "boundingBox": {
+    "x1": 123.456,
+    "x2": 789.012,
+    "y1": 345.678,
+    "y2": 901.234
+  }
+}
+
+**Error (400 Bad Request):**
+
+{
+  "error": "Invalid landmark_id"
+}
+
+**Error (404 Not Found):**
+
+{
+  "error": "No valid images found for landmark 123"
+}
+
+**Error (500 Internal Server Error):**
+
+{
+  "error": "Failed to retrieve bounding box"
+}
+
+---
+
 ### PUT `/landmarks/upload`
 
 Uploads the specified image file to the target URL. The image file MUST have been returned by the `/landmarks/images/:id` endpoint.

@@ -71,6 +71,7 @@ import { proxyFetch } from 'util/api';
 import { isPrivateLocation } from 'util/privacy';
 import { trackForLogging } from 'util/trackForLogging';
 import { distance } from 'util/geomath';
+import { Landmark } from 'types/motionModel';
 
 const router = Router();
 const GLOBAL_LIMIT = 5000;
@@ -500,22 +501,32 @@ router.get('/latest', trackForLogging, async (req, res) => {
   }
 });
 
-async function getObservationsImagePathsByLandmarkId(landmarkId: number) {
+interface ObservationInfo {
+  filePath: string;
+  observation: Landmark;
+}
+
+async function getObservationInfosByLandmarkId(
+  landmarkId: number,
+): Promise<ObservationInfo[]> {
   const observations = await fetchObservationsByLandmarkId(landmarkId);
   console.log(observations.map(obs => obs.image_name));
   if (!observations.length) return [];
 
   const sortedObservations = observations.slice().sort((a, b) => a.ts - b.ts);
 
-  const validPaths = [];
+  const observationInfos: ObservationInfo[] = [];
   for (const obs of sortedObservations) {
     const { image_name } = obs;
     const filePath = join(CACHED_OBSERVATIONS_FOLDER, image_name);
     if (existsSync(filePath)) {
-      validPaths.push(filePath);
+      observationInfos.push({
+        filePath,
+        observation: obs,
+      });
     }
   }
-  return validPaths;
+  return observationInfos;
 }
 
 /**
@@ -561,7 +572,9 @@ router.get('/images/:id', async (req, res) => {
   }
 
   try {
-    const images = await getObservationsImagePathsByLandmarkId(landmarkId);
+    const images = (await getObservationInfosByLandmarkId(landmarkId)).map(
+      o => o.filePath,
+    );
     if (!images.length) {
       return res
         .status(404)
@@ -572,6 +585,72 @@ router.get('/images/:id', async (req, res) => {
   } catch (err) {
     console.error('Error in GET /images/:id:', err);
     res.status(500).send({ error: 'Failed to retrieve images' });
+  }
+});
+
+/**
+ * GET /landmarks/boundingBox/:id
+ *
+ * @description
+ * Retrieves the bounding box coordinates for a given landmark ID.
+ * The bounding box is defined by the coordinates x1, x2, y1, and y2.
+ *
+ * @param {Request} req - The HTTP request object
+ * @param {string} req.params.id - Landmark ID (required, number)
+ * @param {Response} res - The HTTP response object
+ *
+ * @returns {void} Responds with JSON object containing bounding box coordinates
+ *
+ * @example
+ * // Success response (200 OK):
+ * {
+ *   "boundingBox": {
+ *     "x1": 123.456,
+ *     "x2": 789.012,
+ *     "y1": 345.678,
+ *     "y2": 901.234
+ *   }
+ * }
+ *
+ * @example
+ * // Error response (400 Bad Request):
+ * {
+ *   "error": "Invalid landmark_id"
+ * }
+ *
+ * @example
+ * // Error response (404 Not Found):
+ * {
+ *   "error": "No valid images found for landmark 123"
+ * }
+ *
+ * @example
+ * // Error response (500 Internal Server Error):
+ * {
+ *   "error": "Failed to retrieve bounding box"
+ * }
+ */
+router.get('/boundingBox/:id', async (req, res) => {
+  const landmarkId = parseInt(req.params.id, 10);
+  if (isNaN(landmarkId)) {
+    return res.status(400).send({ error: 'Invalid landmark_id' });
+  }
+
+  try {
+    const observationInfos = await getObservationInfosByLandmarkId(landmarkId);
+    if (!observationInfos.length) {
+      return res
+        .status(404)
+        .send({ error: `No valid images found for landmark ${landmarkId}` });
+    }
+
+    const lastObservation = observationInfos[observationInfos.length - 1];
+    const { x1, x2, y1, y2 } = lastObservation.observation;
+
+    res.send({ boundingBox: { x1, x2, y1, y2 } });
+  } catch (err) {
+    console.error('Error in GET /boundingBox/:id:', err);
+    res.status(500).send({ error: 'Failed to retrieve bounding box' });
   }
 });
 
@@ -642,7 +721,9 @@ router.put('/upload/', async (req, res) => {
   }
 
   try {
-    const paths = await getObservationsImagePathsByLandmarkId(landmarkId);
+    const paths = (await getObservationInfosByLandmarkId(landmarkId)).map(
+      o => o.filePath,
+    );
     if (!paths.length) {
       return res.status(404).send({ error: `No valid images found to upload` });
     }
