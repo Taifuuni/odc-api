@@ -504,6 +504,7 @@ router.get('/latest', trackForLogging, async (req, res) => {
 interface ObservationInfo {
   filePath: string;
   observation: Landmark;
+  chipId: number;
 }
 
 async function getObservationInfosByLandmarkId(
@@ -523,6 +524,7 @@ async function getObservationInfosByLandmarkId(
       observationInfos.push({
         filePath,
         observation: obs,
+        chipId: obs.id,
       });
     }
   }
@@ -609,7 +611,8 @@ router.get('/images/:id', async (req, res) => {
  *     "x2": 789.012,
  *     "y1": 345.678,
  *     "y2": 901.234
- *   }
+ *   },
+ *   "chip_id": 12345
  * }
  *
  * @example
@@ -646,8 +649,10 @@ router.get('/boundingBox/:id', async (req, res) => {
 
     const lastObservation = observationInfos[observationInfos.length - 1];
     const { x1, x2, y1, y2 } = lastObservation.observation;
-
-    res.send({ boundingBox: { x1, x2, y1, y2 } });
+    res.send({
+      boundingBox: { x1, x2, y1, y2 },
+      chip_id: lastObservation.chipId,
+    });
   } catch (err) {
     console.error('Error in GET /boundingBox/:id:', err);
     res.status(500).send({ error: 'Failed to retrieve bounding box' });
@@ -951,7 +956,7 @@ router.get('/:id/chips', async (req, res) => {
         .json({ error: `No observations found for landmark ${landmarkId}` });
     }
 
-    const chips = observations.map((obs: any) => ({
+    const chips = observations.map(obs => ({
       chip_id: obs.id,
       path: `/landmarks/${landmarkId}/chips/${obs.id}`,
     }));

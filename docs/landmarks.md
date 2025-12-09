@@ -222,6 +222,7 @@ The bounding box is defined by four numeric coordinates: x1, x2, y1, and y2.
     "y1": 345.678,
     "y2": 901.234
   }
+  "chip_id": 12345
 }
 
 **Error (400 Bad Request):**
