@@ -4,6 +4,7 @@ import * as fs from 'fs/promises';
 import {
   fetchLandmarkById,
   fetchLandmarksFromId,
+  fetchLandmarksWithMapFeatureData,
   fetchLandmarksWithTimestampRange,
   fetchLastLandmark,
   fetchLastMapFeature,
@@ -214,5 +215,26 @@ describe('fetchLandmarksFromId', () => {
     const landmarks = await fetchLandmarksFromId(id, 3, db);
     expect(landmarks).toBeDefined();
     expect(landmarks.length).toEqual(3);
+  });
+});
+
+describe('fetchLandmarksWithMapFeatureData', () => {
+  beforeEach(setupDb);
+
+  it('should return landmarks with map feature data', async () => {
+    const landmarks = await fetchLandmarksWithMapFeatureData(2, db);
+    expect(landmarks).toBeDefined();
+    expect(landmarks.length).toBeGreaterThan(0);
+    for (const landmark of landmarks) {
+      expect(landmark.ts).toBeDefined();
+      expect(landmark.id).toBeDefined();
+      expect(landmark.class_label).toBeDefined();
+    }
+  });
+
+  it('should return an empty array if no landmarks exist', async () => {
+    await promisifyExec(db, 'DELETE FROM map_features');
+    const landmarks = await fetchLandmarksWithMapFeatureData(2, db);
+    expect(landmarks).toEqual([]);
   });
 });

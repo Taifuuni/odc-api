@@ -22,11 +22,11 @@ export const fetchLandmarksWithMapFeatureData = async (
                  WHERE landmarks.framekm_id = ?
                   AND map_features.overall_confidence >= ?`;
   try {
-    let rows: any = await getAsync(query, [
-      frameKmId,
-      OVERALL_CONFIDENCE_THRESHOLD,
+    let rows: any = await getAsync(
+      query,
+      [frameKmId, OVERALL_CONFIDENCE_THRESHOLD],
       db,
-    ]);
+    );
 
     rows = rows.map((landmark: any) => {
       if (landmark.attributes && landmark.attributes !== '') {
