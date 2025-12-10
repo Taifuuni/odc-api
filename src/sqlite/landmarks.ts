@@ -5,12 +5,18 @@ import {
   MapFeaturePositionContext,
 } from 'types/motionModel';
 import { getAsync, getDb } from './index';
+import { Database } from 'sqlite3';
 
-const OVERALL_CONFIDENCE_THRESHOLD = 0.6;
+export const OVERALL_CONFIDENCE_THRESHOLD = 0.6;
 
 export const fetchLandmarksWithMapFeatureData = async (
   frameKmId: number,
+  db?: Database,
 ): Promise<MergedLandmark[]> => {
+  if (!db) {
+    db = await getDb();
+  }
+
   const query = `SELECT landmarks.*, map_features.lat as mf_lat, map_features.lon as mf_lon, map_features.alt as mf_alt, map_features.azimuth as mf_azimuth, map_features.width as mf_width, map_features.height as mf_height, map_features.pos_confidence as mf_pos_confidence, landmarks.attributes, map_features.attributes as mf_attributes 
                  FROM landmarks JOIN map_features ON landmarks.map_feature_id = map_features.id 
                  WHERE landmarks.framekm_id = ?
@@ -19,6 +25,7 @@ export const fetchLandmarksWithMapFeatureData = async (
     let rows: any = await getAsync(query, [
       frameKmId,
       OVERALL_CONFIDENCE_THRESHOLD,
+      db,
     ]);
 
     rows = rows.map((landmark: any) => {
@@ -163,8 +170,11 @@ function getClassFilterQuery(
 export const fetchLastLandmark = async (
   classLabelSet?: Set<string>,
   subClassFilter?: any,
+  db?: Database,
 ): Promise<Landmark | undefined> => {
-  const db = await getDb();
+  if (!db) {
+    db = await getDb();
+  }
 
   let query = `SELECT id AS rowid, * FROM landmarks`;
   const queryParams: any[] = [];
@@ -197,8 +207,11 @@ export const fetchLastLandmark = async (
 export const fetchLastMapFeature = async (
   classLabelSet?: Set<string>,
   subClassFilter?: any,
+  db?: Database,
 ): Promise<MapFeature | undefined> => {
-  const db = await getDb();
+  if (!db) {
+    db = await getDb();
+  }
 
   let query = `
   SELECT
@@ -247,8 +260,11 @@ export const fetchLandmarksWithTimestampRange = async (
   since?: number,
   until?: number,
   limit?: number,
+  db?: Database,
 ): Promise<Array<MapFeature & { ts: number }>> => {
-  const db = await getDb();
+  if (!db) {
+    db = await getDb();
+  }
   let query = `
       SELECT mf.*, MAX(l.ts) as ts,
       (
@@ -330,8 +346,11 @@ export const countLandmarks = async (
 
 export const fetchLandmarkById = async (
   id: number,
+  db?: Database,
 ): Promise<(MapFeature & { ts: number }) | null> => {
-  const db = await getDb();
+  if (!db) {
+    db = await getDb();
+  }
   const query = `
     SELECT
       mf.*,
@@ -346,11 +365,12 @@ export const fetchLandmarkById = async (
     FROM map_features mf
     JOIN landmarks l ON l.map_feature_id = mf.id
     WHERE mf.id = ?
+      AND mf.overall_confidence >= ?
     GROUP BY mf.id
     ORDER BY ts ASC
   `;
   return new Promise((resolve, reject) => {
-    db.get(query, [id], (err, row) => {
+    db.get(query, [id, OVERALL_CONFIDENCE_THRESHOLD], (err, row) => {
       if (err) {
         console.error('Error fetching landmark by id:', err);
         return reject(err);
@@ -364,8 +384,11 @@ export const fetchLastNLandmarks = async (
   n: number,
   classLabelSet?: Set<string>, // If classLabelSet is not provided, return any class_label
   subClassFilter?: any,
+  db?: Database,
 ): Promise<Array<MapFeature & { ts: number }>> => {
-  const db = await getDb();
+  if (!db) {
+    db = await getDb();
+  }
 
   let query = `
     SELECT
@@ -422,8 +445,11 @@ export const fetchLastNLandmarks = async (
 export const fetchLandmarksFromId = async (
   id: number,
   limit: number,
+  db?: Database,
 ): Promise<Array<MapFeature & { ts: number }>> => {
-  const db = await getDb();
+  if (!db) {
+    db = await getDb();
+  }
   const query = `
     SELECT
       mf.*,
