@@ -583,7 +583,8 @@ router.get('/images/:id', async (req, res) => {
         .send({ error: `No images found for landmark ${landmarkId}` });
     }
 
-    res.send(images);
+    // serve last available image
+    res.send(images.slice(-1));
   } catch (err) {
     console.error('Error in GET /images/:id:', err);
     res.status(500).send({ error: 'Failed to retrieve images' });
@@ -961,7 +962,13 @@ router.get('/:id/chips', async (req, res) => {
       path: `/landmarks/${landmarkId}/chips/${obs.id}`,
     }));
 
-    return res.json(chips);
+    if (!chips.length) {
+      return res
+        .status(404)
+        .json({ error: `No chips found for landmark ${landmarkId}` });
+    }
+    // return last available chip
+    return res.json(chips.slice(-1));
   } catch (error) {
     console.error(
       `Error in GET /landmarks/landmark/${landmarkId}/chips:`,
