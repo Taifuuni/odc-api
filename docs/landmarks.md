@@ -337,7 +337,7 @@ Deletes all previously recorded landmark records from the database.
 
 ### GET `/landmarks/:id/chips`
 
-Retrieves chip endpoints for each observation associated with a specified landmark ID. Each "chip" corresponds to a bounding-box crop of the observation image.
+Retrieves chip endpoints for latest observation associated with a specified landmark ID. Each "chip" corresponds to a bounding-box crop of the observation image.
 
 #### URL Parameters
 
@@ -349,10 +349,6 @@ Retrieves chip endpoints for each observation associated with a specified landma
 
 ```json
 [
-  {
-    "chip_id": 5678,
-    "path": "/landmarks/123/chips/5678"
-  },
   {
     "chip_id": 5679,
     "path": "/landmarks/123/chips/5679"
