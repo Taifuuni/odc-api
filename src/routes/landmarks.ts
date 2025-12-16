@@ -670,7 +670,6 @@ router.get('/boundingBox/:id', async (req, res) => {
  * @param {Object} req.body - JSON request body
  * @param {string} req.body.url - Target URL to upload images to (required)
  * @param {string} req.body.landmarkId - ID of the landmark to get the image from (required)
- * @param {string} req.body.imageName - Name of the image file to use in the upload (required)
  * @param {string} req.body.headers - Optional JSON string of additional headers to include in the request
  * @param {Response} res - The HTTP response object
  *
@@ -681,7 +680,6 @@ router.get('/boundingBox/:id', async (req, res) => {
  * {
  *   "url": "https://your-http-service/upload"
  *   "landmarkId": 1,
- *   "imageName": "my_img.jpg",
  *   "headers": "{\"Authorization\": \"Bearer your_token\"}"
  * }
  *
@@ -694,7 +692,7 @@ router.get('/boundingBox/:id', async (req, res) => {
  * @example
  * // Error response (400 Bad Request):
  * {
- *   "error": "Must include url (string), imageName (string), and landmarkId (number)"
+ *   "error": "Must include url (string), and landmarkId (number)"
  * }
  *
  * @example
@@ -710,12 +708,11 @@ router.get('/boundingBox/:id', async (req, res) => {
  * }
  */
 router.put('/upload/', async (req, res) => {
-  const { url: targetUrl, landmarkId, imageName, headers } = req.body;
+  const { url: targetUrl, landmarkId, headers } = req.body;
 
-  if (!targetUrl || !imageName || !landmarkId) {
+  if (!targetUrl || !landmarkId) {
     return res.status(400).send({
-      error:
-        'Must include url (string), imageName (string), and landmarkId (number)',
+      error: 'Must include url (string), and landmarkId (number)',
     });
   }
 
@@ -736,32 +733,25 @@ router.put('/upload/', async (req, res) => {
     const filePath = paths[paths.length - 1]; // Last image has the highest confidence
 
     const imageData = readFileSync(filePath);
-    const formData = new FormData();
-    formData.append('image', imageData, {
-      filename: imageName,
-      contentType: 'image/jpeg',
-    });
 
     const mergedHeaders: Record<string, string> = {
-      ...formData.getHeaders(),
+      'Content-Type': 'image/jpeg',
+      'Content-Length': imageData.length.toString(),
       ...parsedHeaders,
     };
 
-    const formBody = formData.getBuffer();
     const { status, body } = await proxyFetch(
       targetUrl,
       'PUT',
-      formBody,
+      imageData,
       mergedHeaders,
     );
 
     if (status >= 200 && status < 300) {
-      console.log(
-        `Uploaded ${filePath} as ${imageName}: ${formBody.length} bytes`,
-      );
+      console.log(`Uploaded ${filePath}: ${imageData.length} bytes`);
     } else {
       console.error(
-        `Upload failed for ${filePath} (${imageName}):`,
+        `Upload failed for ${filePath}:`,
         status,
         body,
         parsedHeaders,

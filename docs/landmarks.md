@@ -255,7 +255,6 @@ Uploads the specified image file to the target URL. The image file MUST have bee
 {
   "url": "https://your-http-service/upload",
   "landmarkId": 1,
-  "imageName": "my_img.jpg",
   "headers": "{\"Authorization\": \"Bearer your_token\"}"
 }
 ```
@@ -264,7 +263,6 @@ Uploads the specified image file to the target URL. The image file MUST have bee
 
 - `url` (string, required): Target URL to upload images to
 - `landmarkId` (number, required): ID of the landmark to get the image from
-- `imageName` (string, required): Name of the image file to use in the upload
 - `headers` (string, optional): JSON string of additional headers to include in the request
 
 #### Response
@@ -281,7 +279,7 @@ Uploads the specified image file to the target URL. The image file MUST have bee
 
 ```json
 {
-  "error": "Must include url (string), imageName (string), and landmarkId (number)"
+  "error": "Must include url (string), and landmarkId (number)"
 }
 ```
 
