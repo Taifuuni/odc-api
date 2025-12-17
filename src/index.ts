@@ -4,7 +4,10 @@ import { Server as HttpServer } from 'http';
 import busboy from 'connect-busboy';
 import { PUBLIC_FOLDER, PORT, TMP_PUBLIC_FOLDER, API_VERSION } from './config';
 import { serviceRunner } from 'services';
-import { HeartBeatService } from 'services/heartBeat';
+import {
+  HeartBeatService,
+  HeartBeatTelemetryService,
+} from 'services/heartBeat';
 import { InitIMUCalibrationService } from 'services/initIMUCalibration';
 import { InitCronService } from 'services/initCron';
 import { InitialiseConfigService } from 'services/initialiseConfig';
@@ -181,6 +184,7 @@ export async function initAppServer(): Promise<Application> {
   try {
     serviceRunner.add(InitialiseConfigService);
     serviceRunner.add(HeartBeatService);
+    serviceRunner.add(HeartBeatTelemetryService);
     serviceRunner.add(IntegrityCheckService);
     serviceRunner.add(DeviceInfoService);
     serviceRunner.add(InitIMUCalibrationService);

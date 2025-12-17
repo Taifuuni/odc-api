@@ -25,6 +25,12 @@ export enum RedisMapAIKeys {
   READY = 'MAP_AI_READY',
 }
 
+export enum RedisFrameCountKeys {
+  RGB = 'FRAME_COUNT_RGB',
+  LEFT = 'FRAME_COUNT_LEFT',
+  RIGHT = 'FRAME_COUNT_RIGHT',
+}
+
 // Defaults to localhost with port 6379
 const client = createClient();
 

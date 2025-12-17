@@ -23,6 +23,7 @@ import { access } from 'fs/promises';
 import { createReadStream } from 'fs';
 import { constants } from 'fs';
 import { createInterface } from 'readline';
+import { getValueFromRedis, RedisFrameCountKeys } from 'util/redis';
 
 let mostRecentPing = 0;
 let lastSuccessfulLock = 0;
@@ -31,7 +32,6 @@ let isFirmwareUpdate = false;
 let isPreviewInProgress = false;
 let isLedControlledByDashcam = true;
 let lastTimeCheckWasPrivate = false;
-let lastHeartbeatTimeMs: number | undefined = undefined;
 
 const HEARTBEAT_INTERVAL_MS = 4 * 60 * 1000; // 4 minutes
 const DIM_GPS_LIGHT_DELAY = 20000;
@@ -134,6 +134,19 @@ const somethingIsConnectedToDevice = async () => {
   }
 };
 
+const getFrameCountValue = async (key: string): Promise<number> => {
+  try {
+    const value = await getValueFromRedis(key);
+    if (value !== null) {
+      const parsed = parseFloat(value);
+      if (!isNaN(parsed)) return parsed;
+    }
+  } catch (e) {
+    console.error(`Error reading ${key} from Redis:`, e);
+  }
+  return -1.0; // default
+};
+
 async function readLastProcessMetrics(
   logFilePath: string,
 ): Promise<Record<string, any>> {
@@ -214,6 +227,10 @@ async function readLastProcessMetrics(
     seenProcesses.add(process_name_key);
   }
 
+  const frame_count_rgb = await getFrameCountValue(RedisFrameCountKeys.RGB);
+  const frame_count_left = await getFrameCountValue(RedisFrameCountKeys.LEFT);
+  const frame_count_right = await getFrameCountValue(RedisFrameCountKeys.RIGHT);
+
   return {
     cpu_usage: cpuUsage,
     memory_usage: memoryUsage,
@@ -221,29 +238,11 @@ async function readLastProcessMetrics(
     memory_rss: memoryRss,
     vmrss_kb: vmrssKb,
     vmswap_kb: vmswapKb,
+    frame_count_rgb,
+    frame_count_left,
+    frame_count_right,
   };
 }
-
-const maybeTelemeterHeartbeat = async () => {
-  if (
-    lastHeartbeatTimeMs &&
-    Date.now() - lastHeartbeatTimeMs < HEARTBEAT_INTERVAL_MS
-  ) {
-    return;
-  }
-
-  const systemPerformanceMetrics =
-    await readLastProcessMetrics(CPU_MEM_LOG_PATH);
-
-  Instrumentation.add({
-    event: 'DashcamHeartbeat',
-    message: JSON.stringify({
-      systemPerformanceMetrics,
-    }),
-  });
-
-  lastHeartbeatTimeMs = Date.now();
-};
 
 export const isGpsLock = (gpsSample: any) => {
   const lock =
@@ -271,8 +270,6 @@ export const getIsGnssLedOn = () => {
 export const HeartBeatService: IService = {
   execute: async () => {
     try {
-      await maybeTelemeterHeartbeat();
-
       createHealthMarker();
 
       if (isFirmwareUpdateInProcess()) {
@@ -340,4 +337,23 @@ export const HeartBeatService: IService = {
     }
   },
   interval: 1000,
+};
+
+export const HeartBeatTelemetryService: IService = {
+  execute: async () => {
+    try {
+      const systemPerformanceMetrics =
+        await readLastProcessMetrics(CPU_MEM_LOG_PATH);
+
+      Instrumentation.add({
+        event: 'DashcamHeartbeat',
+        message: JSON.stringify({
+          systemPerformanceMetrics,
+        }),
+      });
+    } catch (e: unknown) {
+      console.log('Heartbeat Telemetry service failed with error', e);
+    }
+  },
+  interval: HEARTBEAT_INTERVAL_MS,
 };
