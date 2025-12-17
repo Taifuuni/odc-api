@@ -757,7 +757,7 @@ router.put('/upload/', async (req, res) => {
         parsedHeaders,
       );
     }
-    res.send({ result: status });
+    res.status(status).send({ result: status });
   } catch (err) {
     console.error(`Error in PUT /upload/`, err);
     res.status(500).send({ error: 'Failed to upload images' });
