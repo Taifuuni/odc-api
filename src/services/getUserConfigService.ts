@@ -95,5 +95,5 @@ export const GetUserConfigService: IService = {
       console.log('GetUserConfigService error', e);
     }
   },
-  interval: 600000, // re-check every 10 minutes
+  interval: 3 * 60 * 1000, // re-check every 3 minutes
 };

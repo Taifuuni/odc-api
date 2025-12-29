@@ -36,7 +36,7 @@ import {
   initializeUserPlugin,
   pluginOnUserConfigUpdated,
   PluginService,
-  readAndUpdatePlugins,
+  updatePluginLists,
 } from 'services/pluginService';
 import { NetworkLogService } from 'services/networkLogService';
 import { GetConfigService } from 'services/getConfigService';
@@ -75,12 +75,6 @@ export async function initAppServer(): Promise<Application> {
     console_stamp(console);
   } catch (e: unknown) {
     console.log(e);
-  }
-
-  try {
-    await readAndUpdatePlugins();
-  } catch (e: unknown) {
-    console.log('Error reading and updating plugins:', e);
   }
 
   app.use((req, res, next) => {

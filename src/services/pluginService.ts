@@ -25,15 +25,14 @@ export interface PluginConfig {
   executable: string;
   service: string;
   updatable: boolean;
+  enabled: boolean;
 }
 
-export const readAndUpdatePlugins = async () => {
+export const updatePluginLists = async (pluginConfigs: PluginConfig[]) => {
   allPlugins = [BEEKEEPER_PLUGIN];
   updatablePlugins = [];
   try {
-    const data = await readFile(EXTERNAL_PLUGIN_CONFIG_PATH, 'utf-8');
-    const plugins = (JSON.parse(data).plugins || []) as PluginConfig[];
-    for (const plugin of plugins) {
+    for (const plugin of pluginConfigs) {
       allPlugins.push(plugin.name);
       if (plugin.updatable) {
         updatablePlugins.push(plugin);
@@ -119,20 +118,24 @@ export const pluginOnUserConfigUpdated: UserConfigUpdateListener = async (
 ) => {
   try {
     console.log('pluginOnUserConfigUpdated reached');
-    const USER_PLUGIN = getUserPluginName();
-    const isUserPluginUser =
-      userConfig?.isUserPluginUser === true ||
-      userConfig?.isUserPluginUser === 'true';
-    const state = isUserPluginUser ? PluginState.ENABLED : PluginState.DISABLED;
-    console.log(`Setting user plugin to state ${state}`);
-    await setPluginState(USER_PLUGIN, state);
-    Instrumentation.add({
-      event: 'DashcamPluginConfigUpdated',
-      message: JSON.stringify({
-        plugin: USER_PLUGIN,
-        state: state,
-      }),
-    });
+    const plugins = userConfig.plugins || [];
+
+    updatePluginLists(plugins);
+
+    // turn on/off external plugins based on user config
+    for (const plugin of plugins) {
+      const pluginState = plugin.enabled
+        ? PluginState.ENABLED
+        : PluginState.DISABLED;
+      await setPluginState(plugin.name, pluginState);
+      Instrumentation.add({
+        event: 'DashcamPluginConfigUpdated',
+        message: JSON.stringify({
+          plugin: plugin.name,
+          state: pluginState,
+        }),
+      });
+    }
   } catch (e) {
     console.log('Error setting user plugin state', e);
   }

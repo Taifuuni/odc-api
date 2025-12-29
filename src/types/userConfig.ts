@@ -1,3 +1,5 @@
+import { PluginConfig } from 'services/pluginService';
+
 export interface UserConfig {
   allowLogsOverLTE?: boolean | string;
   isUserPluginUser?: boolean | string;
@@ -6,6 +8,7 @@ export interface UserConfig {
     url: string;
     hash: string;
   };
+  plugins?: PluginConfig[];
 }
 
 export interface UserConfigUpdateListener {
