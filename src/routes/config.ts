@@ -12,9 +12,11 @@ import {
 import * as console from 'console';
 import {
   getConfig,
+  getConfigSingle,
   getFullConfig,
   initializeUploadMode,
   setConfig,
+  setConfigDataSource,
   updateConfig,
 } from 'sqlite/config';
 import { FrameKmUploadMode, UPLOAD_MODE_KEY } from 'types/motionModel';
@@ -52,7 +54,7 @@ router.post('/', async (req: Request, res: Response) => {
 
 router.get('/key/:name', async (req: Request, res: Response) => {
   try {
-    const value = await getConfig(req.params.name);
+    const value = await getConfigSingle(req.params.name);
     const response: any = {};
     response[req.params.name] = value;
     res.send(response);
@@ -65,7 +67,7 @@ router.post('/key', async (req: Request, res: Response) => {
   try {
     if (req?.body?.name) {
       const { name, value } = req.body;
-      await setConfig(name, value);
+      await setConfigDataSource(name, value);
       res.send({
         [name]: value,
       });

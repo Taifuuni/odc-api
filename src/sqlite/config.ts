@@ -1,4 +1,4 @@
-import { getAsync, getDb, runAsync } from './index';
+import { getAppDataSource, getAsync, getDb, runAsync } from './index';
 import {
   FrameKmUploadMode,
   SystemConfig,
@@ -12,6 +12,8 @@ import { WIFI_CLIENT_INTERFACE_NAME } from 'services/wifiClientService';
 import { clearAllRedisLTEKeys, RedisLTEKeys } from 'util/redis';
 import { killWifiClient } from 'util/wifiClient/wifiClientStatusHelpers';
 import { LTE_INTERFACE_NAME } from 'util/lte';
+import { Config } from '../entities/entities/Config';
+import { In } from 'typeorm';
 
 export const DEFAULT_TRIP_TRIM_DISTANCE = 100;
 export const DEFAULT_TRIM_DISTANCE_FROM_SERVER_KEY =
@@ -162,18 +164,67 @@ export const getConfig = async (
   }
 };
 
-export const getFullConfig = async () => {
-  const selectSQL = `SELECT * FROM config`;
+export const getConfigMulti = async (
+  keys: string[],
+  ignoreCache = false,
+): Promise<Record<string, any>> => {
+  const configRepository = getAppDataSource().getRepository(Config);
   try {
-    const rows = (await getAsync(selectSQL)) as {
-      key: string;
-      value: string;
-    }[];
+    const rows = await configRepository.find({
+      where: {
+        key: In(keys),
+      },
+    });
+    console.log('Config rows:', rows);
+
+    const acc: Record<string, any> = {};
+    for (const row of rows) {
+      let value = row.value ? JSON.parse(row.value) : undefined;
+      if ((value === undefined || value === null) && !ignoreCache) {
+        value = getCachedValue(row.key);
+      } else {
+        // cache it
+        cachedConfig[row.key] = value;
+      }
+      acc[row.key] = value;
+    }
+
+    // populate any cached values for keys not found in DB
+    for (const key of keys) {
+      if ((acc[key] === undefined || acc[key] === null) && !ignoreCache) {
+        acc[key] = getCachedValue(key);
+      }
+    }
+    return acc;
+  } catch (error) {
+    console.error('Error during retrieving from config table:', error);
+    if (ignoreCache) {
+      return {};
+    }
+    return keys.reduce((acc: any, key: any) => {
+      acc[key] = getCachedValue(key);
+      return acc;
+    }, {});
+  }
+};
+
+export const getConfigSingle = async (
+  key: string,
+  ignoreCache = false,
+): Promise<any> => {
+  return (await getConfigMulti([key], ignoreCache))[key];
+};
+
+export const getFullConfig = async () => {
+  const configRepository = getAppDataSource().getRepository(Config);
+  try {
+    const rows = await configRepository.find();
     const config: { [key: string]: any } = {};
     rows.forEach(row => {
       if (row && row.value !== undefined) {
         try {
-          config[row.key] = JSON.parse(row.value);
+          // row.value might be null but that's ok
+          config[row.key] = JSON.parse(row.value as string);
         } catch (e) {
           config[row.key] = row.value;
         }
@@ -183,6 +234,21 @@ export const getFullConfig = async () => {
   } catch (error) {
     console.error('Error during retrieving from config table:', error);
     return {};
+  }
+};
+
+export const setConfigDataSource = async (key: string, value: any) => {
+  try {
+    const configRepository = getAppDataSource().getRepository(Config);
+    await configRepository.upsert(
+      {
+        key,
+        value: JSON.stringify(value),
+      },
+      ['key'],
+    );
+  } catch (error) {
+    console.error('Error during inserting into config table:', error);
   }
 };
 

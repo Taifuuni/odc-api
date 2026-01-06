@@ -31,7 +31,13 @@ import {
   GetFrameKmsService,
   initializeLTEStorage,
 } from 'services/getFrameKmsService';
-import { closeDb } from 'sqlite';
+import {
+  closeDb,
+  DB_KEY,
+  getDb,
+  getDbPath,
+  initializeDataSource,
+} from 'sqlite';
 import {
   initializeUserPlugin,
   pluginOnUserConfigUpdated,
@@ -66,6 +72,7 @@ import morgan from 'morgan';
 import path from 'path';
 import { createWriteStream } from 'fs';
 import { RequestWithTrackForLogging } from 'util/trackForLogging';
+import 'reflect-metadata';
 
 export async function initAppServer(): Promise<Application> {
   const app: Application = express();
@@ -118,6 +125,14 @@ export async function initAppServer(): Promise<Application> {
     `Dashcam API version ${API_VERSION} (process ${process.pid}) started and listening on ${PORT}`,
   );
   console.log(`Device is ${(await isWifiDevice()) ? 'WiFi' : 'LTE'} dashcam`);
+
+  try {
+    await initializeDataSource(getDbPath(DB_KEY.ODC_API), false, true);
+    console.log('Database initialized successfully');
+  } catch (error) {
+    console.error('Error initializing database:', error);
+    throw error;
+  }
 
   const bonjour = Bonjour();
   const bonjourService = await bonjour.publish({

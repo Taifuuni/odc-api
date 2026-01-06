@@ -12,6 +12,27 @@ import { allPlugins } from 'services/pluginService';
 import { PluginState } from './plugins';
 import { getCameraType } from 'util/sensor';
 import { deleteOldVisionAiEvents } from './aiEvents';
+import { DataSource } from 'typeorm';
+import { Config } from '../../src/entities/entities/Config';
+import { AiEventsVision } from '../../src/entities/entities/AiEventsVision';
+import { DeviceInfo } from '../../src/entities/entities/DeviceInfo';
+import { ExternalModels } from '../../src/entities/entities/ExternalModels';
+import { Framekms } from '../../src/entities/entities/Framekms';
+import { Frames } from '../../src/entities/entities/Frames';
+import { HealthState } from '../../src/entities/entities/HealthState';
+import { Instrumentation as InstrumentationTable } from '../../src/entities/entities/Instrumentation';
+import { Landmarks } from '../../src/entities/entities/Landmarks';
+import { LaneCounts } from '../../src/entities/entities/LaneCounts';
+import { LteUpload } from '../../src/entities/entities/LteUpload';
+import { MapFeatures } from '../../src/entities/entities/MapFeatures';
+import { ModelZoo } from '../../src/entities/entities/ModelZoo';
+import { PackedFramekms } from '../../src/entities/entities/PackedFramekms';
+import { Plugins } from '../../src/entities/entities/Plugins';
+import { PrivateConfig } from '../../src/entities/entities/PrivateConfig';
+import { YawData } from '../../src/entities/entities/YawData';
+import { Stats } from '../../src/entities/entities/Stats';
+import { LegacySchema1767211576658 } from 'migrations/1767211576658-LegacySchema';
+import { LegacySchemaAlterCommands1767212795570 } from 'migrations/1767212795570-LegacySchemaAlterCommands';
 
 export const CLEAN_STATS_TABLE = 'clean_stats_table';
 
@@ -31,6 +52,54 @@ export const DB_KEY = {
   FUSION: 'FUSION_DB_PATH',
 };
 
+let appDataSource: DataSource;
+export const initializeDataSource = async (
+  databasePath: string,
+  synchronize: boolean,
+  migrationsRun: boolean,
+) => {
+  appDataSource = new DataSource({
+    type: 'sqlite',
+    database: databasePath,
+    synchronize: synchronize, // NEVER SYNC IN PRODUCTION
+    migrationsRun: migrationsRun,
+    migrations: [
+      LegacySchema1767211576658,
+      LegacySchemaAlterCommands1767212795570,
+    ],
+    entities: [
+      Config,
+      AiEventsVision,
+      DeviceInfo,
+      ExternalModels,
+      Framekms,
+      Frames,
+      HealthState,
+      InstrumentationTable,
+      Landmarks,
+      LaneCounts,
+      LteUpload,
+      MapFeatures,
+      ModelZoo,
+      PackedFramekms,
+      Plugins,
+      PrivateConfig,
+      Stats,
+      YawData,
+    ],
+  });
+  await appDataSource.initialize();
+};
+export const getAppDataSource = () => {
+  if (!appDataSource.isInitialized) {
+    throw new Error('Data source is not initialized');
+  }
+  return appDataSource;
+};
+
+/**
+ * @deprecated use getAppDataSource instead
+ */
 export const getDb = async (): Promise<Database> => {
   if (!dbInstance) {
     if (!connectionPromise) {
@@ -164,6 +233,9 @@ export const connectDB = async (
   );
 };
 
+/**
+ * @deprecated Use TypeORM instead
+ */
 export const runAsync = async (
   sql: string,
   params: any[] = [],
@@ -212,6 +284,9 @@ export const runAsync = async (
   }
 };
 
+/**
+ * @deprecated Use TypeORM instead
+ */
 export const getAsync = async (
   sql: string,
   params: any[] = [],
@@ -265,24 +340,10 @@ export const initialise = async (db: Database): Promise<void> => {
     await runAsync('PRAGMA journal_mode = WAL;', [], db);
     console.log('LOG: WAL mode enabled successfully');
 
-    await createInstrumentationTable(db);
-    await createFrameKMTable('framekms', db);
-    await createFrameKMTable('packed_framekms', db);
-    await createHealthStateTable(db);
-    await createFrameTable(db);
-    await createLTEUploadTable(db);
-    await createConfigurationTable(db);
-    await createPrivateConfigurationTable(db);
-    await createDeviceInfoTable(db);
-    await createStatsTable(db);
-    await createPluginsTable(db);
-    await createModelZooTable(db);
-    await createVisionAiEventsTable(db);
     await loadPluginsToDb(db, allPlugins);
     console.log('LOG: Tables created');
     const anonymousId = generate();
     await insertIntoDeviceInfo(ANONYMOUS_ID_FIELD, anonymousId, db);
-    await performSoftMigrations(db);
     await initializeStatsTable(db);
     await deleteOldVisionAiEvents(db);
     console.log('LOG: migrated!');
@@ -358,253 +419,6 @@ export const performSoftMigrations = async (db?: Database): Promise<void> => {
   }
 };
 
-export const createFrameKMTable = async (
-  tableName: string,
-  db?: Database,
-): Promise<void> => {
-  const createTableSQL = `
-  CREATE TABLE IF NOT EXISTS ${tableName} (
-    fkm_id INTEGER,
-    image_name TEXT PRIMARY KEY NOT NULL,
-    image_path TEXT,
-    acc_x REAL,
-    acc_y REAL,
-    acc_z REAL,
-    gyro_x REAL,
-    gyro_y REAL,
-    gyro_z REAL,
-    xdop REAL,
-    ydop REAL,
-    tdop REAL,
-    vdop REAL,
-    pdop REAL,
-    gdop REAL,
-    hdop REAL,
-    eph REAL,
-    cno REAL,
-    heading REAL,
-    clock INTEGER,
-    latitude REAL,
-    longitude REAL,
-    altitude REAL,
-    speed REAL,
-    time INTEGER,
-    frame_idx INTEGER,
-    system_time INTEGER,
-    satellites_used INTEGER,
-    dilution REAL,
-    created_at INTEGER,
-    ml_model_hash TEXT,
-    ml_detections TEXT,
-    ml_read_time INTEGER,
-    ml_write_time INTEGER,
-    ml_inference_time INTEGER,
-    ml_blur_time INTEGER,
-    ml_downscale_time INTEGER,
-    ml_upscale_time INTEGER,
-    ml_mask_time INTEGER,
-    ml_composite_time INTEGER,
-    ml_load_time INTEGER,
-    ml_transpose_time INTEGER,
-    ml_letterbox_time INTEGER,
-    ml_processed_at INTEGER,
-    ml_grid INTEGER,
-    postponed INTEGER DEFAULT 0,
-    landmarks_processed INTEGER DEFAULT 1,
-    orientation INTEGER DEFAULT 1,
-    error TEXT,
-    version TEXT
-  );`;
-  try {
-    await runSchemaAsync(createTableSQL, db);
-  } catch (error) {
-    console.error('Error during initialisation of tables:', error);
-    throw error;
-  }
-};
-
-export const createVisionAiEventsTable = async (
-  db?: Database,
-): Promise<void> => {
-  const createTableSQL = `
-    CREATE TABLE IF NOT EXISTS ai_events_vision (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    ts INTEGER NOT NULL,
-    lat REAL,
-    lon REAL,
-    event_type TEXT NOT NULL,
-    event_data_json TEXT
-    );`;
-  try {
-    await runSchemaAsync(createTableSQL, db);
-  } catch (error) {
-    console.error(
-      'Error during initialization of the ai_events_vision table:',
-      error,
-    );
-    throw error;
-  }
-};
-
-export const createFrameTable = async (db?: Database): Promise<void> => {
-  const createTableSQL = `
-    CREATE TABLE IF NOT EXISTS frames (
-    system_time INTEGER PRIMARY KEY NOT NULL,
-    image_name TEXT NOT NULL
-    );`;
-  try {
-    await runSchemaAsync(createTableSQL, db);
-  } catch (error) {
-    console.error('Error during initialization of the frames table:', error);
-    throw error;
-  }
-};
-
-const createLTEUploadTable = async (db?: Database): Promise<void> => {
-  const createTableSQL = `
-    CREATE TABLE IF NOT EXISTS lte_upload (
-    key TEXT PRIMARY KEY NOT NULL,
-    value TEXT NOT NULL
-    );`;
-  try {
-    await runSchemaAsync(createTableSQL, db);
-  } catch (error) {
-    console.error(
-      'Error during initialization of the lte upload table:',
-      error,
-    );
-    throw error;
-  }
-};
-
-const createModelZooTable = async (db?: Database): Promise<void> => {
-  const createTableSQL = `
-    CREATE TABLE IF NOT EXISTS model_zoo (
-      model_id TEXT PRIMARY KEY NOT NULL,
-      current_hash TEXT,
-      current_version INTEGER,
-      uploaded_hash TEXT,
-      uploaded_version INTEGER
-    );
-  `;
-  try {
-    await runSchemaAsync(createTableSQL, db);
-  } catch (error) {
-    console.error('Error during initialization of the model zoo table:', error);
-    throw error;
-  }
-};
-
-export const createConfigurationTable = async (
-  db?: Database,
-): Promise<void> => {
-  const createTableSQL = `
-    CREATE TABLE IF NOT EXISTS config (
-      key TEXT PRIMARY KEY NOT NULL,
-      value TEXT
-    );`;
-  try {
-    await runSchemaAsync(createTableSQL, db);
-  } catch (error) {
-    console.error('Error during initialization of the config table:', error);
-    throw error;
-  }
-};
-
-export const createPrivateConfigurationTable = async (
-  db?: Database,
-): Promise<void> => {
-  const createTableSQL = `
-    CREATE TABLE IF NOT EXISTS privateConfig (
-      key TEXT PRIMARY KEY NOT NULL,
-      value TEXT
-    );`;
-  try {
-    await runSchemaAsync(createTableSQL, db);
-  } catch (error) {
-    console.error(
-      'Error during initialization of the private config table:',
-      error,
-    );
-    throw error;
-  }
-};
-
-export const createDeviceInfoTable = async (db?: Database): Promise<void> => {
-  const createTableSQL = `
-    CREATE TABLE IF NOT EXISTS deviceInfo (
-    key TEXT PRIMARY KEY NOT NULL,
-    value TEXT NOT NULL
-    );`;
-  try {
-    await runSchemaAsync(createTableSQL, db);
-  } catch (error) {
-    console.error(
-      'Error during initialization of the device info table:',
-      error,
-    );
-    throw error;
-  }
-};
-
-export const createHealthStateTable = async (db?: Database): Promise<void> => {
-  const createTableSQL = `
-    CREATE TABLE IF NOT EXISTS health_state (
-    service_name TEXT PRIMARY KEY NOT NULL,
-    status TEXT NOT NULL
-    );`;
-  try {
-    await runSchemaAsync(createTableSQL, db);
-  } catch (error) {
-    console.error(
-      'Error during initialization of the health state table:',
-      error,
-    );
-    throw error;
-  }
-};
-
-export const createInstrumentationTable = async (
-  db?: Database,
-): Promise<void> => {
-  const createTableSQL = `
-    CREATE TABLE IF NOT EXISTS instrumentation (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      timestamp INTEGER NOT NULL,
-      firmware_version TEXT NOT NULL,
-      session TEXT NOT NULL,
-      event TEXT NOT NULL,
-      time_from_boot INTEGER NOT NULL,
-      size INTEGER DEFAULT 0,
-      cpu_load REAL DEFAULT 0,
-      message TEXT DEFAULT '',
-      sent INTEGER DEFAULT 0
-    );`;
-  try {
-    await runAsync(createTableSQL, [], db);
-  } catch (error) {
-    console.error(
-      'Error during initialization of the instrumentation table:',
-      error,
-    );
-    throw error;
-  }
-};
-
-export const createPluginsTable = async (db?: Database): Promise<void> => {
-  const createTableSQL = `
-    CREATE TABLE IF NOT EXISTS plugins (
-      plugin TEXT PRIMARY KEY NOT NULL,
-      state TEXT
-    );`;
-  try {
-    await runSchemaAsync(createTableSQL, db);
-  } catch (error) {
-    console.error('Error during initialization of the plugins table:', error);
-    throw error;
-  }
-};
-
 export const loadPluginsToDb = async (
   db: Database,
   allplugins: string[],
@@ -623,20 +437,6 @@ export const loadPluginsToDb = async (
     }
   } catch (error) {
     console.error('Error during insertion of plugins into the table:', error);
-    throw error;
-  }
-};
-
-export const createStatsTable = async (db?: Database): Promise<void> => {
-  const createTableSQL = `
-    CREATE TABLE IF NOT EXISTS stats (
-      key TEXT PRIMARY KEY NOT NULL,
-      value TEXT
-    );`;
-  try {
-    await runSchemaAsync(createTableSQL, db);
-  } catch (error) {
-    console.error('Error during initialization of the stats table:', error);
     throw error;
   }
 };

@@ -1,0 +1,13 @@
+[
+  {
+    "name": "default",
+    "type": "sqlite",
+    "host": "",
+    "port": 0,
+    "username": "",
+    "password": "",
+    "database": "",
+    "synchronize": false,
+    "entities": ["entities/*.js"]
+  }
+]
