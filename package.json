@@ -43,6 +43,7 @@
     "typescript": "^5.8.3"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.958.0",
     "@turf/bearing": "^7.2.0",
     "@turf/buffer": "^7.2.0",
     "@turf/concave": "^7.2.0",

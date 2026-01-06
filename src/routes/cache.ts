@@ -1,8 +1,19 @@
 import { Request, Response, Router } from 'express';
 import console from 'console';
+import cp from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import util from 'util';
 import { readdirSync, statSync, existsSync, rmSync, writeFileSync } from 'fs';
 import { DATA_CACHE_MARKER, DATA_CACHE_PATH } from '../config';
 import { execSync } from 'child_process';
+import { CacheListItem, parseCacheFilename } from 'util/cache';
+import { opendir } from 'fs/promises';
+import { setConfig } from 'sqlite/config';
+import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+
+const cpExec = util.promisify(cp.exec);
+const SAVE_DEPTH_TO_CACHE_KEY = 'saveDepthToCache';
 
 const router = Router();
 
@@ -81,6 +92,186 @@ router.get('/status', async (req: Request, res: Response) => {
   } catch (error: unknown) {
     console.error('Error fetching cache status:', error);
     res.status(500).json({ error: 'Failed to fetch cache status' });
+  }
+});
+
+router.get('/list', async (req: Request, res: Response) => {
+  try {
+    const sinceParam = req.query.since as string;
+    const untilParam = req.query.until as string;
+
+    const since = sinceParam ? parseInt(sinceParam, 10) : undefined;
+    const until = untilParam ? parseInt(untilParam, 10) : undefined;
+
+    const out: CacheListItem[] = [];
+
+    const dir = await opendir(DATA_CACHE_PATH);
+    try {
+      for await (const ent of dir) {
+        if (!ent.isFile()) continue;
+        const name = ent.name;
+
+        if (!name.endsWith('.json')) continue;
+        const parsed = parseCacheFilename(ent.name);
+        if (!parsed) continue;
+
+        if (since !== undefined && parsed.ts < since) continue;
+        if (until !== undefined && parsed.ts > until) continue;
+
+        out.push(parsed);
+      }
+    } finally {
+      await dir.close().catch(() => {});
+    }
+
+    out.sort((a, b) => a.ts - b.ts);
+    return res.json(out);
+  } catch (error) {
+    res.status(500).json({ error: String(error) });
+  }
+});
+
+// TODO move
+const VALID_AWS_REGIONS = new Set([
+  'us-east-1',
+  'us-east-2',
+  'us-west-1',
+  'us-west-2',
+  'af-south-1',
+  'ap-east-1',
+  'ap-south-2',
+  'ap-southeast-3',
+  'ap-southeast-5',
+  'ap-southeast-4',
+  'ap-south-1',
+  'ap-southeast-6',
+  'ap-northeast-3',
+  'ap-northeast-2',
+  'ap-southeast-1',
+  'ap-southeast-2',
+  'ap-east-2',
+  'ap-southeast-7',
+  'ap-northeast-1',
+  'ca-central-1',
+  'ca-west-1',
+  'eu-central-1',
+  'eu-west-1',
+  'eu-west-2',
+  'eu-south-1',
+  'eu-west-3',
+  'eu-south-2',
+  'eu-north-1',
+  'eu-central-2',
+  'il-central-1',
+  'mx-central-1',
+  'me-south-1',
+  'me-central-1',
+  'sa-east-1',
+]);
+
+async function uploadFile(
+  client: S3Client,
+  filePath: string,
+  bucket: string,
+  fname: string,
+  contentType: string,
+) {
+  const body = fs.createReadStream(filePath);
+  await client.send(
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: fname,
+      Body: body,
+      ContentType: contentType,
+    }),
+  );
+  console.log('Uploaded successfully!');
+}
+
+router.post('/uploadS3/:handle', async (req: Request, res: Response) => {
+  // todo probably use a library instead of curl to avoid user input
+  try {
+    // quick sanitize, todo make better/use container env-var
+    const secret = String(req.headers.authorization).trim().split(' ')[0];
+    // quick sanitize, todo make better/use container env-var
+    const key = String(req.query.key).trim().split(' ')[0];
+    if (!secret || !key) {
+      res.status(400).json({ error: 'Missing secret or key' });
+      return;
+    }
+
+    // quick sanitize, todo make better/use container env-var
+    const region = String(req.query.region).trim().split(' ')[0];
+    if (!VALID_AWS_REGIONS.has(region)) {
+      res.status(400).json({ error: 'Missing valid AWS Region: ${region}' });
+      return;
+    }
+
+    // quick sanitize, todo make better/use container env-var
+    const bucket = String(req.query.bucket).trim().split(' ')[0];
+    if (!bucket) {
+      res.status(400).json({ error: 'Missing bucket' });
+      return;
+    }
+    // quick sanitize, todo make better
+    const fname = String(req.params.handle).trim().split(' ')[0];
+    const filePath = path.join(DATA_CACHE_PATH, fname);
+    if (!fs.existsSync(filePath)) {
+      res.status(404).json({ error: `Not found: ${fname}` });
+      return;
+    }
+
+    let contentType = 'binary/octet-stream';
+    if (fname.endsWith('.jpg') || fname.endsWith('.jpeg')) {
+      contentType = 'image/jpeg';
+    } else if (fname.endsWith('.png')) {
+      contentType = 'image/png';
+    } else if (fname.endsWith('.json')) {
+      contentType = 'application/json';
+    }
+
+    console.log('region: ', region);
+    console.log('key', key);
+    // console.log('secret', secret);
+    console.log('bucket', bucket);
+    console.log('fname', fname);
+    const client = new S3Client({
+      region: region,
+      endpoint: `https://s3.${region}.amazonaws.com`,
+      credentials: {
+        accessKeyId: key,
+        secretAccessKey: secret,
+      },
+    });
+    await uploadFile(client, filePath, bucket, fname, contentType);
+    client.destroy();
+    return res.json({ success: true, message: 'File uploaded successfully' });
+  } catch (error) {
+    return res.status(500).json({ error: String(error) });
+  }
+});
+
+router.post('/enableDepthFlag', async (req, res) => {
+  try {
+    await setConfig(SAVE_DEPTH_TO_CACHE_KEY, true);
+    execSync('systemctl restart map-ai');
+    res.status(200).json({
+      success: true,
+    });
+  } catch (error: unknown) {
+    res.status(500).json({ error });
+  }
+});
+
+router.post('/disableDepthFlag', async (req, res) => {
+  try {
+    await setConfig(SAVE_DEPTH_TO_CACHE_KEY, false);
+    execSync('systemctl restart map-ai');
+    res.status(200).json({
+      success: true,
+    });
+  } catch (error: unknown) {
+    res.status(500).json({ error });
   }
 });
 
