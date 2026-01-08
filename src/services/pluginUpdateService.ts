@@ -13,7 +13,7 @@ import {
 import { Instrumentation } from 'util/instrumentation';
 import { promiseExec } from 'util/common';
 import { getConfig } from 'sqlite/config';
-import { PLUGIN_DEV_MODE_KEY } from 'routes/plugin';
+import { PLUGIN_DEV_MODE_KEY, PAUSE_PLUGIN_UPDATES_KEY } from 'routes/plugin';
 import { UserConfig, UserConfigUpdateListener } from 'types/userConfig';
 
 export const PLUGIN_CHECK_URL = 'https://beemaps.com/api/plugins';
@@ -280,6 +280,11 @@ export const PluginUpdateService: IService = {
     busy = true;
 
     try {
+      const pausePluginUpdates = await getConfig(PAUSE_PLUGIN_UPDATES_KEY);
+      if (pausePluginUpdates === 'true' || pausePluginUpdates === true) {
+        console.log('Plugin updates are paused, skipping updates');
+        return;
+      }
       for (const plugin of updatablePlugins) {
         try {
           await updatePlugin(plugin);

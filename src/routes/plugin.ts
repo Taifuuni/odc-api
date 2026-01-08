@@ -9,6 +9,7 @@ const router = Router();
 
 export const PLUGINS_LOCKED_KEY = 'pluginsLocked';
 export const PLUGIN_DEV_MODE_KEY = 'pluginDevMode';
+export const PAUSE_PLUGIN_UPDATES_KEY = 'pausePluginUpdates';
 
 const requirePluginsUnlocked = async (
   req: Request,
@@ -115,6 +116,21 @@ router.post('/setPluginDevMode', async (req: Request, res: Response) => {
   res.json({
     status: 'success',
     message: `Plugin devMode is now ${devMode}`,
+  });
+});
+
+router.post('/setPausePluginUpdates', async (req: Request, res: Response) => {
+  const pausePluginUpdates = req.body.pausePluginUpdates;
+  if (pausePluginUpdates !== 'true' && pausePluginUpdates !== 'false') {
+    res.status(400).json({
+      status: 'error',
+      message: 'Invalid pause plugins state',
+    });
+  }
+  await setConfig(PAUSE_PLUGIN_UPDATES_KEY, pausePluginUpdates === 'true');
+  res.json({
+    status: 'success',
+    message: `Plugins are now ${pausePluginUpdates === 'true' ? 'paused' : 'unpaused'}`,
   });
 });
 
