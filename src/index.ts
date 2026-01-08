@@ -72,6 +72,7 @@ import morgan from 'morgan';
 import path from 'path';
 import { createWriteStream } from 'fs';
 import { RequestWithTrackForLogging } from 'util/trackForLogging';
+import { PluginStatsUploadService } from 'services/pluginStatsUploadService';
 import 'reflect-metadata';
 
 export async function initAppServer(): Promise<Application> {
@@ -206,6 +207,7 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(CommitFirmwareVersion);
     serviceRunner.add(GetFrameKmsService);
     serviceRunner.add(PluginService);
+    serviceRunner.add(PluginStatsUploadService);
     serviceRunner.add(NetworkLogService);
     serviceRunner.add(LTEFirmwareUpdateService);
     serviceRunner.add(LTEInstrumentationUploadService);

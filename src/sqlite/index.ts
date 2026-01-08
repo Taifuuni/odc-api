@@ -28,11 +28,13 @@ import { MapFeatures } from '../../src/entities/entities/MapFeatures';
 import { ModelZoo } from '../../src/entities/entities/ModelZoo';
 import { PackedFramekms } from '../../src/entities/entities/PackedFramekms';
 import { Plugins } from '../../src/entities/entities/Plugins';
+import { PluginStats } from '../../src/entities/entities/PluginStats';
 import { PrivateConfig } from '../../src/entities/entities/PrivateConfig';
 import { YawData } from '../../src/entities/entities/YawData';
 import { Stats } from '../../src/entities/entities/Stats';
 import { LegacySchema1767211576658 } from 'migrations/1767211576658-LegacySchema';
 import { LegacySchemaAlterCommands1767212795570 } from 'migrations/1767212795570-LegacySchemaAlterCommands';
+import { AddPluginStats1767832627209 } from 'migrations/1767832627209-AddPluginStats';
 
 export const CLEAN_STATS_TABLE = 'clean_stats_table';
 
@@ -66,6 +68,7 @@ export const initializeDataSource = async (
     migrations: [
       LegacySchema1767211576658,
       LegacySchemaAlterCommands1767212795570,
+      AddPluginStats1767832627209,
     ],
     entities: [
       Config,
@@ -83,6 +86,7 @@ export const initializeDataSource = async (
       ModelZoo,
       PackedFramekms,
       Plugins,
+      PluginStats,
       PrivateConfig,
       Stats,
       YawData,
