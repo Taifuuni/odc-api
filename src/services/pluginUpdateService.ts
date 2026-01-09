@@ -299,7 +299,7 @@ export const PluginUpdateService: IService = {
       busy = false;
     }
   },
-  interval: 10000,
+  interval: 60000,
 };
 
 // listens for user config changes
