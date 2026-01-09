@@ -24,6 +24,7 @@ export interface PluginConfig {
   name: string;
   executable: string;
   service: string;
+  directoryName: string;
   updatable: boolean;
   enabled: boolean;
 }

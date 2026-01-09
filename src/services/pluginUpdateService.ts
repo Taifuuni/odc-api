@@ -34,7 +34,10 @@ const getPathsForPlugin = (plugin: PluginConfig) => {
   const pluginExecutableName = plugin.executable;
   const pluginServiceName = plugin.service;
   const pluginCheckUrl = `${PLUGIN_CHECK_URL}/${pluginName}`;
-  const pluginExecutableDirectory = path.join('/data/plugins/', pluginName);
+  const pluginExecutableDirectory = path.join(
+    '/data/plugins/',
+    plugin.directoryName,
+  );
   const pluginExecutablePath = path.join(
     pluginExecutableDirectory,
     pluginExecutableName,
@@ -296,7 +299,7 @@ export const PluginUpdateService: IService = {
       busy = false;
     }
   },
-  interval: 60000,
+  interval: 10000,
 };
 
 // listens for user config changes
