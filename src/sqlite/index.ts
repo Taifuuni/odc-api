@@ -32,9 +32,11 @@ import { PluginStats } from '../../src/entities/entities/PluginStats';
 import { PrivateConfig } from '../../src/entities/entities/PrivateConfig';
 import { YawData } from '../../src/entities/entities/YawData';
 import { Stats } from '../../src/entities/entities/Stats';
+import { LandmarkProxyState } from '../../src/entities/entities/LandmarkProxyState';
 import { LegacySchema1767211576658 } from 'migrations/1767211576658-LegacySchema';
 import { LegacySchemaAlterCommands1767212795570 } from 'migrations/1767212795570-LegacySchemaAlterCommands';
 import { AddPluginStats1767832627209 } from 'migrations/1767832627209-AddPluginStats';
+import { CreateLandmarkProxyState1767220000000 } from 'migrations/1767220000000-CreateLandmarkProxyState';
 
 export const CLEAN_STATS_TABLE = 'clean_stats_table';
 
@@ -69,6 +71,7 @@ export const initializeDataSource = async (
       LegacySchema1767211576658,
       LegacySchemaAlterCommands1767212795570,
       AddPluginStats1767832627209,
+      CreateLandmarkProxyState1767220000000,
     ],
     entities: [
       Config,
@@ -90,6 +93,7 @@ export const initializeDataSource = async (
       PrivateConfig,
       Stats,
       YawData,
+      LandmarkProxyState,
     ],
   });
   await appDataSource.initialize();

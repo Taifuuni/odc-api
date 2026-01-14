@@ -63,6 +63,7 @@ import { WifiClientService } from 'services/wifiClientService';
 import { BkGnssAuthService } from 'services/bkGnssAuth';
 import { CheckForLogRequestsService } from 'services/checkForLogRequests';
 import { CheckForUnityService } from 'services/checkForUnity';
+import { LandmarkProxyService } from 'services/landmarkProxyService';
 import {
   bootstrapUserConfigUpdateListeners,
   GetUserConfigService,
@@ -118,6 +119,14 @@ export async function initAppServer(): Promise<Application> {
 
   app.use(router);
 
+  try {
+    await initializeDataSource(getDbPath(DB_KEY.ODC_API), false, true);
+    console.log('Database initialized successfully');
+  } catch (error) {
+    console.error('Error initializing database:', error);
+    throw error;
+  }
+
   await new Promise<void>((resolve, reject) => {
     server.listen(PORT, resolve);
   });
@@ -126,14 +135,6 @@ export async function initAppServer(): Promise<Application> {
     `Dashcam API version ${API_VERSION} (process ${process.pid}) started and listening on ${PORT}`,
   );
   console.log(`Device is ${(await isWifiDevice()) ? 'WiFi' : 'LTE'} dashcam`);
-
-  try {
-    await initializeDataSource(getDbPath(DB_KEY.ODC_API), false, true);
-    console.log('Database initialized successfully');
-  } catch (error) {
-    console.error('Error initializing database:', error);
-    throw error;
-  }
 
   const bonjour = Bonjour();
   const bonjourService = await bonjour.publish({
@@ -222,6 +223,7 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(WifiClientService);
     serviceRunner.add(CheckForLogRequestsService);
     serviceRunner.add(CheckForUnityService);
+    serviceRunner.add(LandmarkProxyService);
 
     // Map AI v2 hosts motion model and frame selection via Sensor Fusion + Map AI redis communication
     // MotionModelController();

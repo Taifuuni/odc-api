@@ -210,7 +210,7 @@ function maybeTransformGenericLandmark(landmark: any) {
   return landmark;
 }
 
-function filterLandmarks(landmarks: any[]): any[] {
+export function filterLandmarks(landmarks: any[]): any[] {
   const out: any[] = [];
 
   for (const lm of landmarks) {

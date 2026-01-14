@@ -13,14 +13,15 @@ import {
   updateApiCount,
 } from 'sqlite/pluginStats';
 import { isUserPluginEnabled } from './pluginService';
+import { getUserPluginName } from 'services/pluginService';
 
 const INITIAL_TIME_MS = 0;
 const ONE_WEEK_IN_DAYS = 7;
-const HERE_PLUGIN_NAME = 'here-plugin';
+const USER_PLUGIN_NAME = getUserPluginName();
 const ADD_TO_DB_INTERVAL_MS = 15 * 60 * 1000; // 15 minutes
 const UPLOAD_TO_BACKEND_INTERVAL_MS = 1 * 60 * 60 * 1000; // 1 hour
 const currentPluginStats: PluginStats = {
-  pluginName: HERE_PLUGIN_NAME,
+  pluginName: USER_PLUGIN_NAME,
   statName: StatName.API_USAGE,
   startTs: INITIAL_TIME_MS,
   endTs: INITIAL_TIME_MS,
@@ -37,7 +38,7 @@ export const updateCurrentApiCount = (
   count: number,
 ) => updateApiCount(currentPluginStats, apiName, status, count);
 
-// This uploads api usage state for plugins such as here-plugin
+// This uploads api usage state for user plugins
 export const PluginStatsUploadService: IService = {
   execute: async () => {
     if (busy) {
