@@ -2,7 +2,7 @@ import { Request, Response, Router } from 'express';
 import console from 'console';
 import cp from 'child_process';
 import fs from 'fs';
-import path from 'path';
+import path, { join } from 'path';
 import util from 'util';
 import { readdirSync, statSync, existsSync, rmSync, writeFileSync } from 'fs';
 import { DATA_CACHE_MARKER, DATA_CACHE_PATH } from '../config';
@@ -103,7 +103,7 @@ router.get('/list', async (req: Request, res: Response) => {
     const since = sinceParam ? parseInt(sinceParam, 10) : undefined;
     const until = untilParam ? parseInt(untilParam, 10) : undefined;
 
-    const out: CacheListItem[] = [];
+    const out: string[] = [];
 
     const dir = await opendir(DATA_CACHE_PATH);
     try {
@@ -111,20 +111,18 @@ router.get('/list', async (req: Request, res: Response) => {
         if (!ent.isFile()) continue;
         const name = ent.name;
 
-        if (!name.endsWith('.json')) continue;
-        const parsed = parseCacheFilename(ent.name);
-        if (!parsed) continue;
+        const timestamp = Number(name.split('_')[0]);
 
-        if (since !== undefined && parsed.ts < since) continue;
-        if (until !== undefined && parsed.ts > until) continue;
+        if (since !== undefined && timestamp < since) continue;
+        if (until !== undefined && timestamp > until) continue;
 
-        out.push(parsed);
+        out.push(name);
       }
     } finally {
       await dir.close().catch(() => {});
     }
 
-    out.sort((a, b) => a.ts - b.ts);
+    out.sort();
     return res.json(out);
   } catch (error) {
     res.status(500).json({ error: String(error) });
@@ -174,13 +172,14 @@ async function uploadFile(
   filePath: string,
   bucket: string,
   fname: string,
+  prefix: string,
   contentType: string,
 ) {
   const body = fs.createReadStream(filePath);
   await client.send(
     new PutObjectCommand({
       Bucket: bucket,
-      Key: fname,
+      Key: join(prefix, fname),
       Body: body,
       ContentType: contentType,
     }),
@@ -199,6 +198,8 @@ router.post('/uploadS3/:handle', async (req: Request, res: Response) => {
       res.status(400).json({ error: 'Missing secret or key' });
       return;
     }
+
+    const prefix = String(req.query.prefix).trim().split(' ')[0];
 
     // quick sanitize, todo make better/use container env-var
     const region = String(req.query.region).trim().split(' ')[0];
@@ -243,7 +244,7 @@ router.post('/uploadS3/:handle', async (req: Request, res: Response) => {
         secretAccessKey: secret,
       },
     });
-    await uploadFile(client, filePath, bucket, fname, contentType);
+    await uploadFile(client, filePath, bucket, fname, prefix, contentType);
     client.destroy();
     return res.json({ success: true, message: 'File uploaded successfully' });
   } catch (error) {
