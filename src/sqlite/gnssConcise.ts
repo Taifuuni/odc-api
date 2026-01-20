@@ -237,3 +237,41 @@ export const fetchLocationsForUtcTimeInterval = async (
     );
   });
 };
+
+export const fetchGnssConciseRecordsAfterId = async ({
+  id,
+  limit,
+}: {
+  id: number;
+  limit: number;
+}): Promise<GnssConciseRecord[]> => {
+  const query = `SELECT * FROM gnss WHERE latitude != 0 AND longitude != 0 AND speed > 0 AND time_resolved =  1 AND gnss_fix_ok =1 AND eph < 10 AND id > ? ORDER BY id ASC LIMIT ?`;
+  const db = await getFusionDb();
+  return new Promise((resolve, reject) => {
+    db.all(query, [id, limit], (err: unknown, rows: GnssConciseRecord[]) => {
+      if (err) {
+        console.log(err);
+        reject([]);
+      } else {
+        resolve(rows);
+      }
+    });
+  });
+};
+
+export const fetchGnssConciseRecordForId = async (
+  id: number,
+): Promise<GnssConciseRecord[]> => {
+  const query = `SELECT * FROM gnss WHERE latitude != 0 AND longitude != 0 AND speed > 0 AND time_resolved =  1 AND gnss_fix_ok =1 AND eph < 10 AND id = ?`;
+  const db = await getFusionDb();
+  return new Promise((resolve, reject) => {
+    db.all(query, [id], (err: unknown, rows: GnssConciseRecord[]) => {
+      if (err) {
+        console.log(err);
+        reject([]);
+      } else {
+        resolve(rows);
+      }
+    });
+  });
+};

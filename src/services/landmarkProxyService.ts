@@ -57,21 +57,26 @@ export const LandmarkProxyService: IService = {
           payloads: filtered,
         };
 
-        await callHmApi(`/plugins/audit/${userPluginName}/landmark`, {
-          method: 'PUT',
-          body: JSON.stringify(payload),
-          headers: { 'Content-Type': 'application/json' },
-        });
+        const response = await callHmApi(
+          `/plugins/audit/${userPluginName}/landmark`,
+          {
+            method: 'PUT',
+            body: JSON.stringify(payload),
+            headers: { 'Content-Type': 'application/json' },
+          },
+        );
+
+        if (response.status === 200) {
+          // Update state to the max ID processed in this batch
+          // We update to the max ID of the *fetched* landmarks, so we don't re-process them.
+          const maxId = Math.max(...landmarks.map(l => l.id));
+          if (maxId > state.last_scanned_id) {
+            state.last_scanned_id = maxId;
+            await repo.save(state);
+          }
+        }
       } catch (e) {
         console.log('Failed to send landmark', e);
-      }
-
-      // Update state to the max ID processed in this batch
-      // We update to the max ID of the *fetched* landmarks, so we don't re-process them.
-      const maxId = Math.max(...landmarks.map(l => l.id));
-      if (maxId > state.last_scanned_id) {
-        state.last_scanned_id = maxId;
-        await repo.save(state);
       }
     } catch (e: unknown) {
       console.log('LandmarkProxyService failed with error', e);

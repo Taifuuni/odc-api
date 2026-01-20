@@ -182,6 +182,7 @@ export interface GnssConciseRecord {
   ttff?: number;
   pr_residuals_m?: string;
   pos_confidence?: number;
+  distance_traveled_m?: number;
 }
 
 export interface SensorAIEventRecord {
