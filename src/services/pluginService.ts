@@ -137,6 +137,26 @@ export const pluginOnUserConfigUpdated: UserConfigUpdateListener = async (
         }),
       });
     }
+
+    //Disable all plugins which are not returned by server.
+    //Note: Beekeeper plugin is exempted from this
+    const enabledPluginsFromDb = await getAllPluginsForState(
+      PluginState.ENABLED,
+    );
+    if (enabledPluginsFromDb && enabledPluginsFromDb.length > 0) {
+      for (const plugin of enabledPluginsFromDb) {
+        if (!allPlugins.includes(plugin) && plugin !== BEEKEEPER_PLUGIN) {
+          await setPluginState(plugin, PluginState.DISABLED);
+          Instrumentation.add({
+            event: 'DashcamPluginConfigUpdated',
+            message: JSON.stringify({
+              plugin: plugin,
+              state: PluginState.DISABLED,
+            }),
+          });
+        }
+      }
+    }
   } catch (e) {
     console.log('Error setting user plugin state', e);
   }
