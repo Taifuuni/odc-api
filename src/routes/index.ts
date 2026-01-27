@@ -48,6 +48,7 @@ import lteRouter from './lte';
 import laneCountsRouter from './lane_counts';
 import cacheRouter from './cache';
 import wifiClientRouter from './wifiClient';
+import gatewayRouter from './gateway';
 import { setMostRecentPing } from 'services/heartBeat';
 import { getLatestGnssTime, getLockTime, isTimeSet } from 'util/lock';
 import {
@@ -116,6 +117,7 @@ router.use('/file', fileRouter);
 router.use('/lte', lteRouter);
 router.use('/cache', cacheRouter);
 router.use('/wifiClient', wifiClientRouter);
+router.use('/gateway', gatewayRouter);
 
 router.get('/init', configureOnBoot);
 

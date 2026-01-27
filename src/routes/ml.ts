@@ -157,7 +157,7 @@ let classifierBusy = false;
 
 router.post(
   '/classify',
-  express.json(),
+  express.json({ limit: '10mb' }),
   async (req: Request, res: Response) => {
     if (classifierBusy) {
       return res.status(409).json({ status: 'error', error: 'busy' });

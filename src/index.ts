@@ -115,8 +115,8 @@ export async function initAppServer(): Promise<Application> {
       highWaterMark: 2 * 1024 * 1024, // Set 2MiB buffer
     }),
   );
-  app.use(express.json());
-  app.use(express.urlencoded({ extended: true }));
+  app.use(express.json({ limit: '10mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
   app.use(router);
 

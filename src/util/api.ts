@@ -1,12 +1,14 @@
-import fetch, { RequestInit, Response } from 'node-fetch';
+import fetch, { Headers, RequestInit, Response } from 'node-fetch';
 import FormData from 'form-data';
 import { getAuthCookie } from 'services/getFrameKmsService';
 import { BASE_URL, getAgent } from './lte';
+import { gatewayFetch } from './gateway';
 
 const MAX_RETRIES = 3;
 const RETRY_DELAY = 300;
 
-const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+export const sleep = (ms: number) =>
+  new Promise(resolve => setTimeout(resolve, ms));
 
 /**
  * A wrapper around fetch that:
@@ -89,7 +91,74 @@ export async function callHmApi(
   throw lastError;
 }
 
-const PROXY_URL = 'https://gateway.beemaps.com/';
+export async function callHmApiWithGateway(
+  url: string,
+  options?: RequestInit,
+  returnResponseForNon2XX = false,
+  maxRetries: number = MAX_RETRIES,
+  retryDelay: number = RETRY_DELAY,
+): Promise<Response> {
+  let lastError: any;
+  let lastResponse: Response | null = null;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const cookie = await getAuthCookie();
+
+      let headers: Record<string, string> = {};
+      if (options?.headers) {
+        if (
+          typeof options.headers === 'object' &&
+          !(options.headers instanceof Array)
+        ) {
+          headers = { ...options.headers };
+        }
+      }
+      if (!headers.Cookie && !headers.cookie) {
+        headers.Cookie = cookie;
+      }
+      console.log(`Headers: `, JSON.stringify(headers));
+
+      const newOptions: RequestInit = {
+        ...options,
+        agent: getAgent(),
+        headers,
+      };
+
+      const response = await gatewayFetch(`${BASE_URL}/api${url}`, newOptions);
+      lastResponse = response;
+
+      if (!response.ok) {
+        const error = new Error(`HTTP error! status: ${response.status}`);
+        (error as any).status = response.status;
+        throw error;
+      }
+      return response;
+    } catch (error: any) {
+      console.error(
+        `fetch attempt ${attempt + 1} failed for ${BASE_URL}/api${url}:`,
+        error,
+      );
+      lastError = error;
+      if (attempt < maxRetries) {
+        const delay = retryDelay * Math.pow(2, attempt);
+        console.log(`Retrying fetch in ${delay} ms...`);
+        await sleep(delay);
+      }
+    }
+  }
+
+  if (returnResponseForNon2XX && lastResponse) {
+    console.log(
+      `Final response status: ${lastResponse.status}, statusText: ${lastResponse.statusText}`,
+    );
+    return lastResponse;
+  }
+
+  throw lastError;
+}
+
+export const PROXY_URL = 'https://gateway.beemaps.com/';
 
 export interface ProxyFetchResult {
   status: number;
