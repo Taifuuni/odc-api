@@ -29,7 +29,7 @@ const targetUserPlugin: { version: number; url: string; hash: string } = {
   hash: '',
 };
 
-const getPathsForPlugin = (plugin: PluginConfig) => {
+export const getPathsForPlugin = (plugin: PluginConfig) => {
   const pluginName = plugin.name;
   const pluginExecutableName = plugin.executable;
   const pluginServiceName = plugin.service;

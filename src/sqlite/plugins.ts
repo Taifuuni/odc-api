@@ -60,6 +60,27 @@ export const getPluginState = async (
   }
 };
 
+export const getAllPlugins = async (): Promise<
+  | {
+      plugin: string;
+      state: PluginState;
+    }[]
+  | null
+> => {
+  const selectSQL = `SELECT plugin, state FROM plugins`;
+
+  try {
+    const rows = (await getAsync(selectSQL, [])) as {
+      plugin: string;
+      state: PluginState;
+    }[];
+    return rows;
+  } catch (error) {
+    console.error('Error during fetching all plugins:', error);
+    return null;
+  }
+};
+
 export const getAllPluginsForState = async (state: PluginState) => {
   const selectSQL = `SELECT plugin, state FROM plugins WHERE  state = ?`;
 

@@ -19,6 +19,7 @@ export const STOP_PLUGIN = 'systemctl stop ';
 
 export let allPlugins: string[] = [BEEKEEPER_PLUGIN];
 export let updatablePlugins: PluginConfig[] = [];
+export let allPluginConfigs: PluginConfig[] = [];
 
 export interface PluginConfig {
   name: string;
@@ -32,6 +33,7 @@ export interface PluginConfig {
 export const updatePluginLists = async (pluginConfigs: PluginConfig[]) => {
   allPlugins = [BEEKEEPER_PLUGIN];
   updatablePlugins = [];
+  allPluginConfigs = pluginConfigs;
   try {
     for (const plugin of pluginConfigs) {
       allPlugins.push(plugin.name);

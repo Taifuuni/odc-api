@@ -1,5 +1,6 @@
 import { Request, Response, Router } from 'express';
-import { stat, Stats, writeFile, writeFileSync } from 'fs';
+import { existsSync, stat, Stats, writeFile, writeFileSync } from 'fs';
+import path from 'path';
 import { getConfig, setConfig } from 'sqlite/config';
 import {
   getAuthCookie,
@@ -54,9 +55,13 @@ import { getLatestGnssTime, getLockTime, isTimeSet } from 'util/lock';
 import {
   addAppConnectedLog,
   getDashcamInfo,
+  getHash,
   getSessionId,
   readLast2MB,
 } from 'util/index';
+import { getAllPlugins, PluginState } from 'sqlite/plugins';
+import { allPluginConfigs } from 'services/pluginService';
+import { getPathsForPlugin } from 'services/pluginUpdateService';
 import { getCurrentLEDs } from 'util/led';
 import { getDeviceInfo } from 'services/deviceInfo';
 import { scheduleCronJobs } from 'util/cron';
@@ -78,6 +83,7 @@ import { getLTEFirmwareUpdateStatus } from 'services/lteFirmwareUpdateService';
 import { callHmApi } from 'util/api';
 import { getLteDataUsageHourly } from 'util/dataUsage';
 import { trackForLogging } from 'util/trackForLogging';
+import { saveUserConfig } from 'services/getUserConfigService';
 
 const router = Router();
 let isAppConnected = false;
@@ -526,6 +532,69 @@ router.get('/upload-stats/:timestamp', async (req: Request, res: Response) => {
 router.get('/unity-config', async (req: Request, res: Response) => {
   const unityConfig = await getConfig(UNITY_CONFIG_KEY);
   res.json({ unityConfig });
+});
+
+router.post('/saveUserConfig', async (req: Request, res: Response) => {
+  try {
+    const userConfig = req.body;
+    await saveUserConfig(userConfig);
+    res.json({ success: true });
+  } catch (error) {
+    console.log('saveUserConfig error', error);
+    res.status(500).json({ error: 'Failed to save user config' });
+  }
+});
+
+router.get('/plugins', async (req: Request, res: Response) => {
+  const result: Record<
+    string,
+    { hash: string; service_status: string; enabled: boolean }
+  > = {};
+
+  try {
+    const plugins = await getAllPlugins();
+    if (!plugins) {
+      res.json(result);
+      return;
+    }
+
+    for (const { plugin, state } of plugins) {
+      const pluginConfig = allPluginConfigs.find(c => c.name === plugin);
+      if (!pluginConfig) continue;
+
+      const paths = getPathsForPlugin(pluginConfig);
+      const executablePath = paths.pluginExecutablePath;
+      if (!existsSync(executablePath)) continue;
+
+      const hash = await getHash(executablePath);
+
+      let serviceStatus = 'unknown';
+      try {
+        execSync(`systemctl is-active ${plugin}`, { encoding: 'utf-8' });
+        serviceStatus = 'running';
+      } catch {
+        try {
+          const output = execSync(
+            `systemctl is-active ${plugin} 2>&1 || true`,
+            {
+              encoding: 'utf-8',
+            },
+          ).trim();
+          serviceStatus = output === 'inactive' ? 'stopped' : output;
+        } catch {
+          serviceStatus = 'stopped';
+        }
+      }
+
+      const enabled = state === PluginState.ENABLED;
+
+      result[plugin] = { hash, service_status: serviceStatus, enabled };
+    }
+
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to list plugins' });
+  }
 });
 
 export default router;

@@ -59,6 +59,22 @@ export const bootstrapUserConfigUpdateListeners = async () => {
   }
 };
 
+export const saveUserConfig = async (userConfig: UserConfig) => {
+  console.log('User Config:', userConfig);
+
+  if (!existsSync(EMMC_CONFIG_DIR)) {
+    mkdirSync(EMMC_CONFIG_DIR);
+  }
+
+  await notifyUserConfigUpdateListeners(userConfig);
+
+  writeFileSync(
+    path.join(EMMC_CONFIG_DIR, USER_CONFIG_JSON),
+    JSON.stringify(userConfig, null, 2),
+    'utf8',
+  );
+};
+
 export const GetUserConfigService: IService = {
   execute: async () => {
     try {
@@ -78,19 +94,7 @@ export const GetUserConfigService: IService = {
         return;
       }
 
-      console.log('User Config:', userConfig);
-
-      if (!existsSync(EMMC_CONFIG_DIR)) {
-        mkdirSync(EMMC_CONFIG_DIR);
-      }
-
-      await notifyUserConfigUpdateListeners(userConfig);
-
-      writeFileSync(
-        path.join(EMMC_CONFIG_DIR, USER_CONFIG_JSON),
-        JSON.stringify(userConfig, null, 2),
-        'utf8',
-      );
+      await saveUserConfig(userConfig);
     } catch (e: unknown) {
       console.log('GetUserConfigService error', e);
     }

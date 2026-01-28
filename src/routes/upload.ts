@@ -5,16 +5,27 @@ import {
 } from '../config';
 import { Router } from 'express';
 import {
+  chmodSync,
   createWriteStream,
   existsSync,
+  promises as fsPromises,
   rmSync,
   mkdirSync,
+  unlinkSync,
   writeFileSync,
   readdirSync,
 } from 'fs';
+
 import path from 'path';
 import { updateUploadedModelHash } from 'sqlite/modelZoo';
 import { getHash } from 'util/index';
+import {
+  allPluginConfigs,
+  startPlugin,
+  stopPlugin,
+} from 'services/pluginService';
+import { getPathsForPlugin } from 'services/pluginUpdateService';
+import { Instrumentation } from 'util/instrumentation';
 
 const router = Router();
 
@@ -340,6 +351,124 @@ router.post('/zoo/2/:model_id/:version', (req, res) => {
       uploaded_version: versionNumber,
       uploaded_hash: uploadedHash,
     });
+  }
+});
+
+/**
+ * POST /upload/plugin/:pluginName
+ *
+ * Expected multipart/form-data:
+ * - Field "hash": (string) expected SHA256 hash of the plugin binary
+ * - Field "filename": (string) optional original filename
+ * - File "blob": the plugin binary file
+ *
+ * Installs the plugin to /data/plugins/<pluginName>/<pluginName>
+ * and restarts the corresponding systemd service.
+ */
+router.post('/plugin/:pluginName', (req, res) => {
+  const { pluginName } = req.params;
+
+  let expectedHash = '';
+  let blobUploaded = false;
+  let tempPath = '';
+  let finalized = false;
+
+  req.pipe(req.busboy);
+
+  req.busboy.on('field', (fieldname, val) => {
+    if (fieldname === 'hash') expectedHash = val;
+  });
+
+  req.busboy.on('file', (fieldname, file) => {
+    if (fieldname !== 'blob') return;
+
+    tempPath = `/tmp/plugin-upload-${Date.now()}`;
+    const fstream = createWriteStream(tempPath);
+    file.pipe(fstream);
+
+    fstream.on('close', async () => {
+      console.log(`Plugin blob uploaded to temp path: ${tempPath}`);
+      blobUploaded = true;
+      await finalizeUpload();
+    });
+  });
+
+  req.busboy.on('finish', async () => {
+    await finalizeUpload();
+  });
+
+  async function finalizeUpload() {
+    if (finalized || !blobUploaded) return;
+    finalized = true;
+
+    if (!expectedHash) {
+      return res.status(400).json({
+        error: 'missing_field',
+        message: "Required field 'hash' is missing",
+      });
+    }
+
+    const actualHash = await getHash(tempPath);
+    if (actualHash !== expectedHash) {
+      unlinkSync(tempPath);
+      return res.status(400).json({
+        error: 'hash_mismatch',
+        message: `Expected hash ${expectedHash}, got ${actualHash}`,
+      });
+    }
+
+    try {
+      const pluginConfig = allPluginConfigs.find(c => c.name === pluginName);
+      if (!pluginConfig) {
+        return res.status(400).json({
+          error: 'unknown_plugin',
+          message: `No plugin config found for '${pluginName}'`,
+        });
+      }
+
+      const paths = getPathsForPlugin(pluginConfig);
+      const pluginDir = paths.pluginExecutableDirectory;
+      const executablePath = paths.pluginExecutablePath;
+      const serviceName = paths.pluginServiceName;
+
+      await fsPromises.mkdir(pluginDir, { recursive: true });
+
+      const previousChecksum = existsSync(executablePath)
+        ? await getHash(executablePath)
+        : '';
+
+      await stopPlugin(serviceName);
+
+      if (existsSync(executablePath)) {
+        await fsPromises.unlink(executablePath);
+      }
+
+      await fsPromises.copyFile(tempPath, executablePath);
+      chmodSync(executablePath, 0o755);
+      await fsPromises.unlink(tempPath);
+
+      await Instrumentation.add({
+        event: 'DashcamPluginUpdateSuccess',
+        message: JSON.stringify({
+          pluginName,
+          previousChecksum,
+          newChecksum: actualHash,
+        }),
+      });
+
+      await startPlugin(serviceName);
+
+      res.json({
+        output: 'success',
+        plugin_name: pluginName,
+        installed_path: `${pluginDir}/`,
+      });
+    } catch (error) {
+      res.status(500).json({
+        error: 'install_failed',
+        message: `Failed to install plugin: ${error}`,
+      });
+    }
   }
 });
 
