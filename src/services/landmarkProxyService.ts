@@ -3,7 +3,7 @@ import { getAppDataSource } from 'sqlite';
 import { LandmarkProxyState } from 'entities/entities/LandmarkProxyState';
 import { fetchLandmarksFromId } from 'sqlite/landmarks';
 import { filterLandmarks } from 'routes/landmarks';
-import { callHmApi } from 'util/api';
+import { callHmApiWithGateway } from 'util/api';
 import { getDashcamInfo, getSessionId } from 'util/index';
 import { getAnonymousID } from 'sqlite/deviceInfo';
 import { isUserPluginEnabled } from 'services/pluginService';
@@ -57,7 +57,7 @@ export const LandmarkProxyService: IService = {
           payloads: filtered,
         };
 
-        const response = await callHmApi(
+        const response = await callHmApiWithGateway(
           `/plugins/audit/${userPluginName}/landmark`,
           {
             method: 'PUT',
