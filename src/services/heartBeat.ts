@@ -12,7 +12,7 @@ import { setGnssTime, setTime } from 'util/lock';
 import { BEE_COLORS, COLORS, updateLED } from '../util/led';
 import * as console from 'console';
 import { isPrivateLocation } from 'util/privacy';
-import { fileExists } from 'util/index';
+import { fileExists, getOdcApiState } from 'util/index';
 import { getConfig } from 'sqlite/config';
 import { getUploadMode, isInternetHealthy, isLTEHealthy } from 'util/lte';
 import { FrameKmUploadMode } from 'types/motionModel';
@@ -344,11 +344,13 @@ export const HeartBeatTelemetryService: IService = {
     try {
       const systemPerformanceMetrics =
         await readLastProcessMetrics(CPU_MEM_LOG_PATH);
+      const odcApiInfo = await getOdcApiState();
 
       Instrumentation.add({
         event: 'DashcamHeartbeat',
         message: JSON.stringify({
           systemPerformanceMetrics,
+          odcApiInfo,
         }),
       });
     } catch (e: unknown) {

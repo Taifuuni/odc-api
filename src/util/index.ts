@@ -870,6 +870,21 @@ export async function execAsync(command: string): Promise<string> {
   });
 }
 
+export async function getOdcApiState() {
+  return {
+    dashcam: CAMERA_TYPE,
+    api_version: API_VERSION,
+    deviceId: await getAnonymousID(),
+    uploadMode: await getUploadMode(),
+    internetIsHealthy: getIsInternetLedOn(),
+    hasGnssLock: getIsGnssLedOn(),
+    isWifiDevice: await isWifiDevice(),
+    pluginsLocked: await getConfig(PLUGINS_LOCKED_KEY),
+    pluginsDevMode: await getConfig(PLUGIN_DEV_MODE_KEY),
+    pausePluginUpdates: await getConfig(PAUSE_PLUGIN_UPDATES_KEY),
+  };
+}
+
 export async function getDashcamInfo() {
   let versionInfo: any = {};
   try {
@@ -881,21 +896,12 @@ export async function getDashcamInfo() {
     console.log('Build Info file is missing');
   }
   const deviceInfo = getDeviceInfo();
-  const deviceId = await getAnonymousID();
+  const odcApiState = await getOdcApiState();
 
   return {
     ...versionInfo,
     ...deviceInfo,
-    dashcam: CAMERA_TYPE,
-    api_version: API_VERSION,
-    deviceId,
-    uploadMode: await getUploadMode(),
-    internetIsHealthy: getIsInternetLedOn(),
-    hasGnssLock: getIsGnssLedOn(),
-    isWifiDevice: await isWifiDevice(),
-    pluginsLocked: await getConfig(PLUGINS_LOCKED_KEY),
-    pluginsDevMode: await getConfig(PLUGIN_DEV_MODE_KEY),
-    pausePluginUpdates: await getConfig(PAUSE_PLUGIN_UPDATES_KEY),
+    ...odcApiState,
     build_date:
       versionInfo && versionInfo.build_date
         ? new Date(versionInfo.build_date).toISOString()
