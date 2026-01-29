@@ -8,7 +8,7 @@ import { GnssConciseRecord } from 'types/sqlite';
 import { latLngToCell } from 'h3-js';
 import { getDashcamInfo, getSessionId } from 'util/index';
 import { getAnonymousID } from 'sqlite/deviceInfo';
-import { callHmApi } from 'util/api';
+import { callHmApiWithGateway } from 'util/api';
 import { getUserPluginName } from 'services/pluginService';
 
 export const LAST_HEART_BEAT_LOCATION_ID_KEY = 'lastHeartBeatLocationIdKey';
@@ -173,7 +173,7 @@ export const sendHeartBeatCellEvery8m = async () => {
     };
 
     const userPluginName = getUserPluginName();
-    const response = await callHmApi(
+    const response = await callHmApiWithGateway(
       `/plugins/audit/${userPluginName}/traversal`,
       {
         method: 'PUT',
