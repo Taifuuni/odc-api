@@ -111,14 +111,17 @@ export const fetchMapFeaturesByFrameKmId = async (
   }
 };
 
+// NOTE: This is the only function that returns type 'Landmarks' instead of 'Landmark'.
+// In the future, we should migrate everything to use 'Landmarks' if possible
+// due to better type safety.
 export const getObservation = async (
   observationId: number,
-): Promise<Landmark | undefined> => {
+): Promise<Landmarks | undefined> => {
   try {
     const landmark = await getAppDataSource()
       .getRepository(Landmarks)
       .findOneBy({ id: observationId });
-    return (landmark as unknown as Landmark) || undefined;
+    return landmark || undefined;
   } catch (error) {
     console.error('Error fetching observation:', error);
     return undefined;

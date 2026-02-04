@@ -131,7 +131,8 @@ describe('landmarks sqlite tests', () => {
       );
       const res = await getObservation(500);
       expect(res).toBeDefined();
-      expect(res!.id).toBe(500);
+      expect(res?.id).toBe(500);
+      expect(res?.imageName).toBe('img.jpg');
     });
   });
 

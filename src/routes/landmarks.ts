@@ -1013,9 +1013,9 @@ router.get('/:id/chips/:chip_id', async (req, res) => {
     if (!obs) {
       return res.status(404).send('Observation not found');
     }
-    const { image_name, x1, y1, x2, y2 } = obs;
+    const { imageName, x1, y1, x2, y2 } = obs;
 
-    const fullImagePath = join(CACHED_OBSERVATIONS_FOLDER, image_name);
+    const fullImagePath = join(CACHED_OBSERVATIONS_FOLDER, imageName);
     if (!existsSync(fullImagePath)) {
       return res.status(404).send('Base image not found');
     }
@@ -1026,10 +1026,10 @@ router.get('/:id/chips/:chip_id', async (req, res) => {
     const height = Math.max(1, Number(y2) - Number(y1));
     const image: JimpImage = await Jimp.read(fullImagePath);
     console.log(
-      `Image loaded: ${image_name} (${image.bitmap.width}x${image.bitmap.height})`,
+      `Image loaded: ${imageName} (${image.bitmap.width}x${image.bitmap.height})`,
     );
     console.log(
-      `Cropping image ${image_name} at (${left}, ${top}) with size ${width}x${height}`,
+      `Cropping image ${imageName} at (${left}, ${top}) with size ${width}x${height}`,
     );
     const jpegBuffer = await image
       .crop({ x: left, y: top, w: width, h: height })

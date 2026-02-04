@@ -357,7 +357,7 @@ describe('landmarks routes – last image/chip behavior', () => {
     it('returns a JPEG image', async () => {
       getObservation.mockResolvedValue({
         id: 100,
-        image_name: 'test.jpg',
+        imageName: 'test.jpg',
         x1: 0,
         y1: 0,
         x2: 100,
@@ -384,7 +384,7 @@ describe('landmarks routes – last image/chip behavior', () => {
     it('returns 404 if base image not found', async () => {
       getObservation.mockResolvedValue({
         id: 100,
-        image_name: 'missing.jpg',
+        imageName: 'missing.jpg',
       });
       // existsSync is mocked to return true by default, override for this test
       (require('fs').existsSync as jest.Mock).mockReturnValueOnce(false);
