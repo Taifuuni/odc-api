@@ -73,6 +73,8 @@ import { trackForLogging } from 'util/trackForLogging';
 import { distance } from 'util/geomath';
 import { Landmark } from 'types/motionModel';
 
+type JimpImage = Awaited<ReturnType<typeof Jimp.read>>;
+
 const router = Router();
 const GLOBAL_LIMIT = 5000;
 
@@ -1022,13 +1024,20 @@ router.get('/:id/chips/:chip_id', async (req, res) => {
     const top = Math.max(0, Number(y1));
     const width = Math.max(1, Number(x2) - Number(x1));
     const height = Math.max(1, Number(y2) - Number(y1));
-    const image: any = await Jimp.read(fullImagePath);
+    const image: JimpImage = await Jimp.read(fullImagePath);
+    console.log(
+      `Image loaded: ${image_name} (${image.bitmap.width}x${image.bitmap.height})`,
+    );
+    console.log(
+      `Cropping image ${image_name} at (${left}, ${top}) with size ${width}x${height}`,
+    );
     const jpegBuffer = await image
       .crop({ x: left, y: top, w: width, h: height })
       .getBuffer('image/jpeg');
     res.set('Content-Type', 'image/jpeg');
     return res.send(jpegBuffer);
   } catch (error) {
+    console.error(`Error in GET /landmarks/:id/chips/:chip_id:`, error);
     return res.status(500).send('Internal server error');
   }
 });

@@ -366,6 +366,7 @@ describe('landmarks routes – last image/chip behavior', () => {
       mockJimpRead.mockResolvedValue({
         crop: jest.fn().mockReturnThis(),
         getBuffer: jest.fn().mockResolvedValue(Buffer.from('fake-image')),
+        bitmap: { width: 100, height: 100 },
       });
 
       const res = await request(app).get('/landmarks/1/chips/100');
