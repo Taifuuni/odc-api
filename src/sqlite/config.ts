@@ -4,16 +4,14 @@ import {
   SystemConfig,
   UPLOAD_MODE_KEY,
 } from 'types/motionModel';
-import { exec } from 'child_process';
-import { IServiceRestart } from 'types';
 import { isWifiDevice } from 'util/wifiModel';
 import { promiseExec } from 'util/common';
-import { WIFI_CLIENT_INTERFACE_NAME } from 'services/wifiClientService';
-import { clearAllRedisLTEKeys, RedisLTEKeys } from 'util/redis';
 import { killWifiClient } from 'util/wifiClient/wifiClientStatusHelpers';
 import { LTE_INTERFACE_NAME } from 'util/lte';
 import { Config } from '../entities/entities/Config';
 import { In } from 'typeorm';
+import { sendUploadModeToBK } from 'util/bkutils';
+import { isBKEnabledAndLteDevice } from 'util/gnssAuth';
 
 export const DEFAULT_TRIP_TRIM_DISTANCE = 100;
 export const DEFAULT_TRIM_DISTANCE_FROM_SERVER_KEY =
@@ -104,6 +102,13 @@ export const initializeUploadMode = async (): Promise<void> => {
       await promiseExec('systemctl stop wpa_supplicant');
     } catch (error) {
       console.error('Error stopping wpa_supplicant:', error);
+    }
+  }
+
+  if (await isBKEnabledAndLteDevice()) {
+    const success = await sendUploadModeToBK(uploadMode);
+    if (!success) {
+      console.error('Failed to send upload mode to BK');
     }
   }
 };

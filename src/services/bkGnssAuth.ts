@@ -16,24 +16,11 @@ import {
 import { callHmApi } from 'util/api';
 import { isLTEHealthy } from 'util/lte';
 import { getGnssAuthCredentials } from 'sqlite/gnss_auth';
-
-const BK_PLUGIN_ADDRESS = 'http://127.0.0.1:8000';
+import { getFleetId } from 'util/bkutils';
 
 let forceGnssAuth = true; // Should always get a new cookie on boot if beekeeper enabled
 export const forceGnssLogin = async () => {
   forceGnssAuth = true;
-};
-
-export const getFleetId = async () => {
-  const result = await fetch(`${BK_PLUGIN_ADDRESS}/info`, {
-    method: 'GET',
-  });
-  if (!result.ok) {
-    console.error('Error fetching fleetId:', result.statusText);
-    return;
-  }
-
-  return result.json() as Promise<{ fleetId: string | null }>;
 };
 
 const MIN_TIME_BETWEEN_AUTH = 5 * 60 * 1000; // 5 minutes
