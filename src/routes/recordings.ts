@@ -164,27 +164,40 @@ router.get('/getCameraControls', async (req: Request, res: Response) => {
 });
 
 router.post('/video/setVideoSettings', async (req: Request, res: Response) => {
-  let { video_width, video_height, bitrate_kbps, rate_control_mode } = req.body;
+  let {
+    video_width,
+    video_height,
+    bitrate_kbps,
+    rate_control_mode,
+    i_frame_frequency,
+  } = req.body;
   video_width = parseInt(video_width);
   video_height = parseInt(video_height);
   bitrate_kbps = parseInt(bitrate_kbps);
-  rate_control_mode = rate_control_mode || 'cbr';
+  i_frame_frequency = parseInt(i_frame_frequency);
+  rate_control_mode = rate_control_mode || 'vbr';
 
   if (rate_control_mode !== 'cbr' && rate_control_mode !== 'vbr') {
     return res.status(400).json({ error: 'Invalid rate control mode' });
   }
 
-  if (!video_width || !video_height || !bitrate_kbps) {
+  if (!video_width || !video_height || !bitrate_kbps || !i_frame_frequency) {
     return res.status(400).json({ error: 'Missing required parameters' });
   }
   if (
     !Number.isInteger(video_width) ||
     !Number.isInteger(video_height) ||
-    !Number.isInteger(bitrate_kbps)
+    !Number.isInteger(bitrate_kbps) ||
+    !Number.isInteger(i_frame_frequency)
   ) {
     return res.status(400).json({ error: 'Parameters must be integers' });
   }
-  if (video_width <= 0 || video_height <= 0 || bitrate_kbps <= 0) {
+  if (
+    video_width <= 0 ||
+    video_height <= 0 ||
+    bitrate_kbps <= 0 ||
+    i_frame_frequency <= 0
+  ) {
     return res.status(400).json({ error: 'Parameters must be positive' });
   }
 
@@ -194,6 +207,7 @@ router.post('/video/setVideoSettings', async (req: Request, res: Response) => {
       video_height,
       bitrate_kbps,
       rate_control_mode,
+      i_frame_frequency,
     });
     await promiseExec('systemctl restart map-ai');
     res.json({ status: 'success' });
