@@ -63,6 +63,7 @@ import {
 } from 'routes/plugin';
 import { createHash } from 'crypto';
 import { getUploadMode, isLTEHealthy } from './lte';
+import { bandwidthLimitExceeded } from './forward';
 
 const asyncExec = promisify(exec);
 
@@ -882,6 +883,7 @@ export async function getOdcApiState() {
     pluginsLocked: await getConfig(PLUGINS_LOCKED_KEY),
     pluginsDevMode: await getConfig(PLUGIN_DEV_MODE_KEY),
     pausePluginUpdates: await getConfig(PAUSE_PLUGIN_UPDATES_KEY),
+    proxyBandwidthExceeded: bandwidthLimitExceeded(),
   };
 }
 

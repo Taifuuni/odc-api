@@ -534,7 +534,9 @@ describe('gateway router', () => {
       });
 
       expect(res.status).toBe(400);
-      expect(res.body.error).toBe('url or method missing');
+      expect(res.body.body).toBe(
+        Buffer.from('url or method missing').toString('base64'),
+      );
       expect(mockGatewayFetch).not.toHaveBeenCalled();
     });
 
@@ -547,7 +549,9 @@ describe('gateway router', () => {
       });
 
       expect(res.status).toBe(500);
-      expect(res.body.error).toBe('forward failed');
+      expect(res.body.body).toBe(
+        Buffer.from('forward failed').toString('base64'),
+      );
     });
 
     it('handles response without body buffer', async () => {

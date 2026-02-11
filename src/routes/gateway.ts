@@ -4,6 +4,12 @@ import fetch from 'node-fetch';
 import { isInternetHealthy } from 'util/lte';
 import { gatewayFetch, getUptime } from 'util/gateway';
 import {
+  addBandwidthUsed,
+  clearBandwidth,
+  bandwidthLimitExceeded,
+  clearBandwidthIfEnoughTimePassed,
+} from 'util/forward';
+import {
   addRequest,
   addResponse,
   cleanupOldResponses,
@@ -185,7 +191,19 @@ router.post('/forward', async (req: Request, res: Response) => {
   const { url, body, method, headers } = req.body;
 
   if (!url || !method) {
-    return res.status(400).json({ error: 'url or method missing' });
+    return res.status(400).json({
+      status: 400,
+      body: Buffer.from('url or method missing').toString('base64'),
+    });
+  }
+
+  clearBandwidthIfEnoughTimePassed();
+
+  if (bandwidthLimitExceeded()) {
+    return res.status(429).json({
+      status: 429,
+      body: Buffer.from('bandwidth limit exceeded').toString('base64'),
+    });
   }
 
   try {
@@ -197,6 +215,7 @@ router.post('/forward', async (req: Request, res: Response) => {
 
     if (body) {
       proxyPayload.body = body; // body is already base64 encoded
+      addBandwidthUsed(body.length);
     }
 
     const resp = await gatewayFetch(PROXY_URL, {
@@ -219,7 +238,10 @@ router.post('/forward', async (req: Request, res: Response) => {
     });
   } catch (e) {
     console.log('failed with', e);
-    res.status(500).json({ error: 'forward failed' });
+    res.status(500).json({
+      status: 500,
+      body: Buffer.from('forward failed').toString('base64'),
+    });
   }
 });
 
