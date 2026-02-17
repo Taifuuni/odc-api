@@ -1,7 +1,35 @@
-import { CLEAN_STATS_TABLE, getAsync, runAsync } from 'sqlite';
+import { getAsync, runAsync } from 'sqlite';
 import { FrameKmUploadMode } from 'types/motionModel';
 import { getLocalDateTime, getMondayOfWeek } from 'util/dateTimeUtil';
 import { getUploadMode } from 'util/lte';
+import { DataSource } from 'typeorm';
+import { Stats } from '../entities/entities/Stats';
+
+export const CLEAN_STATS_TABLE = 'clean_stats_table';
+
+export const initializeStatsTable = async (
+  dataSource: DataSource,
+): Promise<void> => {
+  const valueJSON = JSON.stringify(true);
+
+  try {
+    const statsRepo = dataSource.getRepository(Stats);
+    await statsRepo
+      .createQueryBuilder()
+      .insert()
+      .values({
+        key: CLEAN_STATS_TABLE,
+        value: valueJSON,
+      })
+      .orUpdate(['value'], ['key'])
+      .execute();
+  } catch (error) {
+    console.error(
+      'Error during inserting into stats table via TypeORM:',
+      error,
+    );
+  }
+};
 
 export const LAST_KNOWN_LAT = 'lastKnownLat';
 export const LAST_KNOWN_LON = 'lastKnownLon';

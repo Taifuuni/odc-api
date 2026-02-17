@@ -1,11 +1,37 @@
 import { forceGnssLogin } from 'services/bkGnssAuth';
 import { startPlugin, stopPlugin } from 'services/pluginService';
 import { getAsync, runAsync } from 'sqlite';
+import { DataSource } from 'typeorm';
+import { Plugins } from '../entities/entities/Plugins';
 
 export enum PluginState {
   ENABLED = 'enabled',
   DISABLED = 'disabled',
 }
+
+export const loadPluginsToDb = async (
+  dataSource: DataSource,
+  allplugins: string[],
+): Promise<void> => {
+  console.log('LOG: loadPluginsToDb', allplugins);
+  try {
+    const pluginRepo = dataSource.getRepository(Plugins);
+    await pluginRepo
+      .createQueryBuilder()
+      .insert()
+      .values(
+        allplugins.map(pluginName => ({
+          plugin: pluginName,
+          state: PluginState.DISABLED,
+        })),
+      )
+      .orIgnore()
+      .execute();
+  } catch (error) {
+    console.error('Error during loading plugins to db via TypeORM:', error);
+  }
+};
+
 export const setPluginState = async (
   plugin: string,
   state: PluginState,

@@ -53,4 +53,8 @@ jobs:
           __tests__/routes/gateway.test.ts 
           __tests__/util/gateway.test.ts
           __tests__/util/forward.test.ts
+          __tests__/sqlite/aiEvents.test.ts
+          __tests__/sqlite/deviceInfo.test.ts
+          __tests__/sqlite/plugins.test.ts
+          __tests__/sqlite/stats.test.ts
         if: ${{ always() }}

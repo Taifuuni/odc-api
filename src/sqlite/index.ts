@@ -9,7 +9,7 @@ import { readFileSync, existsSync, mkdirSync } from 'fs';
 import { dirname } from 'path';
 import { CameraType } from 'types';
 import { allPlugins } from 'services/pluginService';
-import { PluginState } from './plugins';
+import { PluginState, loadPluginsToDb } from './plugins';
 import { getCameraType } from 'util/sensor';
 import { deleteOldVisionAiEvents } from './aiEvents';
 import { DataSource } from 'typeorm';
@@ -41,7 +41,7 @@ import { AddPluginStats1767832627209 } from 'migrations/1767832627209-AddPluginS
 import { CreateLandmarkProxyState1767220000000 } from 'migrations/1767220000000-CreateLandmarkProxyState';
 import { AddGatewayRequestsResponses1769040391438 } from 'migrations/1769040391438-AddGatewayRequestsResponses';
 
-export const CLEAN_STATS_TABLE = 'clean_stats_table';
+import { CLEAN_STATS_TABLE, initializeStatsTable } from './stats';
 
 const execAsync = promisify(exec);
 const MAX_RETRIES_CONNECT = 5;
@@ -103,6 +103,22 @@ export const initializeDataSource = async (
     ],
   });
   await appDataSource.initialize();
+
+  try {
+    await appDataSource.query('PRAGMA journal_mode = WAL;');
+    console.log('LOG: WAL mode enabled successfully');
+
+    await loadPluginsToDb(appDataSource, allPlugins);
+    console.log('LOG: Plugins loaded');
+
+    const anonymousId = generate();
+    await insertIntoDeviceInfo(appDataSource, ANONYMOUS_ID_FIELD, anonymousId);
+    await initializeStatsTable(appDataSource);
+    await deleteOldVisionAiEvents(appDataSource);
+    console.log('LOG: DB initialization complete!');
+  } catch (error) {
+    console.error('Failed initialising DB', error);
+  }
 };
 export const getAppDataSource = () => {
   if (!appDataSource.isInitialized) {
@@ -117,7 +133,7 @@ export const getAppDataSource = () => {
 export const getDb = async (): Promise<Database> => {
   if (!dbInstance) {
     if (!connectionPromise) {
-      connectionPromise = connectDB(getDbPath(DB_KEY.ODC_API), initialise);
+      connectionPromise = connectDB(getDbPath(DB_KEY.ODC_API));
     }
     try {
       dbInstance = await connectionPromise;
@@ -347,125 +363,7 @@ export const runSchemaAsync = async (sql: string, initDb?: Database) => {
   });
 };
 
-export const initialise = async (db: Database): Promise<void> => {
-  console.log('LOG: Initialising tables');
-
-  try {
-    await runAsync('PRAGMA journal_mode = WAL;', [], db);
-    console.log('LOG: WAL mode enabled successfully');
-
-    await loadPluginsToDb(db, allPlugins);
-    console.log('LOG: Tables created');
-    const anonymousId = generate();
-    await insertIntoDeviceInfo(ANONYMOUS_ID_FIELD, anonymousId, db);
-    await initializeStatsTable(db);
-    await deleteOldVisionAiEvents(db);
-    console.log('LOG: migrated!');
-  } catch (error) {
-    console.error('Failed initialising DB', error);
-  }
-};
-
-export const performSoftMigrations = async (db?: Database): Promise<void> => {
-  const migrationCommands = [
-    `ALTER TABLE framekms ADD COLUMN orientation INTEGER DEFAULT 1;`,
-    `ALTER TABLE packed_framekms ADD COLUMN orientation INTEGER DEFAULT 1;`,
-    `ALTER TABLE framekms ADD COLUMN dx INTEGER DEFAULT 0;`,
-    `ALTER TABLE packed_framekms ADD COLUMN dx INTEGER DEFAULT 0;`,
-    `ALTER TABLE framekms ADD COLUMN cno REAL DEFAULT 0;`,
-    `ALTER TABLE packed_framekms ADD COLUMN cno REAL DEFAULT 0;`,
-    `ALTER TABLE framekms ADD COLUMN clock INTEGER DEFAULT 0;`,
-    `ALTER TABLE packed_framekms ADD COLUMN clock INTEGER DEFAULT 0;`,
-    `ALTER TABLE framekms ADD COLUMN heading REAL DEFAULT 0;`,
-    `ALTER TABLE packed_framekms ADD COLUMN heading REAL DEFAULT 0;`,
-    `ALTER TABLE framekms ADD COLUMN pos_confidence REAL DEFAULT 0;`,
-    `ALTER TABLE packed_framekms ADD COLUMN pos_confidence REAL DEFAULT 0;`,
-    `ALTER TABLE framekms ADD COLUMN calib_M2 TEXT;`,
-    `ALTER TABLE packed_framekms ADD COLUMN calib_M2 TEXT;`,
-    `ALTER TABLE framekms ADD COLUMN calib_D2 TEXT;`,
-    `ALTER TABLE packed_framekms ADD COLUMN calib_D2 TEXT;`,
-    `ALTER TABLE framekms ADD COLUMN calib_fx REAL DEFAULT 0;`,
-    `ALTER TABLE packed_framekms ADD COLUMN calib_fx REAL DEFAULT 0;`,
-    `ALTER TABLE framekms ADD COLUMN calib_fy REAL DEFAULT 0;`,
-    `ALTER TABLE packed_framekms ADD COLUMN calib_fy REAL DEFAULT 0;`,
-    `ALTER TABLE framekms ADD COLUMN calib_cx REAL DEFAULT 0;`,
-    `ALTER TABLE packed_framekms ADD COLUMN calib_cx REAL DEFAULT 0;`,
-    `ALTER TABLE framekms ADD COLUMN calib_cy REAL DEFAULT 0;`,
-    `ALTER TABLE packed_framekms ADD COLUMN calib_cy REAL DEFAULT 0;`,
-    `ALTER TABLE framekms ADD COLUMN calib_R_rgb TEXT;`,
-    `ALTER TABLE packed_framekms ADD COLUMN calib_R_rgb TEXT;`,
-    `ALTER TABLE framekms ADD COLUMN calib_focal_length_px REAL DEFAULT 0;`,
-    `ALTER TABLE packed_framekms ADD COLUMN calib_focal_length_px REAL DEFAULT 0;`,
-    `ALTER TABLE framekms ADD COLUMN packed INTEGER DEFAULT 0;`,
-    `ALTER TABLE packed_framekms ADD COLUMN packed INTEGER DEFAULT 0;`,
-    `ALTER TABLE framekms ADD COLUMN name TEXT;`,
-    `ALTER TABLE packed_framekms ADD COLUMN name TEXT;`,
-    `ALTER TABLE framekms ADD COLUMN distance_traveled_m REAL DEFAULT 0;`,
-    `ALTER TABLE packed_framekms ADD COLUMN distance_traveled_m REAL DEFAULT 0;`,
-    `ALTER TABLE framekms ADD COLUMN metrics TEXT;`,
-    `ALTER TABLE packed_framekms ADD COLUMN metrics TEXT;`,
-    `ALTER TABLE framekms ADD COLUMN model_hashes TEXT;`,
-    `ALTER TABLE packed_framekms ADD COLUMN model_hashes TEXT;`,
-    `ALTER TABLE framekms ADD COLUMN version TEXT;`,
-    `ALTER TABLE packed_framekms ADD COLUMN version TEXT;`,
-    // Add more ALTER TABLE commands here as needed
-  ];
-
-  for (const command of migrationCommands) {
-    try {
-      await runSchemaAsync(command, db);
-      console.log(`Successfully executed migration command: ${command}`);
-    } catch (error: any) {
-      if (
-        error?.code === 'SQLITE_ERROR' &&
-        error?.message?.includes('duplicate column name')
-      ) {
-        console.log(
-          `Migration skipped: Column already exists. Command: ${command}`,
-        );
-      } else {
-        console.error(
-          `Error during execution of migration command (${command}):`,
-          error,
-        );
-      }
-    }
-  }
-};
-
-export const loadPluginsToDb = async (
-  db: Database,
-  allplugins: string[],
-): Promise<void> => {
-  const insertPluginSQL = `
-  INSERT OR IGNORE INTO plugins (plugin, state)
-  VALUES (?, ?);`;
-  try {
-    for (const plugin of allplugins) {
-      try {
-        await runAsync(insertPluginSQL, [plugin, PluginState.DISABLED], db);
-      } catch (insertError) {
-        console.error(`Error inserting plugin "${plugin}":`, insertError);
-        throw insertError;
-      }
-    }
-  } catch (error) {
-    console.error('Error during insertion of plugins into the table:', error);
-    throw error;
-  }
-};
-
 //This flag will later be used to clean older dates upload data for lte once correct datetime is available
-const initializeStatsTable = async (db?: Database): Promise<void> => {
-  const insertSQL = `INSERT OR REPLACE INTO stats (key, value) VALUES (?, ?)`;
-  const valueJSON = JSON.stringify(true);
-
-  try {
-    await runAsync(insertSQL, [CLEAN_STATS_TABLE, valueJSON], db);
-  } catch (error) {
-    console.error('Error during inserting into config table:', error);
-  }
-};
 
 export const closeDb = (db?: Database): Promise<void> => {
   return new Promise((resolve, reject) => {
