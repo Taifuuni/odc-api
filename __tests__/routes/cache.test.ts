@@ -78,12 +78,12 @@ describe('cache route: GET /list', () => {
     const close = jest.fn().mockResolvedValue(undefined);
 
     const entries: FakeDirEntry[] = [
-      mkEnt('1700_1.1_2.2.json', true),
-      mkEnt('1690_1.1_2.2.json', true),
-      mkEnt('1710_1.1_2.2.jpeg', true),
-      mkEnt('1720_1.1_2.2.json', false),
+      mkEnt('1771362761_535000_7496160.jpg', true),
+      mkEnt('1771362763_470000_7498100.jpg', true),
+      mkEnt('1771362765_399000_7500020.jpg', true),
+      mkEnt('1771362765_399000_7500020.jpeg', true),
+      mkEnt('1771362770_399000_7500020.jpg', false),
       mkEnt('badname.json', true),
-      mkEnt('1705_-12.34_56.78.json', true),
     ];
 
     const fakeDir = {
@@ -99,8 +99,8 @@ describe('cache route: GET /list', () => {
 
     const req = {
       query: {
-        since: '1695',
-        until: '1705',
+        since: '1771362762',
+        until: '1771362764',
       },
     };
 
@@ -113,19 +113,16 @@ describe('cache route: GET /list', () => {
 
     expect(res.status).not.toHaveBeenCalled();
     expect(res.json).toHaveBeenCalledTimes(1);
-    expect(res.body).toEqual([
-      { ts: 1700, lat: 1.1, lon: 2.2 },
-      { ts: 1705, lat: -12.34, lon: 56.78 },
-    ]);
+    expect(res.body).toEqual(['1771362763_470000_7498100.jpg']);
   });
 
-  test('when since/until are omitted, returns all valid parsed entries (sorted)', async () => {
+  test('when since/until are omitted, returns all valid entries (sorted)', async () => {
     const close = jest.fn().mockResolvedValue(undefined);
 
     const entries: FakeDirEntry[] = [
-      mkEnt('5_0_0.json', true),
-      mkEnt('2_10.333_-10.444.json', true),
-      mkEnt('3_1_1.jpg', true),
+      mkEnt('1771362765_399000_7500020.jpg', true),
+      mkEnt('1771362761_535000_7496160.jpg', true),
+      mkEnt('junk.jpg', true),
     ];
 
     const fakeDir = {
@@ -146,8 +143,8 @@ describe('cache route: GET /list', () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toEqual([
-      { ts: 2, lat: 10.333, lon: -10.444 },
-      { ts: 5, lat: 0, lon: 0 },
+      '1771362761_535000_7496160.jpg',
+      '1771362765_399000_7500020.jpg',
     ]);
     expect(close).toHaveBeenCalledTimes(1);
   });

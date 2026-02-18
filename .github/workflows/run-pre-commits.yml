@@ -57,4 +57,6 @@ jobs:
           __tests__/sqlite/deviceInfo.test.ts
           __tests__/sqlite/plugins.test.ts
           __tests__/sqlite/stats.test.ts
+          __tests__/routes/cache.test.ts
+          __tests__/util/cache.test.ts
         if: ${{ always() }}

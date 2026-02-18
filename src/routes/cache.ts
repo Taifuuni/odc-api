@@ -112,6 +112,7 @@ router.get('/list', async (req: Request, res: Response) => {
         const name = ent.name;
 
         const timestamp = Number(name.split('_')[0]);
+        if (isNaN(timestamp)) continue;
 
         if (since !== undefined && timestamp < since) continue;
         if (until !== undefined && timestamp > until) continue;
