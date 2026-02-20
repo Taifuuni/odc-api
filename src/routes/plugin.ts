@@ -4,6 +4,7 @@ import { clearGnssAuth } from 'util/gnssAuth';
 import { getConfig, setConfig } from 'sqlite/config';
 import { getPluginState, PluginState, setPluginState } from 'sqlite/plugins';
 import { Instrumentation } from 'util/instrumentation';
+import { callHmApi } from 'util/api';
 
 const router = Router();
 
@@ -132,6 +133,49 @@ router.post('/setPausePluginUpdates', async (req: Request, res: Response) => {
     status: 'success',
     message: `Plugins are now ${pausePluginUpdates === 'true' ? 'paused' : 'unpaused'}`,
   });
+});
+
+router.get('/secrets/:pluginName', async (req: Request, res: Response) => {
+  const { pluginName } = req.params;
+
+  if (!pluginName) {
+    res.status(400).json({ error: 'pluginName is required' });
+    return;
+  }
+
+  try {
+    const response = await callHmApi(
+      `/plugins/${pluginName}/secrets`,
+      { method: 'GET' },
+      true,
+    );
+
+    if (!response.ok) {
+      res.status(response.status).json({
+        error: `Upstream API error: ${response.status}`,
+      });
+      return;
+    }
+
+    const data: any = await response.json();
+
+    if (!data._id || !data.encrypted_secrets) {
+      res.status(404).json({
+        error: `Plugin '${pluginName}' has no encrypted secrets`,
+      });
+      return;
+    }
+
+    res.json({
+      _id: data._id,
+      encrypted_secrets: data.encrypted_secrets,
+    });
+  } catch (e) {
+    console.log(`Error fetching secrets for plugin ${pluginName}:`, e);
+    res
+      .status(502)
+      .json({ error: 'Failed to fetch plugin secrets from upstream' });
+  }
 });
 
 export default router;
