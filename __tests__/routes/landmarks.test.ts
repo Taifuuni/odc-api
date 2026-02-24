@@ -539,6 +539,19 @@ describe('landmarks routes – last image/chip behavior', () => {
       expect(res.body[0].type).toBe('Feature');
     });
 
+    it('passes startId to fetchRoadworkObservations', async () => {
+      const startId = 100;
+      await request(app).get(
+        `/landmarks/construction/zones?startId=${startId}`,
+      );
+      expect(fetchRoadworkObservations).toHaveBeenCalledWith(startId);
+    });
+
+    it('passes 0 to fetchRoadworkObservations if startId is missing', async () => {
+      await request(app).get('/landmarks/construction/zones');
+      expect(fetchRoadworkObservations).toHaveBeenCalledWith(0);
+    });
+
     it('returns 500 on error', async () => {
       fetchRoadworkObservations.mockRejectedValue(new Error('fail'));
       await request(app).get('/landmarks/construction/zones').expect(500);

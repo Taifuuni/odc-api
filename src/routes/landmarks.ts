@@ -1100,7 +1100,8 @@ interface LatLon {
  */
 router.get('/construction/zones', async (req, res) => {
   try {
-    const rows = await fetchRoadworkObservations();
+    const startId = Number(req.query.startId) || 0;
+    const rows = await fetchRoadworkObservations(startId);
     if (!rows || rows.length === 0) {
       return res.json([]);
     }

@@ -253,8 +253,18 @@ describe('landmarks sqlite tests', () => {
 
   it('should fetch roadwork observations', async () => {
     await createLandmark(200, 1000, 0.9, 'roadwork-cone');
-    const res = await fetchRoadworkObservations();
-    expect(res.length).toBeGreaterThan(0);
+    await createLandmark(201, 1000, 0.9, 'roadwork-another-cone');
+    await createLandmark(202, 1000, 0.9, 'something-unrelated');
+    const res = await fetchRoadworkObservations(0);
+    expect(res.length).toEqual(2);
+    expect(res[0].class_label).toContain('roadwork');
+  });
+
+  it('should fetch roadwork observations from startId', async () => {
+    await createLandmark(199, 1000, 0.9, 'roadwork-too-old');
+    await createLandmark(200, 1000, 0.9, 'roadwork-cone');
+    const res = await fetchRoadworkObservations(200);
+    expect(res.length).toEqual(1);
     expect(res[0].class_label).toContain('roadwork');
   });
 

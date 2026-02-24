@@ -587,12 +587,15 @@ export async function deleteAllLandmarks(): Promise<void> {
 /**
  * Fetch all observations (landmarks) for a given mapFeatureId.
  */
-export const fetchRoadworkObservations = async (): Promise<Landmark[]> => {
+export const fetchRoadworkObservations = async (
+  startId: number,
+): Promise<Landmark[]> => {
   try {
     const qb = getAppDataSource()
       .getRepository(Landmarks)
       .createQueryBuilder('l')
-      .where("l.classLabel LIKE 'roadwork%'");
+      .where("l.classLabel LIKE 'roadwork%'")
+      .andWhere('l.mapFeatureId >= :startId', { startId });
     const rows = await qb.getRawMany();
 
     return unprefix(rows, 'l') as Landmark[];
