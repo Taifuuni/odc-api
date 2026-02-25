@@ -145,6 +145,7 @@ describe('landmarks routes – last image/chip behavior', () => {
       expect(res.body[0]).toEqual({
         chip_id: 12,
         path: '/landmarks/999/chips/12',
+        image_name: 'second.jpg',
       });
     });
 

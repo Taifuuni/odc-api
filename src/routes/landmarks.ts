@@ -909,11 +909,13 @@ router.delete('/deleteAll', async (req, res) => {
  * [
  *   {
  *     "chip_id": 5678,
- *     "path": "/landmarks/123/chips/5678"
+ *     "path": "/landmarks/123/chips/5678",
+ *     "image_name": "1746377551_043000_2945055.jpg"
  *   },
  *   {
  *     "chip_id": 5679,
- *     "path": "/landmarks/123/chips/5679"
+ *     "path": "/landmarks/123/chips/5679",
+ *     "image_name": "1746377552_043000_2945056.jpg"
  *   }
  * ]
  *
@@ -952,6 +954,7 @@ router.get('/:id/chips', async (req, res) => {
     const chips = observations.map(obs => ({
       chip_id: obs.id,
       path: `/landmarks/${landmarkId}/chips/${obs.id}`,
+      image_name: obs.image_name,
     }));
 
     if (!chips.length) {

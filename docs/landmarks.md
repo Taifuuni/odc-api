@@ -349,10 +349,19 @@ Retrieves chip endpoints for latest observation associated with a specified land
 [
   {
     "chip_id": 5679,
-    "path": "/landmarks/123/chips/5679"
+    "path": "/landmarks/123/chips/5679",
+    "image_name": "1746377551_043000_2945055.jpg"
   }
 ]
 ```
+
+#### Response Fields
+
+| Field        | Type   | Description                                      |
+| ------------ | ------ | ------------------------------------------------ |
+| `chip_id`    | number | Observation ID for the chip                      |
+| `path`       | string | Endpoint path to retrieve the cropped chip image |
+| `image_name` | string | Filename of the source observation image         |
 
 **Error (400 Bad Request):**
 
