@@ -435,6 +435,10 @@ Internal server error
 
 Retrieves roadwork/construction zones as polygons based on recorded observations. Zones are automatically clustered based on proximity between consecutive observations.
 
+#### Query Parameters
+
+- `startId` (optional, number): Filters results before this landmark Id
+
 #### Response
 
 **Success (200 OK):**
