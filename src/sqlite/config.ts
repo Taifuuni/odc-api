@@ -76,8 +76,8 @@ export const initializeUploadMode = async (): Promise<void> => {
   }
 
   const uploadMode = await getConfig(UPLOAD_MODE_KEY, true);
+  console.log(`Switching to ${uploadMode} mode`);
   if (uploadMode === FrameKmUploadMode.LTE) {
-    console.log(`Upload mode is set to ${uploadMode}, killing wifi.`);
     await killWifiClient();
     await promiseExec('systemctl restart lte');
     await promiseExec(`ip link set ${LTE_INTERFACE_NAME} up`);
@@ -90,7 +90,6 @@ export const initializeUploadMode = async (): Promise<void> => {
   }
 
   if (uploadMode === FrameKmUploadMode.WIFI) {
-    console.log('Switching to WiFi client mode');
     try {
       await promiseExec('systemctl restart wpa_supplicant');
     } catch (error) {
