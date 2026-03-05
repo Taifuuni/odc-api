@@ -9,7 +9,6 @@ import { latLngToCell } from 'h3-js';
 import { getDashcamInfo, getSessionId } from 'util/index';
 import { getAnonymousID } from 'sqlite/deviceInfo';
 import { callHmApiWithGateway } from 'util/api';
-import { getUserPluginName } from 'services/pluginService';
 
 export const LAST_HEART_BEAT_LOCATION_ID_KEY = 'lastHeartBeatLocationIdKey';
 export const LAST_HEART_BEAT_LOCATION_SESSION_KEY =
@@ -63,7 +62,7 @@ const filterEveryNMeters = (
   return out;
 };
 
-export const sendHeartBeatCellEvery8m = async () => {
+export const sendHeartBeatCellEvery8m = async (plugins: string[]) => {
   try {
     let lastLocationId: number | null = await getConfig(
       LAST_HEART_BEAT_LOCATION_ID_KEY,
@@ -166,25 +165,29 @@ export const sendHeartBeatCellEvery8m = async () => {
     );
 
     const payload = {
+      pluginNames: plugins,
+      dataType: 'traversal',
       unit: unitId,
       firmware: dashcamInfo.api_version || 'unknown',
       session: getSessionId(),
       payloads: cellsWithTimestamps,
     };
 
-    const userPluginName = getUserPluginName();
     const response = await callHmApiWithGateway(
-      `/plugins/audit/${userPluginName}/traversal`,
+      `/plugins/auditMultiplePlugins`,
       {
         method: 'PUT',
         body: JSON.stringify(payload),
         headers: { 'Content-Type': 'application/json' },
       },
     );
+
     if (response.status === 200 && filteredLocations.length > 0) {
       const lastSent = filteredLocations[filteredLocations.length - 1];
       await setConfig(LAST_HEART_BEAT_LOCATION_ID_KEY, lastSent.id);
       await setConfig(LAST_HEART_BEAT_LOCATION_SESSION_KEY, lastSent.session);
+    } else if (response.status !== 200) {
+      console.log(`Failed to send heartbeat to auditV2: ${response.status}`);
     }
   } catch (err) {
     console.log('sendHeartBeatCellEvery8m Error:', err);

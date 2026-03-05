@@ -1,13 +1,12 @@
 import { IService } from 'types';
 import { getAppDataSource } from 'sqlite';
-import { LandmarkProxyState } from 'entities/entities/LandmarkProxyState';
+import { LandmarkProxyState } from '../../src/entities/entities/LandmarkProxyState';
 import { fetchLandmarksFromId } from 'sqlite/landmarks';
 import { filterLandmarks } from 'routes/landmarks';
 import { callHmApiWithGateway } from 'util/api';
 import { getDashcamInfo, getSessionId } from 'util/index';
 import { getAnonymousID } from 'sqlite/deviceInfo';
-import { isUserPluginEnabled } from 'services/pluginService';
-import { getUserPluginName } from 'services/pluginService';
+import { getAllEnabledNonBeekeeperPlugins } from 'sqlite/plugins';
 
 // ID is always 1, but .id is meaningingless other than making sure we always grab the same row
 const MAP_FEATURE_TABLE_ID = 1;
@@ -15,10 +14,11 @@ const MAP_FEATURE_TABLE_ID = 1;
 export const LandmarkProxyService: IService = {
   execute: async () => {
     try {
-      if (!(await isUserPluginEnabled())) {
+      const pluginsToPush = await getAllEnabledNonBeekeeperPlugins();
+
+      if (pluginsToPush.length === 0) {
         return;
       }
-      const userPluginName = getUserPluginName();
       const appDataSource = getAppDataSource();
       const repo = appDataSource.getRepository(LandmarkProxyState);
 
@@ -51,6 +51,8 @@ export const LandmarkProxyService: IService = {
         const dashcamInfo = await getDashcamInfo();
         const unitId = await getAnonymousID();
         const payload = {
+          pluginNames: pluginsToPush,
+          dataType: 'landmark',
           unit: unitId,
           firmware: dashcamInfo.api_version || 'unknown',
           session: getSessionId(),
@@ -58,7 +60,7 @@ export const LandmarkProxyService: IService = {
         };
 
         const response = await callHmApiWithGateway(
-          `/plugins/audit/${userPluginName}/landmark`,
+          `/plugins/auditMultiplePlugins`,
           {
             method: 'PUT',
             body: JSON.stringify(payload),
@@ -74,6 +76,10 @@ export const LandmarkProxyService: IService = {
             state.last_scanned_id = maxId;
             await repo.save(state);
           }
+        } else {
+          console.log(
+            `Failed to send landmarks to auditMultiplePlugins: ${response.status}`,
+          );
         }
       } catch (e) {
         console.log('Failed to send landmark', e);

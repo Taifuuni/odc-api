@@ -3,6 +3,7 @@ import { startPlugin, stopPlugin } from 'services/pluginService';
 import { getAsync, runAsync } from 'sqlite';
 import { DataSource } from 'typeorm';
 import { Plugins } from '../entities/entities/Plugins';
+import { BEEKEEPER_PLUGIN } from 'config/bee';
 
 export enum PluginState {
   ENABLED = 'enabled',
@@ -121,4 +122,10 @@ export const getAllPluginsForState = async (state: PluginState) => {
     console.error('Error during fetching plugins for key like:', error);
     return null;
   }
+};
+
+export const getAllEnabledNonBeekeeperPlugins = async () => {
+  const enabledPlugins =
+    (await getAllPluginsForState(PluginState.ENABLED)) || [];
+  return enabledPlugins.filter((p: string) => p !== BEEKEEPER_PLUGIN);
 };
