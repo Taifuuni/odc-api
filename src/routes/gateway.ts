@@ -70,8 +70,8 @@ router.post('/submit', async (req: Request, res: Response) => {
     console.log(`Method: ${method}`);
     console.log(`URL: ${url}`);
     console.log(`Headers: ${headers}`);
-    // console.log(`Body: ${body}`);
     console.log(`Options: ${options}`);
+    console.log(`Job ID: ${randomIdCounter}`);
 
     const gatewayRequest: GatewayHttpRequestRow = {
       method,
@@ -91,10 +91,7 @@ router.post('/submit', async (req: Request, res: Response) => {
 
     randomIdCounter += 1; // increment the job ID counter
 
-    console.log(
-      'Adding request to queue with jobId:',
-      JSON.stringify(gatewayRequest),
-    );
+    console.log('Adding request to queue with jobId:', gatewayRequest.jobId);
     await addRequest(gatewayRequest);
   } catch (error) {
     console.error('Error in /submit:', error);

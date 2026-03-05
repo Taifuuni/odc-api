@@ -34,10 +34,7 @@ export const gatewayFetch = async (
       ...options,
     }),
   };
-  console.log(
-    'Submitting to gateway: ',
-    JSON.stringify(gatewaySubmitOptions, null, 2),
-  );
+  console.log(`gatwayFetch: submitting request to ${url} to gateway...`);
   const gatewaySubmitResponse = await fetch(
     PROXY_URL_SUBMIT,
     gatewaySubmitOptions,
@@ -85,6 +82,9 @@ export const gatewayFetch = async (
       responseBody = Buffer.from(statusResponseData.body, 'base64');
     }
 
+    console.log(
+      `gatwayFetch: response ${statusResponseData.status} for job id ${submitResponseData.jobId}, url ${url}`,
+    );
     return new Response(responseBody, {
       status: statusResponseData.status,
       headers: JSON.parse(statusResponseData.headers),
