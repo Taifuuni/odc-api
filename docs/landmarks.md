@@ -159,7 +159,7 @@ Returns a JSON array of positions.
 
 ### GET `/landmarks/images/:id`
 
-Retrieves observation image file paths for a given landmark.
+Retrieves observation image file path for a given landmark.
 
 #### URL Parameters
 
@@ -171,7 +171,6 @@ Retrieves observation image file paths for a given landmark.
 
 ```json
 [
-  "/data/cached_observations/12345/1746377551_043000_2945055.jpg",
   "/data/cached_observations/12345/1746377552_043000_2945056.jpg"
 ]
 ```

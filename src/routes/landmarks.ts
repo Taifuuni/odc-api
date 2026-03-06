@@ -547,7 +547,6 @@ async function getObservationInfosByLandmarkId(
  * @example
  * // Success response (200 OK):
  * [
- *   "/data/cached_observations/12345/1746377551_043000_2945055.jpg",
  *   "/data/cached_observations/12345/1746377552_043000_2945056.jpg"
  * ]
  *
