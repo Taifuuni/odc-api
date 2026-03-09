@@ -59,4 +59,5 @@ jobs:
           __tests__/sqlite/stats.test.ts
           __tests__/routes/cache.test.ts
           __tests__/util/cache.test.ts
+          __tests__/routes/embeddings.test.ts
         if: ${{ always() }}
