@@ -29,6 +29,9 @@ const RESPONSE_QUEUE_MAX_AGE_SECONDS = 30;
 const router = Router();
 
 let randomIdCounter = Math.floor(Math.random() * 1000000);
+const getNextRandomId = () => {
+  return randomIdCounter++;
+};
 
 // proxy will poll this to get jobs to do
 router.get('/pending', async (req: Request, res: Response) => {
@@ -60,6 +63,8 @@ router.get('/pending', async (req: Request, res: Response) => {
 // body should already be base64 encoded
 // headers should be a JSON string
 router.post('/submit', async (req: Request, res: Response) => {
+  const jobId = getNextRandomId();
+
   try {
     const { method, url, headers, body, options } = req.body;
     if (!method || !url) {
@@ -71,14 +76,14 @@ router.post('/submit', async (req: Request, res: Response) => {
     console.log(`URL: ${url}`);
     console.log(`Headers: ${headers}`);
     console.log(`Options: ${options}`);
-    console.log(`Job ID: ${randomIdCounter}`);
+    console.log(`Job ID: ${jobId}`);
 
     const gatewayRequest: GatewayHttpRequestRow = {
       method,
       url,
       headers: JSON.stringify(headers),
       options: JSON.stringify(options || {}),
-      jobId: randomIdCounter,
+      jobId,
       body: null,
 
       // use uptime as a timestamp
@@ -89,18 +94,14 @@ router.post('/submit', async (req: Request, res: Response) => {
       gatewayRequest.body = body;
     }
 
-    randomIdCounter += 1; // increment the job ID counter
-
-    console.log('Adding request to queue with jobId:', gatewayRequest.jobId);
+    console.log('Adding request to queue with jobId:', jobId);
     await addRequest(gatewayRequest);
   } catch (error) {
     console.error('Error in /submit:', error);
     return res.status(500).json({ error: 'Unknown error' });
   }
 
-  res
-    .status(200)
-    .json({ message: 'Request added to queue', jobId: randomIdCounter - 1 });
+  res.status(200).json({ message: 'Request added to queue', jobId });
 });
 
 // proxy will send its response here
