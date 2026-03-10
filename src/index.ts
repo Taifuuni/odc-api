@@ -76,6 +76,7 @@ import { RequestWithTrackForLogging } from 'util/trackForLogging';
 import { PluginStatsUploadService } from 'services/pluginStatsUploadService';
 import 'reflect-metadata';
 import { HeartBeatLocationService } from 'services/heartBeatLocation';
+import { CleanupGatewayService } from 'services/cleanupGatewayService';
 
 export async function initAppServer(): Promise<Application> {
   const app: Application = express();
@@ -226,6 +227,7 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(CheckForUnityService);
     serviceRunner.add(LandmarkProxyService);
     serviceRunner.add(HeartBeatLocationService);
+    serviceRunner.add(CleanupGatewayService);
 
     // Map AI v2 hosts motion model and frame selection via Sensor Fusion + Map AI redis communication
     // MotionModelController();

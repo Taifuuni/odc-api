@@ -47,16 +47,18 @@ export async function deleteRequest(jobId: number) {
   await repo.delete({ jobId });
 }
 
+export async function cleanupOldRequests(maxAgeSeconds: number, now: number) {
+  const repo = getAppDataSource().getRepository(GatewayRequests);
+  await repo.delete({
+    timestamp: LessThan(now - maxAgeSeconds),
+  });
+}
+
 export async function listPendingRequests(
   maxAgeSeconds: number,
   now: number,
 ): Promise<GatewayHttpRequestRow[]> {
   const repo = getAppDataSource().getRepository(GatewayRequests);
-
-  // Delete old requests
-  await repo.delete({
-    timestamp: LessThan(now - maxAgeSeconds),
-  });
 
   // Return remaining, ordered
   return repo.find({
@@ -72,6 +74,12 @@ export async function requestExists(jobId: number): Promise<boolean> {
   return repo.exist({
     where: { jobId },
   });
+}
+
+export async function getPendingRequestCount(): Promise<number> {
+  const repo = getAppDataSource().getRepository(GatewayRequests);
+
+  return repo.count();
 }
 
 // ---------- Responses ----------
@@ -113,7 +121,7 @@ export async function cleanupOldResponses(maxAgeSeconds: number, now: number) {
   });
 }
 
-export async function clearTables() {
+export async function clearAppProxyTables() {
   const responseRepo = getAppDataSource().getRepository(GatewayResponses);
   const requestRepo = getAppDataSource().getRepository(GatewayRequests);
 

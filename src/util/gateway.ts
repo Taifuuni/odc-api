@@ -7,6 +7,11 @@ import { FrameKmUploadMode } from 'types/motionModel';
 export const PROXY_URL_SUBMIT = 'http://127.0.0.1:5000/api/1/gateway/submit';
 export const PROXY_URL_STATUS = 'http://127.0.0.1:5000/api/1/gateway/status/';
 
+export const REQUEST_QUEUE_MAX_AGE_SECONDS = 30;
+export const RESPONSE_QUEUE_MAX_AGE_SECONDS = 30;
+
+export const MAX_PENDING_REQUESTS = 5;
+
 export const getUptime = () => os.uptime();
 
 export const gatewayFetch = async (

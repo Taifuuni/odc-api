@@ -42,6 +42,7 @@ import { CreateLandmarkProxyState1767220000000 } from 'migrations/1767220000000-
 import { AddGatewayRequestsResponses1769040391438 } from 'migrations/1769040391438-AddGatewayRequestsResponses';
 
 import { CLEAN_STATS_TABLE, initializeStatsTable } from './stats';
+import { clearAppProxyTables } from './gateway';
 
 const execAsync = promisify(exec);
 const MAX_RETRIES_CONNECT = 5;
@@ -115,6 +116,8 @@ export const initializeDataSource = async (
     await insertIntoDeviceInfo(appDataSource, ANONYMOUS_ID_FIELD, anonymousId);
     await initializeStatsTable(appDataSource);
     await deleteOldVisionAiEvents(appDataSource);
+
+    await clearAppProxyTables();
     console.log('LOG: DB initialization complete!');
   } catch (error) {
     console.error('Failed initialising DB', error);

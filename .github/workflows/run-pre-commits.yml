@@ -52,6 +52,7 @@ jobs:
           __tests__/routes/landmarks.test.ts 
           __tests__/routes/gateway.test.ts 
           __tests__/util/gateway.test.ts
+          __tests__/sqlite/gateway.test.ts
           __tests__/util/forward.test.ts
           __tests__/sqlite/aiEvents.test.ts
           __tests__/sqlite/deviceInfo.test.ts

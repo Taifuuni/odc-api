@@ -2,7 +2,13 @@ import { assert } from 'console';
 import { Router, Request, Response, response } from 'express';
 import fetch from 'node-fetch';
 import { isInternetHealthy } from 'util/lte';
-import { gatewayFetch, getUptime } from 'util/gateway';
+import {
+  gatewayFetch,
+  getUptime,
+  MAX_PENDING_REQUESTS,
+  REQUEST_QUEUE_MAX_AGE_SECONDS,
+  RESPONSE_QUEUE_MAX_AGE_SECONDS,
+} from 'util/gateway';
 import {
   addBandwidthUsed,
   clearBandwidth,
@@ -17,14 +23,12 @@ import {
   deleteResponse,
   GatewayHttpRequestRow,
   GatewayHttpResponseRow,
+  getPendingRequestCount,
   getResponse,
   listPendingRequests,
   requestExists,
 } from 'sqlite/gateway';
 import { PROXY_URL } from 'util/api';
-
-const REQUEST_QUEUE_MAX_AGE_SECONDS = 30;
-const RESPONSE_QUEUE_MAX_AGE_SECONDS = 30;
 
 const router = Router();
 
@@ -69,6 +73,16 @@ router.post('/submit', async (req: Request, res: Response) => {
     const { method, url, headers, body, options } = req.body;
     if (!method || !url) {
       return res.status(400).json({ error: 'Invalid request format' });
+    }
+
+    const pendingCount = await getPendingRequestCount();
+    if (pendingCount > MAX_PENDING_REQUESTS) {
+      console.warn(
+        `[Gateway] Rejecting /submit due to backpressure: ${pendingCount} pending requests`,
+      );
+      return res
+        .status(429)
+        .json({ error: 'Too many pending requests. Please try again later.' });
     }
 
     console.log('Received request to submit:');
@@ -122,7 +136,6 @@ router.post('/proxyResponse', async (req: Request, res: Response) => {
       jobId,
     };
 
-    await cleanupOldResponses(RESPONSE_QUEUE_MAX_AGE_SECONDS, getUptime());
     await addResponse(gatewayResponse);
     await deleteRequest(jobId);
     res.status(200).json({ message: 'Response added to queue' });

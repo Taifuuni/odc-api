@@ -7,6 +7,7 @@ jest.mock('util/lte', () => ({
   getUploadMode: jest.fn(() => 'app'), // Default to APP mode for tests
 }));
 jest.mock('util/gateway', () => ({
+  ...jest.requireActual('util/gateway'),
   gatewayFetch: jest.fn(),
   getUptime: jest.fn(),
 }));
@@ -16,8 +17,9 @@ import { getUptime, gatewayFetch } from 'util/gateway';
 
 import gatewayRouter from 'routes/gateway'; // <-- adjust path
 import {
+  cleanupOldRequests,
   cleanupOldResponses,
-  clearTables,
+  clearAppProxyTables,
   GatewayHttpResponseRow,
   getResponse,
 } from 'sqlite/gateway';
@@ -83,7 +85,7 @@ describe('gateway router', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
-    await clearTables();
+    await clearAppProxyTables();
     mockGetUptime.mockReturnValue(0);
   });
 
@@ -106,6 +108,31 @@ describe('gateway router', () => {
       expect(res.status).toBe(200);
       expect(res.body.message).toBe('Request added to queue');
       expect(typeof res.body.jobId).toBe('number');
+    });
+
+    it('returns 429 on too many pending requests', async () => {
+      for (let i = 0; i < 5 + 1; i++) {
+        await request(app)
+          .post('/submit')
+          .send({
+            method: 'GET',
+            url: 'https://example.com',
+            headers: { Authorization: 'Bearer token' },
+          });
+      }
+
+      const res = await request(app)
+        .post('/submit')
+        .send({
+          method: 'GET',
+          url: 'https://example.com',
+          headers: { Authorization: 'Bearer token' },
+        });
+
+      expect(res.status).toBe(429);
+      expect(res.body.error).toBe(
+        'Too many pending requests. Please try again later.',
+      );
     });
 
     it('returns 400 on invalid submit payload', async () => {
@@ -358,7 +385,7 @@ describe('gateway router', () => {
 
       const jobId = submitRes.body.jobId;
 
-      await clearTables();
+      await clearAppProxyTables();
 
       const res = await request(app).get(`/status/${jobId}`);
 
@@ -392,27 +419,9 @@ describe('gateway router', () => {
     });
   });
 
-  describe('time-based cleanup behavior', () => {
+  describe('cleanup behavior', () => {
     beforeEach(() => {
       mockGetUptime.mockClear();
-    });
-
-    it('old queued requests are removed', async () => {
-      mockGetUptime.mockReturnValueOnce(0);
-
-      await request(app).post('/submit').send({
-        method: 'GET',
-        url: 'https://old.example',
-        headers: {},
-      });
-
-      // jump past expiry window
-      mockGetUptime.mockReturnValueOnce(100);
-
-      const res = await request(app).get('/pending');
-
-      // The old one should have been deleted
-      expect(res.body.requestQueueLength).toBe(0);
     });
 
     it('old queued responses should be removed', async () => {
