@@ -4,8 +4,14 @@ import { sleep } from 'util/api';
 import { getUploadMode, isInternetHealthy } from './lte';
 import { FrameKmUploadMode } from 'types/motionModel';
 
-export const PROXY_URL_SUBMIT = 'http://127.0.0.1:5000/api/1/gateway/submit';
-export const PROXY_URL_STATUS = 'http://127.0.0.1:5000/api/1/gateway/status/';
+import {
+  addRequest,
+  getPendingRequestCount,
+  requestExists,
+  getResponse,
+  deleteResponse,
+  GatewayHttpRequestRow,
+} from 'sqlite/gateway';
 
 export const REQUEST_QUEUE_MAX_AGE_SECONDS = 30;
 export const RESPONSE_QUEUE_MAX_AGE_SECONDS = 30;
@@ -13,6 +19,44 @@ export const RESPONSE_QUEUE_MAX_AGE_SECONDS = 30;
 export const MAX_PENDING_REQUESTS = 5;
 
 export const getUptime = () => os.uptime();
+
+let randomIdCounter = Math.floor(Math.random() * 1000000);
+const getNextRandomId = () => {
+  return randomIdCounter++;
+};
+
+export async function submitGatewayRequest(
+  payload: any,
+): Promise<{ jobId: number }> {
+  const { method, url, headers, body, options } = payload;
+  const jobId = getNextRandomId();
+
+  const pendingCount = await getPendingRequestCount();
+  if (pendingCount > MAX_PENDING_REQUESTS) {
+    throw new Error('Too many pending requests');
+  }
+
+  const gatewayRequest: GatewayHttpRequestRow = {
+    method,
+    url,
+    headers: JSON.stringify(headers),
+    options: JSON.stringify(options || {}),
+    jobId,
+    body: body || null,
+    timestamp: getUptime(),
+  };
+
+  await addRequest(gatewayRequest);
+  return { jobId };
+}
+
+export async function deleteGatewayStatus(jobId: number): Promise<boolean> {
+  if (!(await getResponse(jobId))) {
+    return false;
+  }
+  await deleteResponse(jobId);
+  return true;
+}
 
 export const gatewayFetch = async (
   url: string,
@@ -30,57 +74,22 @@ export const gatewayFetch = async (
 
   // Fall back to proxy when in app mode
 
-  const gatewaySubmitOptions = {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      method: options.method || 'GET',
-      url: url,
-      ...options,
-    }),
-  };
-  console.log(`gatwayFetch: submitting request to ${url} to gateway...`);
-  const gatewaySubmitResponse = await fetch(
-    PROXY_URL_SUBMIT,
-    gatewaySubmitOptions,
-  );
-
-  if (!gatewaySubmitResponse.ok) {
-    throw new Error(
-      `Gateway submit failed with status ${gatewaySubmitResponse.status}`,
-    );
-  }
-
-  const submitResponseData = (await gatewaySubmitResponse.json()) as {
-    jobId: number;
-  };
+  console.log(`gatewayFetch: submitting request to ${url} to gateway...`);
+  const { jobId } = await submitGatewayRequest({
+    method: options.method || 'GET',
+    url: url,
+    ...options,
+  });
 
   for (let i = 0; i < numAttempts; i++) {
     // poll the status for this job id
-    const statusResponse = await fetch(
-      PROXY_URL_STATUS + submitResponseData.jobId,
-      {
-        method: 'GET',
-      },
-    );
+    const statusResponseData = await getResponse(jobId);
 
-    if (statusResponse.status === 202) {
+    if (!statusResponseData) {
       console.log('Job still pending, waiting 5s before retrying...');
       await sleep(waitTimeMs);
       continue;
     }
-
-    if (!statusResponse.ok) {
-      throw new Error(
-        `Gateway status check failed with status ${statusResponse.status}`,
-      );
-    }
-
-    const statusResponseData = (await statusResponse.json()) as {
-      status: number;
-      body?: string;
-      headers: string;
-    };
 
     let responseBody = undefined;
     if (statusResponseData.body) {
@@ -88,8 +97,12 @@ export const gatewayFetch = async (
     }
 
     console.log(
-      `gatwayFetch: response ${statusResponseData.status} for job id ${submitResponseData.jobId}, url ${url}`,
+      `gatewayFetch: response ${statusResponseData.status} for job id ${jobId}, url ${url}`,
     );
+
+    // Clean up response after reading
+    await deleteGatewayStatus(jobId);
+
     return new Response(responseBody, {
       status: statusResponseData.status,
       headers: JSON.parse(statusResponseData.headers),
