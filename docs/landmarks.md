@@ -214,33 +214,58 @@ The bounding box is defined by four numeric coordinates: x1, x2, y1, and y2.
 
 **Success (200 OK):**
 
+```json
 {
   "boundingBox": {
     "x1": 123.456,
     "x2": 789.012,
     "y1": 345.678,
     "y2": 901.234
-  }
-  "chip_id": 12345
+  },
+  "chip_id": 12345,
+  "confidence": 0.95,
+  "ts": 1716020000000,
+  "lat": 37.773972,
+  "lon": -122.431297,
+  "heading": 120.5
 }
+```
+
+#### Response Fields
+
+| Field         | Type   | Description                                      |
+| ------------- | ------ | ------------------------------------------------ |
+| `boundingBox` | object | Bounding box coordinates (x1, x2, y1, y2)       |
+| `chip_id`     | number | Observation ID for the chip                      |
+| `confidence`  | number | Detection confidence score (0.0 - 1.0)          |
+| `ts`          | number | Observation timestamp in milliseconds            |
+| `lat`         | number | Latitude at time of observation                  |
+| `lon`         | number | Longitude at time of observation                 |
+| `heading`     | number | Heading in degrees at time of observation         |
 
 **Error (400 Bad Request):**
 
+```json
 {
   "error": "Invalid landmark_id"
 }
+```
 
 **Error (404 Not Found):**
 
+```json
 {
   "error": "No valid images found for landmark 123"
 }
+```
 
 **Error (500 Internal Server Error):**
 
+```json
 {
   "error": "Failed to retrieve bounding box"
 }
+```
 
 ---
 

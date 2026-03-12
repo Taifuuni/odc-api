@@ -614,7 +614,12 @@ router.get('/images/:id', async (req, res) => {
  *     "y1": 345.678,
  *     "y2": 901.234
  *   },
- *   "chip_id": 12345
+ *   "chip_id": 12345,
+ *   "confidence": 0.95,
+ *   "ts": 1716020000000,
+ *   "lat": 37.773972,
+ *   "lon": -122.431297,
+ *   "heading": 120.5
  * }
  *
  * @example
@@ -650,10 +655,16 @@ router.get('/boundingBox/:id', async (req, res) => {
     }
 
     const lastObservation = observationInfos[observationInfos.length - 1];
-    const { x1, x2, y1, y2 } = lastObservation.observation;
+    const { x1, x2, y1, y2, confidence, ts, cam_lat, cam_lon, cam_heading } =
+      lastObservation.observation;
     res.send({
       boundingBox: { x1, x2, y1, y2 },
       chip_id: lastObservation.chipId,
+      confidence,
+      ts,
+      lat: cam_lat,
+      lon: cam_lon,
+      heading: cam_heading,
     });
   } catch (err) {
     console.error('Error in GET /boundingBox/:id:', err);

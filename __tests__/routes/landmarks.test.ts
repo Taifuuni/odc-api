@@ -317,7 +317,51 @@ describe('landmarks routes – last image/chip behavior', () => {
   });
 
   describe('GET /landmarks/boundingBox/:id', () => {
-    it('returns bounding box for the last observation', async () => {
+    it('returns bounding box with confidence, timestamp, and camera position for the last observation', async () => {
+      fetchObservationsByLandmarkId.mockResolvedValue([
+        {
+          id: 1,
+          ts: 100,
+          image_name: 'old.jpg',
+          x1: 5,
+          x2: 15,
+          y1: 5,
+          y2: 15,
+          confidence: 0.8,
+          cam_lat: 37.0,
+          cam_lon: -122.0,
+          cam_heading: 90.0,
+        },
+        {
+          id: 2,
+          ts: 200,
+          image_name: 'test.jpg',
+          x1: 10,
+          x2: 20,
+          y1: 10,
+          y2: 20,
+          confidence: 0.95,
+          cam_lat: 37.773972,
+          cam_lon: -122.431297,
+          cam_heading: 120.5,
+        },
+      ]);
+
+      const res = await request(app).get('/landmarks/boundingBox/1');
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({
+        boundingBox: { x1: 10, x2: 20, y1: 10, y2: 20 },
+        chip_id: 2,
+        confidence: 0.95,
+        ts: 200,
+        lat: 37.773972,
+        lon: -122.431297,
+        heading: 120.5,
+      });
+    });
+
+    it('returns undefined position fields when observation lacks them', async () => {
       fetchObservationsByLandmarkId.mockResolvedValue([
         {
           id: 1,
@@ -327,16 +371,20 @@ describe('landmarks routes – last image/chip behavior', () => {
           x2: 20,
           y1: 10,
           y2: 20,
+          confidence: 0.9,
         },
       ]);
 
       const res = await request(app).get('/landmarks/boundingBox/1');
 
       expect(res.status).toBe(200);
-      expect(res.body).toEqual({
-        boundingBox: { x1: 10, x2: 20, y1: 10, y2: 20 },
-        chip_id: 1,
-      });
+      expect(res.body.boundingBox).toEqual({ x1: 10, x2: 20, y1: 10, y2: 20 });
+      expect(res.body.chip_id).toBe(1);
+      expect(res.body.confidence).toBe(0.9);
+      expect(res.body.ts).toBe(100);
+      expect(res.body).not.toHaveProperty('lat');
+      expect(res.body).not.toHaveProperty('lon');
+      expect(res.body).not.toHaveProperty('heading');
     });
 
     it('returns 404 if no observation found', async () => {

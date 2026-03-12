@@ -231,6 +231,9 @@ export type Landmark = {
   depth_azimuth: number;
   speed_label: number;
   speed_label_conf: number;
+  cam_lat?: number;
+  cam_lon?: number;
+  cam_heading?: number;
   rowid?: number;
   model_hash?: string;
 };
