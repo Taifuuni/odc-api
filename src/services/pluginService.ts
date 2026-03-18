@@ -12,6 +12,9 @@ import { readFile } from 'fs/promises';
 import { existsSync, mkdirSync, readFileSync } from 'fs';
 import { UserConfig, UserConfigUpdateListener } from 'types/userConfig';
 
+const VIDEO_CAPTURE_PLUGIN = 'video-capture-plugin';
+const NEED_VIDEO = new Set([BEEKEEPER_PLUGIN, VIDEO_CAPTURE_PLUGIN]);
+
 export const ENABLE_PLUGIN = 'systemctl enable ';
 export const START_PLUGIN = 'systemctl start ';
 export const DISABLE_PLUGIN = 'systemctl disable ';
@@ -124,6 +127,10 @@ export const pluginOnUserConfigUpdated: UserConfigUpdateListener = async (
     const plugins = userConfig.plugins || [];
 
     updatePluginLists(plugins);
+    // Snapshot of currently enabled plugins BEFORE any state changes
+    const previouslyEnabledPlugins = await getAllPluginsForState(
+      PluginState.ENABLED,
+    );
 
     // turn on/off external plugins based on user config
     for (const plugin of plugins) {
@@ -158,6 +165,32 @@ export const pluginOnUserConfigUpdated: UserConfigUpdateListener = async (
           });
         }
       }
+    }
+
+    // Restart map-ai if a video-needing plugin was just enabled
+    // and none was previously enabled. This ensures the video
+    // pipeline is initialized.
+    const enabledPluginsAfterUpdate = await getAllPluginsForState(
+      PluginState.ENABLED,
+    );
+    const hadVideoPlugin = previouslyEnabledPlugins
+      ? previouslyEnabledPlugins.some(p => NEED_VIDEO.has(p))
+      : false;
+    const hasVideoPlugin = enabledPluginsAfterUpdate
+      ? enabledPluginsAfterUpdate.some(p => NEED_VIDEO.has(p))
+      : false;
+
+    if (hasVideoPlugin && !hadVideoPlugin) {
+      console.log(
+        'Video plugin newly enabled, restarting map-ai to enable video pipeline',
+      );
+      Instrumentation.add({
+        event: 'DashcamRestartMapAiForVideoPlugin',
+        message: JSON.stringify({
+          reason: 'video_plugin_enabled',
+        }),
+      });
+      execSync('systemctl restart map-ai', { encoding: 'utf-8' });
     }
   } catch (e) {
     console.log('Error setting user plugin state', e);
