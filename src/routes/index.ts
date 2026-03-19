@@ -51,6 +51,7 @@ import cacheRouter from './cache';
 import embeddingsRouter from './embeddings';
 import wifiClientRouter from './wifiClient';
 import gatewayRouter from './gateway';
+import burstsRouter from './bursts';
 import { setMostRecentPing } from 'services/heartBeat';
 import { getLatestGnssTime, getLockTime, isTimeSet } from 'util/lock';
 import {
@@ -121,6 +122,7 @@ router.use('/landmarks', landmarksRouter);
 router.use('/position', positionRouter);
 router.use('/time', timeRouter);
 router.use('/beekeeper', beekeeperRouter);
+router.use('/bursts', burstsRouter);
 router.use('/file', fileRouter);
 router.use('/lte', lteRouter);
 router.use('/cache', cacheRouter);
