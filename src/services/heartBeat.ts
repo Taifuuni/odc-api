@@ -8,7 +8,7 @@ import {
 import { existsSync, readFileSync } from 'fs';
 import { jsonrepair } from 'jsonrepair';
 import { ILED, IService } from 'types';
-import { setGnssTime, setTime } from 'util/lock';
+import { isTimeSet, setGnssTime, setTime } from 'util/lock';
 import { BEE_COLORS, COLORS, updateLED } from '../util/led';
 import * as console from 'console';
 import { isPrivateLocation } from 'util/privacy';
@@ -124,7 +124,7 @@ const isFirmwareUpdateInProcess = () => {
   return existsSync(FIRMWARE_UPDATE_MARKER);
 };
 
-const somethingIsConnectedToDevice = async () => {
+export const somethingIsConnectedToDevice = async () => {
   try {
     const { stdout } = await promiseExec('iw dev wlp1s0f0 station dump');
     return stdout.includes('Station');
@@ -285,7 +285,9 @@ export const HeartBeatService: IService = {
 
       if (gpsSample && gpsSample.time_resolved === 1) {
         setGnssTime(new Date(gpsSample.utc_time).getTime());
-        setTime();
+        if (!isTimeSet()) {
+          await setTime(new Date(gpsSample.utc_time));
+        }
       }
 
       gpsLED = BEE_COLORS.BLUE;

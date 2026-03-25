@@ -2,6 +2,9 @@ import { exec, ExecException } from 'child_process';
 import fs from 'fs';
 import { CAMERA_TYPE } from 'config';
 import { CameraType } from 'types';
+import { promiseExec } from './common';
+import { getUploadMode } from './lte';
+import { FrameKmUploadMode } from 'types/motionModel';
 
 export const DEFAULT_TIME = 1715027100000; // 2024-05-06, dashcam default time is less than this date. So once the date is bigger, we know that system time is set
 let lockTime = 0;
@@ -12,7 +15,14 @@ export const isTimeSet = () => {
   return timeSet;
 };
 
-export const setTime = () => {
+export const setTime = async (time: Date) => {
+  try {
+    if ((await getUploadMode()) === FrameKmUploadMode.APP) {
+      await promiseExec(`date -s "${time.toISOString()}"`);
+    }
+  } catch (e) {
+    console.log('Failed to set time', e);
+  }
   timeSet = true;
 };
 

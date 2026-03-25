@@ -54,6 +54,7 @@ import {
   getIsGnssLedOn,
   getIsInternetLedOn,
   isGpsLock,
+  somethingIsConnectedToDevice,
 } from 'services/heartBeat';
 import { isWifiDevice } from './wifiModel';
 import {
@@ -878,6 +879,7 @@ export async function getOdcApiState() {
     deviceId: await getAnonymousID(),
     uploadMode: await getUploadMode(),
     internetIsHealthy: getIsInternetLedOn(),
+    appConnected: await somethingIsConnectedToDevice(),
     hasGnssLock: getIsGnssLedOn(),
     isWifiDevice: await isWifiDevice(),
     pluginsLocked: await getConfig(PLUGINS_LOCKED_KEY),
