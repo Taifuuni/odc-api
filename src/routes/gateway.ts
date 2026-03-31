@@ -1,6 +1,6 @@
 import { assert } from 'console';
-import { Router, Request, Response, response } from 'express';
-import fetch from 'node-fetch';
+import { Router, Request, Response } from 'express';
+import fetch, { Response as FetchResponse } from 'node-fetch';
 import { isInternetHealthy } from 'util/lte';
 import {
   gatewayFetch,
@@ -86,6 +86,12 @@ interface ProxyPayload {
 // forward request on behalf of another service e.g. mitmproxy
 router.post('/forward', async (req: Request, res: Response) => {
   const { url, body, method, headers } = req.body;
+  const skipCloudflare =
+    headers?.['Bee-Proxy-Skip-Cloudflare'] === 'true' ||
+    headers?.['Bee-Proxy-Skip-Cloudflare'] === true ||
+    false;
+
+  clearBandwidthIfEnoughTimePassed();
 
   if (!url || !method) {
     return res.status(400).json({
@@ -94,9 +100,7 @@ router.post('/forward', async (req: Request, res: Response) => {
     });
   }
 
-  clearBandwidthIfEnoughTimePassed();
-
-  if (bandwidthLimitExceeded()) {
+  if (bandwidthLimitExceeded() && !skipCloudflare) {
     return res.status(429).json({
       status: 429,
       body: Buffer.from('bandwidth limit exceeded').toString('base64'),
@@ -112,14 +116,27 @@ router.post('/forward', async (req: Request, res: Response) => {
 
     if (body) {
       proxyPayload.body = body; // body is already base64 encoded
-      addBandwidthUsed(body.length);
+
+      if (!skipCloudflare) {
+        addBandwidthUsed(body.length);
+      }
     }
 
-    const resp = await gatewayFetch(PROXY_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(proxyPayload),
-    });
+    let resp: FetchResponse;
+
+    if (skipCloudflare) {
+      resp = await fetch(url, {
+        method: method,
+        headers: headers,
+        body: body ? Buffer.from(body, 'base64') : undefined,
+      });
+    } else {
+      resp = await gatewayFetch(PROXY_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(proxyPayload),
+      });
+    }
 
     let responseBody = undefined;
     try {
