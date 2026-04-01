@@ -112,6 +112,7 @@ router.post('/setPluginDevMode', async (req: Request, res: Response) => {
       status: 'error',
       message: 'Invalid dev mode state',
     });
+    return;
   }
   await setConfig(PLUGIN_DEV_MODE_KEY, devMode === 'true');
   res.json({
@@ -127,6 +128,7 @@ router.post('/setPausePluginUpdates', async (req: Request, res: Response) => {
       status: 'error',
       message: 'Invalid pause plugins state',
     });
+    return;
   }
   await setConfig(PAUSE_PLUGIN_UPDATES_KEY, pausePluginUpdates === 'true');
   res.json({
@@ -135,11 +137,13 @@ router.post('/setPausePluginUpdates', async (req: Request, res: Response) => {
   });
 });
 
+const VALID_PLUGIN_NAME = /^[a-zA-Z0-9_-]+$/;
+
 router.get('/secrets/:pluginName', async (req: Request, res: Response) => {
   const { pluginName } = req.params;
 
-  if (!pluginName) {
-    res.status(400).json({ error: 'pluginName is required' });
+  if (!VALID_PLUGIN_NAME.test(pluginName)) {
+    res.status(400).json({ error: 'Invalid pluginName' });
     return;
   }
 
@@ -177,5 +181,47 @@ router.get('/secrets/:pluginName', async (req: Request, res: Response) => {
       .json({ error: 'Failed to fetch plugin secrets from upstream' });
   }
 });
+
+router.post(
+  '/video-events/:pluginName',
+  async (req: Request, res: Response) => {
+    const { pluginName } = req.params;
+
+    if (!VALID_PLUGIN_NAME.test(pluginName)) {
+      res.status(400).json({ error: 'Invalid pluginName' });
+      return;
+    }
+
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      res.status(400).json({ error: 'Request body must be a JSON object' });
+      return;
+    }
+
+    try {
+      const response = await callHmApi(
+        `/plugins/${pluginName}/video-events`,
+        {
+          method: 'POST',
+          body: JSON.stringify(req.body),
+          headers: { 'Content-Type': 'application/json' },
+        },
+        true,
+      );
+
+      let data: any;
+      try {
+        data = await response.json();
+      } catch {
+        data = { status: response.statusText || 'unknown' };
+      }
+      res.status(response.status).json(data);
+    } catch (e) {
+      console.log(`Error forwarding video-events for plugin ${pluginName}:`, e);
+      res
+        .status(502)
+        .json({ error: 'Failed to forward video event to upstream' });
+    }
+  },
+);
 
 export default router;
