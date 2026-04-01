@@ -48,17 +48,19 @@ jobs:
           npx jest  
           __tests__/util/wifiModel.test.ts 
           __tests__/util/lteFirmware.test.ts 
-          __tests__/sqlite/landmarks.test.ts 
+          __tests__/util/forward.test.ts
+          __tests__/util/gateway.test.ts
+          __tests__/util/cache.test.ts
           __tests__/routes/landmarks.test.ts 
           __tests__/routes/gateway.test.ts 
-          __tests__/util/gateway.test.ts
+          __tests__/routes/gatewayVideo.test.ts
+          __tests__/routes/cache.test.ts
+          __tests__/routes/embeddings.test.ts
+          __tests__/sqlite/landmarks.test.ts 
           __tests__/sqlite/gateway.test.ts
-          __tests__/util/forward.test.ts
+          __tests__/sqlite/gatewayVideo.test.ts
           __tests__/sqlite/aiEvents.test.ts
           __tests__/sqlite/deviceInfo.test.ts
           __tests__/sqlite/plugins.test.ts
           __tests__/sqlite/stats.test.ts
-          __tests__/routes/cache.test.ts
-          __tests__/util/cache.test.ts
-          __tests__/routes/embeddings.test.ts
         if: ${{ always() }}

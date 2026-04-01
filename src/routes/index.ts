@@ -51,6 +51,7 @@ import cacheRouter from './cache';
 import embeddingsRouter from './embeddings';
 import wifiClientRouter from './wifiClient';
 import gatewayRouter from './gateway';
+import gatewayVideoRouter from './gatewayVideo';
 import burstsRouter from './bursts';
 import { setMostRecentPing } from 'services/heartBeat';
 import { getLatestGnssTime, getLockTime, isTimeSet } from 'util/lock';
@@ -128,6 +129,7 @@ router.use('/lte', lteRouter);
 router.use('/cache', cacheRouter);
 router.use('/wifiClient', wifiClientRouter);
 router.use('/gateway', gatewayRouter);
+router.use('/gatewayVideo', gatewayVideoRouter);
 
 router.get('/init', configureOnBoot);
 

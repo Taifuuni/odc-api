@@ -12,6 +12,7 @@ import { allPlugins } from 'services/pluginService';
 import { PluginState, loadPluginsToDb } from './plugins';
 import { getCameraType } from 'util/sensor';
 import { deleteOldVisionAiEvents } from './aiEvents';
+import { deleteOldGatewayVideos } from './gatewayVideo';
 import { DataSource } from 'typeorm';
 import { Config } from '../../src/entities/entities/Config';
 import { AiEventsVision } from '../../src/entities/entities/AiEventsVision';
@@ -35,11 +36,13 @@ import { Stats } from '../../src/entities/entities/Stats';
 import { LandmarkProxyState } from '../../src/entities/entities/LandmarkProxyState';
 import { GatewayRequests } from '../../src/entities/entities/GatewayRequests';
 import { GatewayResponses } from '../../src/entities/entities/GatewayResponses';
+import { GatewayVideo } from '../../src/entities/entities/GatewayVideo';
 import { LegacySchema1767211576658 } from 'migrations/1767211576658-LegacySchema';
 import { LegacySchemaAlterCommands1767212795570 } from 'migrations/1767212795570-LegacySchemaAlterCommands';
 import { AddPluginStats1767832627209 } from 'migrations/1767832627209-AddPluginStats';
 import { CreateLandmarkProxyState1767220000000 } from 'migrations/1767220000000-CreateLandmarkProxyState';
 import { AddGatewayRequestsResponses1769040391438 } from 'migrations/1769040391438-AddGatewayRequestsResponses';
+import { AddGatewayVideos1769126400000 } from 'migrations/1769126400000-AddGatewayVideos';
 
 import { CLEAN_STATS_TABLE, initializeStatsTable } from './stats';
 import { clearAppProxyTables } from './gateway';
@@ -77,6 +80,7 @@ export const initializeDataSource = async (
       AddPluginStats1767832627209,
       CreateLandmarkProxyState1767220000000,
       AddGatewayRequestsResponses1769040391438,
+      AddGatewayVideos1769126400000,
     ],
     entities: [
       Config,
@@ -101,6 +105,7 @@ export const initializeDataSource = async (
       LandmarkProxyState,
       GatewayRequests,
       GatewayResponses,
+      GatewayVideo,
     ],
   });
   await appDataSource.initialize();
@@ -116,6 +121,7 @@ export const initializeDataSource = async (
     await insertIntoDeviceInfo(appDataSource, ANONYMOUS_ID_FIELD, anonymousId);
     await initializeStatsTable(appDataSource);
     await deleteOldVisionAiEvents(appDataSource);
+    await deleteOldGatewayVideos(appDataSource);
 
     await clearAppProxyTables();
     console.log('LOG: DB initialization complete!');
