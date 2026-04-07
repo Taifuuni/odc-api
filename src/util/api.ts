@@ -22,6 +22,7 @@ export const sleep = (ms: number) =>
  * @param returnResponseForNon2XX Don't throw an error on failure responses (default: false)
  * @param maxRetries Maximum number of retries (default: 3)
  * @param retryDelay Delay between retries in milliseconds (default: 300)
+ * @param useGateway Route the request through the gateway fetch instead of the default fetch (default: false)
  * @returns A promise that resolves with the fetch Response.
  */
 export async function callHmApi(
@@ -30,6 +31,7 @@ export async function callHmApi(
   returnResponseForNon2XX = false,
   maxRetries: number = MAX_RETRIES,
   retryDelay: number = RETRY_DELAY,
+  useGateway = false,
 ): Promise<Response> {
   let lastError: any;
   let lastResponse: Response | null = null;
@@ -58,7 +60,8 @@ export async function callHmApi(
         headers,
       };
 
-      const response = await fetch(`${BASE_URL}/api${url}`, newOptions);
+      const fetchFunction = useGateway ? gatewayFetch : fetch;
+      const response = await fetchFunction(`${BASE_URL}/api${url}`, newOptions);
       lastResponse = response;
 
       if (!response.ok) {
@@ -98,64 +101,14 @@ export async function callHmApiWithGateway(
   maxRetries: number = MAX_RETRIES,
   retryDelay: number = RETRY_DELAY,
 ): Promise<Response> {
-  let lastError: any;
-  let lastResponse: Response | null = null;
-
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    try {
-      const cookie = await getAuthCookie();
-
-      let headers: Record<string, string> = {};
-      if (options?.headers) {
-        if (
-          typeof options.headers === 'object' &&
-          !(options.headers instanceof Array)
-        ) {
-          headers = { ...options.headers };
-        }
-      }
-      if (!headers.Cookie && !headers.cookie) {
-        headers.Cookie = cookie;
-      }
-      console.log(`Headers: `, JSON.stringify(headers));
-
-      const newOptions: RequestInit = {
-        ...options,
-        agent: getAgent(),
-        headers,
-      };
-
-      const response = await gatewayFetch(`${BASE_URL}/api${url}`, newOptions);
-      lastResponse = response;
-
-      if (!response.ok) {
-        const error = new Error(`HTTP error! status: ${response.status}`);
-        (error as any).status = response.status;
-        throw error;
-      }
-      return response;
-    } catch (error: any) {
-      console.error(
-        `fetch attempt ${attempt + 1} failed for ${BASE_URL}/api${url}:`,
-        error,
-      );
-      lastError = error;
-      if (attempt < maxRetries) {
-        const delay = retryDelay * Math.pow(2, attempt);
-        console.log(`Retrying fetch in ${delay} ms...`);
-        await sleep(delay);
-      }
-    }
-  }
-
-  if (returnResponseForNon2XX && lastResponse) {
-    console.log(
-      `Final response status: ${lastResponse.status}, statusText: ${lastResponse.statusText}`,
-    );
-    return lastResponse;
-  }
-
-  throw lastError;
+  return callHmApi(
+    url,
+    options,
+    returnResponseForNon2XX,
+    maxRetries,
+    retryDelay,
+    true /* useGateway */,
+  );
 }
 
 export const PROXY_URL = 'https://gateway.beemaps.com/';
