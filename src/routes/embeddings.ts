@@ -1,61 +1,39 @@
 /**
  * @module routes/embeddings
  * @description
- * API endpoints for reading embeddings JSON files from the on-device cache.
- *
- * Files in the cache directory follow the naming convention:
- *   `<unix_timestamp_ms>_<lat>_<lon>.json`
- *
- * The available endpoints are:
- *
- * - **GET /**
- *   Returns all embedding JSON files whose filename timestamp falls within the
- *   optional `since` / `until` query range. If neither is provided, all files
- *   are returned.
- *
- * @example
- * // Retrieve all embeddings between two timestamps:
- * GET /embeddings?since=1715027100000&until=1716034612300
+ * API endpoints for reading embeddings stored on the device.
  */
 
-import { EMBEDDINGS_CACHE_DIR } from 'config/bee';
 import { Router, Request, Response } from 'express';
-import fs from 'fs';
-import path from 'path';
+import { getAppDataSource } from 'sqlite';
+import { Embeddings } from '../../src/entities/entities/Embeddings';
 
 const router = Router();
 
 /**
- * Parse the leading numeric timestamp from a filename such as
- * "1715027100000_37.88949734255468_-122.09337339296127.json".
- * Returns `NaN` if the filename does not start with a valid integer.
- */
-function parseTimestampFromFilename(filename: string): number {
-  const match = filename.match(/^\d+/);
-  if (!match) return NaN;
-  return parseInt(match[0], 10);
-}
-
-/**
  * GET /embeddings
- * @description
- * Returns the parsed contents of all `.json` embedding files in
- * `/data/embeddings-cache` whose filename timestamp falls within the given
- * time range.
  *
- * @queryparam {string} [since] - Optional. Inclusive lower bound (Unix ms).
- * @queryparam {string} [until] - Optional. Inclusive upper bound (Unix ms).
+ * @queryparam {number} [since] - Optional. Inclusive lower bound (Unix ms).
+ * @queryparam {number} [until] - Optional. Inclusive upper bound (Unix ms).
  *
- * @returns {Array<Object>} Array of `{ filename, timestamp, data }` objects,
- *   sorted ascending by timestamp.
+ * @returns {200} Array of embedding objects sorted ascending by `timestamp_ms`:
+ *   `{ id, model_name, model_version, image_name, embeddings, classification, timestamp_ms, lat, lon }`
+ * @returns {400} If `since` or `until` is negative, or `since` > `until`.
+ * @returns {500} If the query fails.
  *
  * @example
  * // Success response (200 OK):
  * [
  *   {
- *     "filename": "1715027100000_embeddings.json",
- *     "timestamp": 1715027100000,
- *     "data": { ... }
+ *     "id": 1,
+ *     "model_name": "sign-classifier",
+ *     "model_version": "1.0.0",
+ *     "image_name": "frame_001.jpg",
+ *     "embeddings": "[0.1, 0.4, ...]",
+ *     "classification": "stop_sign",
+ *     "timestamp_ms": 1715027100000,
+ *     "lat": 37.889,
+ *     "lon": -122.093
  *   }
  * ]
  *
@@ -65,9 +43,9 @@ function parseTimestampFromFilename(filename: string): number {
  *
  * @example
  * // Error response (500 Internal Server Error):
- * { "error": "Failed to read embeddings cache." }
+ * { "error": "Failed to read embeddings." }
  */
-router.get('/', (req: Request, res: Response) => {
+router.get('/', async (req: Request, res: Response) => {
   const since = parseInt(req.query.since as string) || 0;
   const until = parseInt(req.query.until as string) || Infinity;
 
@@ -90,44 +68,36 @@ router.get('/', (req: Request, res: Response) => {
   }
 
   try {
-    if (!fs.existsSync(EMBEDDINGS_CACHE_DIR)) {
-      return res.json([]);
+    const repo = getAppDataSource().getRepository(Embeddings);
+
+    const qb = repo.createQueryBuilder('e').orderBy('e.timestamp', 'ASC');
+
+    if (since > 0) {
+      qb.andWhere('e.timestamp >= :since', { since });
+    }
+    if (isFinite(until)) {
+      qb.andWhere('e.timestamp <= :until', { until });
     }
 
-    const entries = fs.readdirSync(EMBEDDINGS_CACHE_DIR);
+    const rows = await qb.getMany();
 
-    const matched: { filename: string; timestamp_ms: number; data: unknown }[] =
-      [];
+    // Use 'timestamp_ms' as the canonical timestamp key.
+    const result = rows.map(row => ({
+      id: row.id,
+      model_name: row.modelName,
+      model_version: row.modelVersion,
+      image_name: row.imageName,
+      embeddings: JSON.parse(row.embeddings || '[]'),
+      classification: row.classification,
+      timestamp_ms: row.timestamp,
+      lat: row.lat,
+      lon: row.lon,
+    }));
 
-    for (const entry of entries) {
-      if (!entry.endsWith('.json')) continue;
-
-      const ts = parseTimestampFromFilename(entry);
-      if (isNaN(ts)) continue;
-
-      if (since !== undefined && ts < since) continue;
-      if (until !== undefined && ts > until) continue;
-
-      const filePath = path.join(EMBEDDINGS_CACHE_DIR, entry);
-      try {
-        const raw = fs.readFileSync(filePath, 'utf8');
-        const data = JSON.parse(raw);
-        matched.push({ filename: entry, timestamp_ms: ts, data });
-      } catch (parseErr) {
-        console.error(
-          `embeddings: skipping unreadable file ${entry}:`,
-          parseErr,
-        );
-      }
-    }
-
-    // Sort ascending by timestamp
-    matched.sort((a, b) => a.timestamp_ms - b.timestamp_ms);
-
-    return res.json(matched);
+    return res.json(result);
   } catch (err) {
     console.error('embeddings GET / error:', err);
-    return res.status(500).json({ error: 'Failed to read embeddings cache.' });
+    return res.status(500).json({ error: 'Failed to read embeddings.' });
   }
 });
 

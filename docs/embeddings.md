@@ -1,14 +1,6 @@
 # Embeddings API
 
-This module defines the Embeddings router for handling API endpoints that serve JSON embedding files stored on the device.
-
-Embedding files are cached on-device at `/data/embeddings-cache` and follow the naming convention:
-
-```
-<unix_timestamp_ms>_<lat>_<lon>.json
-```
-
-The leading numeric portion of each filename is used as the timestamp for filtering.
+Endpoints for querying embeddings recorded on the device.
 
 ## Endpoints
 
@@ -16,45 +8,36 @@ The leading numeric portion of each filename is used as the timestamp for filter
 
 ### GET `/embeddings`
 
-Returns the parsed contents of all `.json` embedding files whose filename timestamp falls within the given time range.
+Returns embedding records whose `timestamp` falls within the given time range, sorted ascending by `timestamp_ms`. If no range is provided, all records are returned.
 
 #### Query Parameters
 
-- `since` (optional, number): Unix timestamp in milliseconds (inclusive). Only files with a timestamp ≥ `since` are returned.
-- `until` (optional, number): Unix timestamp in milliseconds (inclusive). Only files with a timestamp ≤ `until` are returned.
-
-If both are provided, results are filtered between `since` and `until`. If only one is provided, filtering is applied accordingly. If neither is provided, all files are returned (up to 5000 most-recent).
-
-Results are sorted **ascending by timestamp**.
+| Parameter | Type   | Required | Description                                                      |
+| --------- | ------ | -------- | ---------------------------------------------------------------- |
+| `since`   | number | No       | Unix timestamp in milliseconds (inclusive lower bound).          |
+| `until`   | number | No       | Unix timestamp in milliseconds (inclusive upper bound).          |
 
 #### Response
 
-**Success (200 OK):**
-
-Returns a JSON array of embedding objects:
+**200 OK** — array of embedding objects:
 
 ```json
 [
   {
-    "filename": "1715027100000_37.89110258625621_-122.12557952232824.json",
+    "id": 1,
+    "model_name": "sign-classifier",
+    "model_version": "1.0.0",
+    "image_name": "frame_001.jpg",
+    "embeddings": "[0.1, 0.4, 0.02, ...]",
+    "classification": "stop_sign",
     "timestamp_ms": 1715027100000,
-    "data": {  
-        "lat": 37.89110258625621,
-        "lon": -122.12557952232824,
-        "embedding": [
-            0.014293870888650417,
-            0,
-            0.04968005418777466,
-            0.028542038053274155,
-            0.00799245573580265,
-            ...
-        ]
-    }
+    "lat": 37.889,
+    "lon": -122.093
   }
 ]
 ```
 
-**Empty response (200 OK) — no files match or directory does not exist:**
+**200 OK** — empty array if no records match:
 
 ```json
 []
@@ -62,37 +45,37 @@ Returns a JSON array of embedding objects:
 
 #### Response Object Fields
 
-| Field       | Type   | Description                                              |
-| ----------- | ------ | -------------------------------------------------------- |
-| `filename`  | string | Original filename from the cache directory               |
-| `timestamp` | number | Unix timestamp (ms) parsed from the filename             |
-| `data`      | object | Parsed JSON contents of the embedding file               |
+| Field            | Type          | Description                                       |
+| ---------------- | ------------- | ------------------------------------------------- |
+| `id`             | number        | Record ID.                                        |
+| `model_name`     | string \| null | Name of the model that produced the embedding.   |
+| `model_version`  | string \| null | Version of the model.                            |
+| `image_name`     | string \| null | Name of the source image frame.                  |
+| `embeddings`     | string \| null | JSON-encoded embedding vector.                   |
+| `classification` | string \| null | Predicted class label.                           |
+| `timestamp_ms`   | number \| null | Unix timestamp in milliseconds.                  |
+| `lat`            | number \| null | Latitude at time of capture.                     |
+| `lon`            | number \| null | Longitude at time of capture.                    |
 
 #### Error Responses
 
-**400 Bad Request — invalid `since`:**
+**400 Bad Request** — `since` or `until` is negative:
 
 ```json
 { "error": "Invalid 'since' parameter – must be a non-negative integer." }
 ```
 
-**400 Bad Request — invalid `until`:**
+**400 Bad Request** — `since` is later than `until`:
 
 ```json
-{ "error": "Invalid 'until' parameter – must be a non-negative integer." }
+{ "error": "'since' parameter must be earlier than 'until'" }
 ```
 
 **500 Internal Server Error:**
 
 ```json
-{ "error": "Failed to read embeddings cache." }
+{ "error": "Failed to read embeddings." }
 ```
-
-#### Notes
-
-- Files that cannot be read or parsed as valid JSON are silently skipped with a server-side log.
-- Files whose names do not begin with a numeric timestamp are ignored.
-- Non-`.json` files in the cache directory are always ignored.
 
 ## Examples
 
@@ -100,7 +83,7 @@ Returns a JSON array of embedding objects:
 GET /embeddings
 ```
 
-Returns all embedding files (up to 5000), sorted oldest-first.
+Returns all embedding records, sorted oldest-first.
 
 ---
 
@@ -108,7 +91,7 @@ Returns all embedding files (up to 5000), sorted oldest-first.
 GET /embeddings?since=1715027100000&until=1716034612300
 ```
 
-Returns only embeddings whose filename timestamp falls between the two values (inclusive).
+Returns only records whose timestamp falls between the two values (inclusive).
 
 ---
 
@@ -116,6 +99,4 @@ Returns only embeddings whose filename timestamp falls between the two values (i
 GET /embeddings?since=1715027100000
 ```
 
-Returns all embeddings with a timestamp at or after `1715027100000`.
-
----
+Returns all records with a timestamp at or after `1715027100000`.

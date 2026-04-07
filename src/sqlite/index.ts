@@ -37,6 +37,7 @@ import { LandmarkProxyState } from '../../src/entities/entities/LandmarkProxySta
 import { GatewayRequests } from '../../src/entities/entities/GatewayRequests';
 import { GatewayResponses } from '../../src/entities/entities/GatewayResponses';
 import { GatewayVideo } from '../../src/entities/entities/GatewayVideo';
+import { Embeddings } from '../../src/entities/entities/Embeddings';
 import { LegacySchema1767211576658 } from 'migrations/1767211576658-LegacySchema';
 import { LegacySchemaAlterCommands1767212795570 } from 'migrations/1767212795570-LegacySchemaAlterCommands';
 import { AddPluginStats1767832627209 } from 'migrations/1767832627209-AddPluginStats';
@@ -106,6 +107,7 @@ export const initializeDataSource = async (
       GatewayRequests,
       GatewayResponses,
       GatewayVideo,
+      Embeddings,
     ],
   });
   await appDataSource.initialize();
