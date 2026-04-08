@@ -216,6 +216,8 @@ The bounding box is defined by four numeric coordinates: x1, x2, y1, and y2.
 
 ```json
 {
+  "width": 1920,
+  "height": 1080,
   "boundingBox": {
     "x1": 123.456,
     "x2": 789.012,
@@ -235,6 +237,8 @@ The bounding box is defined by four numeric coordinates: x1, x2, y1, and y2.
 
 | Field         | Type   | Description                                      |
 | ------------- | ------ | ------------------------------------------------ |
+| `width`       | number | Width of the image in pixels                     |
+| `height`      | number | Height of the image in pixels                    |
 | `boundingBox` | object | Bounding box coordinates (x1, x2, y1, y2)       |
 | `chip_id`     | number | Observation ID for the chip                      |
 | `confidence`  | number | Detection confidence score (0.0 - 1.0)          |

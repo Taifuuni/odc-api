@@ -63,6 +63,7 @@ import type {
   Polygon,
   MultiPolygon,
 } from 'geojson';
+import { imageSize } from 'image-size';
 
 import { existsSync, mkdirSync, readFileSync, createReadStream } from 'fs';
 import { basename, join } from 'path';
@@ -608,6 +609,8 @@ router.get('/images/:id', async (req, res) => {
  * @example
  * // Success response (200 OK):
  * {
+ *   "width": 1920,
+ *   "height": 1080,
  *   "boundingBox": {
  *     "x1": 123.456,
  *     "x2": 789.012,
@@ -655,9 +658,20 @@ router.get('/boundingBox/:id', async (req, res) => {
     }
 
     const lastObservation = observationInfos[observationInfos.length - 1];
+    let imageWidth = 0;
+    let imageHeight = 0;
+    try {
+      const dimensions = imageSize(lastObservation.filePath);
+      imageWidth = dimensions.width || 0;
+      imageHeight = dimensions.height || 0;
+    } catch (err) {
+      console.error('Error getting dimensions of image');
+    }
     const { x1, x2, y1, y2, confidence, ts, cam_lat, cam_lon, cam_heading } =
       lastObservation.observation;
     res.send({
+      width: imageWidth,
+      height: imageHeight,
       boundingBox: { x1, x2, y1, y2 },
       chip_id: lastObservation.chipId,
       confidence,

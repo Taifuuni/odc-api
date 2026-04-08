@@ -48,6 +48,10 @@ jest.mock('util/trackForLogging', () => ({
   trackForLogging: jest.fn((req, res, next) => next()),
 }));
 
+jest.mock('image-size', () => ({
+  imageSize: jest.fn().mockReturnValue({ width: 1920, height: 1080 }),
+}));
+
 // Mock Turf modules if necessary, or let them run as actuals if they are pure logic
 // For now, we assume they can run unmodified as they are utility libraries
 
@@ -56,6 +60,7 @@ import * as sqliteLandmarks from 'sqlite/landmarks';
 import { Jimp } from 'jimp';
 import { proxyFetch } from 'util/api';
 import { isPrivateLocation } from 'util/privacy';
+import imageSize from 'image-size';
 
 const fetchObservationsByLandmarkId =
   sqliteLandmarks.fetchObservationsByLandmarkId as jest.Mock;
@@ -351,6 +356,8 @@ describe('landmarks routes – last image/chip behavior', () => {
 
       expect(res.status).toBe(200);
       expect(res.body).toEqual({
+        width: 1920,
+        height: 1080,
         boundingBox: { x1: 10, x2: 20, y1: 10, y2: 20 },
         chip_id: 2,
         confidence: 0.95,
