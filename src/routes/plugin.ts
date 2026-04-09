@@ -4,7 +4,7 @@ import { clearGnssAuth } from 'util/gnssAuth';
 import { getConfig, setConfig } from 'sqlite/config';
 import { getPluginState, PluginState, setPluginState } from 'sqlite/plugins';
 import { Instrumentation } from 'util/instrumentation';
-import { callHmApi } from 'util/api';
+import { callHmApiWithGateway } from 'util/api';
 
 const router = Router();
 
@@ -148,7 +148,7 @@ router.get('/secrets/:pluginName', async (req: Request, res: Response) => {
   }
 
   try {
-    const response = await callHmApi(
+    const response = await callHmApiWithGateway(
       `/plugins/${pluginName}/secrets`,
       { method: 'GET' },
       true,
@@ -198,7 +198,7 @@ router.post(
     }
 
     try {
-      const response = await callHmApi(
+      const response = await callHmApiWithGateway(
         `/plugins/${pluginName}/video-events`,
         {
           method: 'POST',
