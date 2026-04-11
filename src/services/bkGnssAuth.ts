@@ -9,12 +9,13 @@ import {
 } from './getFrameKmsService';
 
 import {
-  isBKEnabledAndLteDevice,
   clearGnssAuth,
   extractCookieFromResponse,
+  getCookieSource,
+  CookieSource,
 } from 'util/gnssAuth';
 import { callHmApi } from 'util/api';
-import { isLTEHealthy } from 'util/lte';
+import { isInternetHealthy } from 'util/lte';
 import { getGnssAuthCredentials } from 'sqlite/gnss_auth';
 import { getFleetId } from 'util/bkutils';
 
@@ -82,18 +83,16 @@ export const BkGnssAuthService: IService = {
     if (!busy) {
       try {
         busy = true;
-        if (!(await isLTEHealthy())) {
-          console.log('BK GNSS Auth - LTE is not healthy');
+        if (!(await isInternetHealthy())) {
+          console.log('BK GNSS Auth - Internet is not healthy');
           return;
         }
-
-        const beekeeperEnabled = await isBKEnabledAndLteDevice();
-        console.log('BK GNSS Auth - Beekeeper enabled:', beekeeperEnabled);
-        if (!beekeeperEnabled) {
-          console.log('BK GNSS Auth - Beekeeper plugin not enabled');
+        if ((await getCookieSource()) !== CookieSource.GNSS_USER) {
+          console.log(
+            'BK GNSS Auth - Cookie source is not GNSS_USER, skipping GNSS authentication',
+          );
           return;
         }
-
         const fleetIdResponse = await getFleetId();
         if (fleetIdResponse && fleetIdResponse.fleetId === null) {
           console.log(

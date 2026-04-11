@@ -1,13 +1,19 @@
 import { IService } from '../types';
 import { isInternetHealthy, isLTEHealthy } from 'util/lte';
-import { getAuthCookie, passCookieToStorage } from './getFrameKmsService';
+import {
+  getAuthCookie,
+  passCookieToStorage,
+  passUserInfoToStorage,
+} from './getFrameKmsService';
 import { callHmApi } from 'util/api';
 
 import {
-  isBKEnabledAndLteDevice,
+  CookieSource,
   extractCookieFromResponse,
+  getCookieSource,
 } from 'util/gnssAuth';
 import { getGnssAuthCredentials } from 'sqlite/gnss_auth';
+import { isBkForAllEnabled } from './autoEnableBk';
 
 export const authenticateWithHivemapper = async (cookie: string) => {
   const fetchRes = await callHmApi(
@@ -54,15 +60,22 @@ export const LteGnssAuthService: IService = {
     try {
       busy = true;
 
+      // Master flag gate: the app/wallet auth flow is the new "BK for all"
+      // path. When the master flag is off the device stays on the legacy
+      // BkGnssAuthService path, which handles LTE fleet devices as before.
+      if (!isBkForAllEnabled()) {
+        return;
+      }
+
       if (!(await isInternetHealthy())) {
         console.log('App GNSS Auth - LTE is not healthy');
         return;
       }
 
-      const beekeeperEnabled = await isBKEnabledAndLteDevice();
-      if (beekeeperEnabled) {
+      const cookieSource = await getCookieSource();
+      if (cookieSource !== CookieSource.APP_USER) {
         console.log(
-          'App GNSS Auth - Skipping cookie check because Beekeeper is enabled',
+          'App GNSS Auth - Cookie source is not app user, skipping authentication',
         );
         return;
       }
@@ -99,6 +112,18 @@ export const LteGnssAuthService: IService = {
           console.log(
             'App GNSS Auth - Successfully registered current cookie with Hivemapper',
           );
+          //Get User info
+          const fetchRes = await callHmApi('/companion/session', {
+            method: 'GET',
+            headers: {
+              Cookie: currentCookie,
+            },
+          });
+          if (fetchRes.status === 200) {
+            const fetchJson: any = await fetchRes.json();
+            await passUserInfoToStorage(JSON.stringify(fetchJson));
+            return;
+          }
         } else {
           console.error(
             'App GNSS Auth - Failed to register current cookie with Hivemapper:',
@@ -142,6 +167,19 @@ export const LteGnssAuthService: IService = {
       );
       const cookie = extractCookieFromResponse(result);
       await passCookieToStorage(cookie);
+
+      //Get User info
+      const fetchRes = await callHmApi('/companion/session', {
+        method: 'GET',
+        headers: {
+          Cookie: cookie,
+        },
+      });
+      if (fetchRes.status === 200) {
+        const fetchJson: any = await fetchRes.json();
+        await passUserInfoToStorage(JSON.stringify(fetchJson));
+        return;
+      }
     } finally {
       busy = false;
     }

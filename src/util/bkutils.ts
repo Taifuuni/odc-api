@@ -1,7 +1,10 @@
 import { FrameKmUploadMode } from 'types/motionModel';
-import fetch, { FetchError } from 'node-fetch';
+import fetch from 'node-fetch';
 
 const BK_PLUGIN_ADDRESS = 'http://127.0.0.1:8000';
+
+export const WAS_BK_AUTO_ENABLED_CONFIG_KEY = 'wasBKAutoEnabled';
+export const USER_DISABLED_BK_AFTER_AUTO_ENABLED_CONFIG_KEY = 'userDisabledBK';
 
 export const sendUploadModeToBK = async (
   uploadMode: FrameKmUploadMode,

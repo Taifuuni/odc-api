@@ -275,3 +275,45 @@ export const fetchGnssConciseRecordForId = async (
     });
   });
 };
+
+export const fetchLocationForUTCTimestamp = async (
+  utcTimestamp: string, // Given in ISO format example: '2025-02-03 19:13:07.311820214'
+  sessionId: string,
+): Promise<GnssConciseRecord[]> => {
+  const query = `
+    SELECT * FROM gnss
+    WHERE
+      ABS(
+        (strftime('%s', utc_time) * 1000 + SUBSTR(utc_time, 21, 3)) -
+        (strftime('%s', ?) * 1000 + SUBSTR(?, 21, 3))
+      ) <= 500
+      AND latitude != 0
+      AND longitude != 0
+      AND speed > 0
+      AND time_resolved = 1
+      AND gnss_fix_ok = 1
+      AND eph < 10
+      AND session = ?
+    ORDER BY ABS(
+      (strftime('%s', utc_time) * 1000 + SUBSTR(utc_time, 21, 3)) -
+      (strftime('%s', ?) * 1000 + SUBSTR(?, 21, 3))
+    )
+    LIMIT 1;
+  `;
+  const db = await getFusionDb();
+
+  return new Promise((resolve, reject) => {
+    db.get(
+      query,
+      [utcTimestamp, utcTimestamp, sessionId, utcTimestamp, utcTimestamp],
+      (err: unknown, row: GnssConciseRecord | undefined) => {
+        if (err) {
+          console.error(err);
+          reject([]);
+        } else {
+          resolve(row ? [row] : []);
+        }
+      },
+    );
+  });
+};

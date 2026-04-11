@@ -5,6 +5,7 @@ import {
   fetchLastValidGnssConciseRecordsAfter,
   fetchLatestValidGnssConciseRecordForSession,
   fetchLocationForTimestamp,
+  fetchLocationForUTCTimestamp,
   fetchLocationsForInterval,
   fetchLocationsForUtcTimeInterval,
 } from 'sqlite/gnssConcise';
@@ -63,6 +64,26 @@ router.get('/validLocationForTimestamp', async (req, res) => {
 
     const rows = await fetchLocationForTimestamp(
       timestamp as string,
+      sessionId as string,
+    );
+    res.send(rows);
+  } catch (error) {
+    res.status(500).send({ error });
+  }
+});
+
+router.get('/validLocationForUTCTimestamp', async (req, res) => {
+  const { utcTimestamp, sessionId } = req.query;
+
+  try {
+    if (!utcTimestamp || !sessionId) {
+      return res
+        .status(400)
+        .send({ error: 'UTC timestamp or session id is missing' });
+    }
+
+    const rows = await fetchLocationForUTCTimestamp(
+      utcTimestamp as string,
       sessionId as string,
     );
     res.send(rows);

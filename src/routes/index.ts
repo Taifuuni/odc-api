@@ -6,6 +6,7 @@ import {
   getAuthCookie,
   getLTEDebugInfo,
   getLTEUploadStatus,
+  passUserInfoToStorage,
 } from 'services/getFrameKmsService';
 import { exec, execSync, spawn } from 'child_process';
 
@@ -80,12 +81,11 @@ import {
   UPLOADS_BY_MINUTE,
   UPLOADS_BY_WEEK,
 } from 'sqlite/stats';
-import { isBKEnabledAndLteDevice } from 'util/gnssAuth';
-import { BASE_URL, getLTEServiceStatus } from 'util/lte';
+import { CookieSource, getCookieSource } from 'util/gnssAuth';
+import { getLTEServiceStatus } from 'util/lte';
 import { getLTEFirmwareUpdateStatus } from 'services/lteFirmwareUpdateService';
 import { callHmApi } from 'util/api';
 import { getLteDataUsageHourly } from 'util/dataUsage';
-import { trackForLogging } from 'util/trackForLogging';
 import { saveUserConfig } from 'services/getUserConfigService';
 
 const router = Router();
@@ -409,7 +409,7 @@ router.get('/auth', async (req: Request, res: Response) => {
     return;
   }
 
-  if (await isBKEnabledAndLteDevice()) {
+  if ((await getCookieSource()) !== CookieSource.APP_USER) {
     res
       .status(403)
       .json({ error: 'Beekeeper is enabled, cannot overwrite cookie' });
@@ -428,6 +428,7 @@ router.get('/auth', async (req: Request, res: Response) => {
     await passCookieToStorage(cookie);
     const fetchJson: any = await fetchRes.json();
     console.log('Username is', fetchJson?.username || 'unknown');
+    await passUserInfoToStorage(JSON.stringify(fetchJson));
     res.json(fetchJson);
     return;
   }

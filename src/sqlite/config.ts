@@ -11,7 +11,7 @@ import { LTE_INTERFACE_NAME } from 'util/lte';
 import { Config } from '../entities/entities/Config';
 import { In } from 'typeorm';
 import { sendUploadModeToBK } from 'util/bkutils';
-import { isBKEnabledAndLteDevice } from 'util/gnssAuth';
+import { isBKEnabled } from 'util/gnssAuth';
 
 export const DEFAULT_TRIP_TRIM_DISTANCE = 100;
 export const DEFAULT_TRIM_DISTANCE_FROM_SERVER_KEY =
@@ -104,7 +104,7 @@ export const initializeUploadMode = async (): Promise<void> => {
     }
   }
 
-  if (await isBKEnabledAndLteDevice()) {
+  if (await isBKEnabled()) {
     const success = await sendUploadModeToBK(uploadMode);
     if (!success) {
       console.error('Failed to send upload mode to BK');

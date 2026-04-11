@@ -7,7 +7,6 @@ import {
 import { canSwitchtoWifiClient } from 'util/wifiClient/wifiClientStatusHelpers';
 import { associatedWithAccessPoint } from 'util/wifiClient/wifiClientConnection';
 import { wifiClientManager } from 'util/wifiClient/wifiClientClass';
-import { isBKEnabledAndLteDevice } from 'util/gnssAuth';
 import { WIFI_CLIENT_SETTINGS_KEY } from 'types/wifiClient';
 
 export const WIFI_CLIENT_INTERFACE_NAME = 'wlp1s0f1';
@@ -31,16 +30,6 @@ export const WifiClientService: IService = {
 
       if (!(await canSwitchtoWifiClient())) {
         console.log('Cannot switch to WiFi client mode');
-        if (await associatedWithAccessPoint()) {
-          // In case LTE was just enabled
-          console.log('Disabling WiFi client');
-          await killWifiClient();
-        }
-        return;
-      }
-
-      if (await isBKEnabledAndLteDevice()) {
-        console.log('Wifi client is not supported on BK-enabled devices');
         if (await associatedWithAccessPoint()) {
           // In case LTE was just enabled
           console.log('Disabling WiFi client');

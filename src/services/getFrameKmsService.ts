@@ -12,7 +12,6 @@ import fetch, { FetchError } from 'node-fetch';
 import path from 'path';
 import { getAsync, getDb, runAsync } from 'sqlite';
 import { Database } from 'sqlite3';
-import https from 'https';
 import { IService } from '../types';
 import {
   LAST_KNOWN_LAT,

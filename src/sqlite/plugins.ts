@@ -129,3 +129,18 @@ export const getAllEnabledNonBeekeeperPlugins = async () => {
     (await getAllPluginsForState(PluginState.ENABLED)) || [];
   return enabledPlugins.filter((p: string) => p !== BEEKEEPER_PLUGIN);
 };
+
+export const disableAllPlugins = async (): Promise<void> => {
+  const plugins = await getAllPlugins();
+  if (plugins) {
+    for (const { plugin, state } of plugins) {
+      try {
+        console.log(`Disabling plugin: ${plugin} with current state: ${state}`);
+        await setPluginState(plugin, PluginState.DISABLED);
+        await stopPlugin(plugin);
+      } catch (error) {
+        console.error(`Error disabling plugin ${plugin}:`, error);
+      }
+    }
+  }
+};

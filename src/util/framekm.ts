@@ -38,7 +38,7 @@ import { FrameKM } from 'types/sqlite';
 import { getLatestGnssTime } from './lock';
 import { ICameraFile, PackagingError } from 'types';
 import { distance } from 'util/geomath';
-import { isBKEnabledAndLteDevice } from 'util/gnssAuth';
+import { CookieSource, getCookieSource } from 'util/gnssAuth';
 import { anyPrivateZones, isPrivateLocation } from './privacy';
 
 export const MAX_PER_FRAME_BYTES = 2 * 1000 * 1000;
@@ -358,7 +358,8 @@ export const getMetadataFiles = async (): Promise<ICameraFile[]> => {
   try {
     // New app versions support beekeeper uploads. We will know if it's a new app if
     // the beekeeper/info endpoint was used
-    if ((await isBKEnabledAndLteDevice()) && !infoEndpointWasUsed) {
+    const cookieSource = await getCookieSource();
+    if (cookieSource !== CookieSource.APP_USER && !infoEndpointWasUsed) {
       return [];
     }
 

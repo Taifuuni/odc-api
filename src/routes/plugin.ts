@@ -2,8 +2,17 @@ import { BEEKEEPER_PLUGIN } from 'config/bee';
 import { Request, Response, Router } from 'express';
 import { clearGnssAuth } from 'util/gnssAuth';
 import { getConfig, setConfig } from 'sqlite/config';
-import { getPluginState, PluginState, setPluginState } from 'sqlite/plugins';
+import {
+  disableAllPlugins,
+  getPluginState,
+  PluginState,
+  setPluginState,
+} from 'sqlite/plugins';
 import { Instrumentation } from 'util/instrumentation';
+import {
+  USER_DISABLED_BK_AFTER_AUTO_ENABLED_CONFIG_KEY,
+  WAS_BK_AUTO_ENABLED_CONFIG_KEY,
+} from 'util/bkutils';
 import { callHmApiWithGateway } from 'util/api';
 
 const router = Router();
@@ -56,6 +65,17 @@ router.post(
     const plugin = req.body.plugin;
     const result = await setPluginState(plugin, PluginState.DISABLED);
     if (plugin === BEEKEEPER_PLUGIN) {
+      const wasBKAutoEnabled =
+        (await getConfig(WAS_BK_AUTO_ENABLED_CONFIG_KEY)) ?? false;
+      if (wasBKAutoEnabled) {
+        await setConfig(USER_DISABLED_BK_AFTER_AUTO_ENABLED_CONFIG_KEY, true);
+        Instrumentation.add({
+          event: 'DashcamAutoBkDisabledByUser',
+          message: JSON.stringify({
+            message: 'Beekeeper plugin disabled by user',
+          }),
+        });
+      }
       await clearGnssAuth();
       Instrumentation.add({
         event: 'DashcamBKPluginStatus',
@@ -179,6 +199,17 @@ router.get('/secrets/:pluginName', async (req: Request, res: Response) => {
     res
       .status(502)
       .json({ error: 'Failed to fetch plugin secrets from upstream' });
+  }
+});
+
+router.get('/stopPlugins', async (req, res) => {
+  try {
+    await disableAllPlugins();
+    res.send({
+      done: true,
+    });
+  } catch (error) {
+    res.status(500).send({ error });
   }
 });
 

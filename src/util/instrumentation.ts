@@ -101,6 +101,8 @@ const VALID_DASHCAM_EVENTS = new Set([
   'DashcamWifiClientResetError',
   'DashcamProxyMetrics',
   'DashcamObjDetectionConfidenceStats',
+  'DashcamBkAutoEnabled',
+  'DashcamAutoBkDisabledByUser',
 ]);
 
 export class InstrumentationClass {

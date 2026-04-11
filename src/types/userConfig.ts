@@ -9,6 +9,8 @@ export interface UserConfig {
     hash: string;
   };
   plugins?: PluginConfig[];
+  enableBkForAll?: boolean | string;
+  enableBkCountryGating?: boolean | string;
 }
 
 export interface UserConfigUpdateListener {

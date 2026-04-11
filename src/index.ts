@@ -77,6 +77,10 @@ import { PluginStatsUploadService } from 'services/pluginStatsUploadService';
 import 'reflect-metadata';
 import { HeartBeatLocationService } from 'services/heartBeatLocation';
 import { CleanupGatewayService } from 'services/cleanupGatewayService';
+import {
+  AutoEnableBkService,
+  autoEnableBkOnUserConfigUpdated,
+} from 'services/autoEnableBk';
 
 export async function initAppServer(): Promise<Application> {
   const app: Application = express();
@@ -182,6 +186,7 @@ export async function initAppServer(): Promise<Application> {
       pluginOnUserConfigUpdated,
       getFrameKmServiceOnUserConfigUpdated,
       pluginUpdateServiceOnUserConfigUpdated,
+      autoEnableBkOnUserConfigUpdated,
     ]);
     await bootstrapUserConfigUpdateListeners();
   } catch (e: unknown) {
@@ -228,6 +233,7 @@ export async function initAppServer(): Promise<Application> {
     serviceRunner.add(LandmarkProxyService);
     serviceRunner.add(HeartBeatLocationService);
     serviceRunner.add(CleanupGatewayService);
+    serviceRunner.add(AutoEnableBkService);
 
     // Map AI v2 hosts motion model and frame selection via Sensor Fusion + Map AI redis communication
     // MotionModelController();

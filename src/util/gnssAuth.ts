@@ -1,4 +1,3 @@
-import { isWifiDevice } from './wifiModel';
 import { getAllPluginsForState, PluginState } from 'sqlite/plugins';
 import { BEEKEEPER_PLUGIN } from 'config/bee';
 import {
@@ -7,12 +6,15 @@ import {
   passUserInfoToStorage,
 } from 'services/getFrameKmsService';
 import { Response } from 'node-fetch';
+import { getConfig } from 'sqlite/config';
+import { WAS_BK_AUTO_ENABLED_CONFIG_KEY } from './bkutils';
 
-export const isBKEnabledAndLteDevice = async () => {
-  if (await isWifiDevice()) {
-    //If the device is a wifi device, we don't need to check for Beekeeper plugin always let app's username upload fkms
-    return false;
-  }
+export enum CookieSource {
+  APP_USER = 'app_user',
+  GNSS_USER = 'gnss_user',
+}
+
+export const isBKEnabled = async () => {
   const pluginEnabled =
     (await getAllPluginsForState(PluginState.ENABLED)) || [];
   console.log('Enabled plugins:', pluginEnabled);
@@ -37,4 +39,31 @@ export const extractCookieFromResponse = (response: Response) => {
     return match[1].replace(/"/g, ''); // remove any quotes
   }
   return '';
+};
+
+export const getCookieSource = async (): Promise<CookieSource> => {
+  const wasBKAutoEnabled =
+    (await getConfig(WAS_BK_AUTO_ENABLED_CONFIG_KEY)) ?? false;
+  const currentbkState = await isBKEnabled();
+
+  console.log(
+    `getCookieSource - wasBKAutoEnabled: ${wasBKAutoEnabled}, currentbkState: ${currentbkState}`,
+  );
+
+  // Once auto-enabled, always app_user — the user owns their wallet identity
+  // regardless of whether they disable/re-enable BK
+  if (wasBKAutoEnabled === true) {
+    console.log('BK was auto-enabled, cookie source is APP_USER');
+    return CookieSource.APP_USER;
+  }
+
+  // BK running but was never auto-enabled = fleet device (gnss_user)
+  if (currentbkState === true) {
+    console.log('BK is running, not auto-enabled, cookie source is GNSS_USER');
+    return CookieSource.GNSS_USER;
+  }
+
+  // Default to app user
+  console.log('BK is not running, cookie source is APP_USER');
+  return CookieSource.APP_USER;
 };

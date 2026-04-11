@@ -65,6 +65,11 @@ import {
 import { createHash } from 'crypto';
 import { getUploadMode, isLTEHealthy } from './lte';
 import { bandwidthLimitExceeded } from './forward';
+import { getCookieSource, isBKEnabled } from './gnssAuth';
+import {
+  USER_DISABLED_BK_AFTER_AUTO_ENABLED_CONFIG_KEY,
+  WAS_BK_AUTO_ENABLED_CONFIG_KEY,
+} from './bkutils';
 
 const asyncExec = promisify(exec);
 
@@ -886,6 +891,12 @@ export async function getOdcApiState() {
     pluginsDevMode: await getConfig(PLUGIN_DEV_MODE_KEY),
     pausePluginUpdates: await getConfig(PAUSE_PLUGIN_UPDATES_KEY),
     proxyBandwidthExceeded: bandwidthLimitExceeded(),
+    authSource: await getCookieSource(),
+    currentBkState: await isBKEnabled(),
+    wasBkAutoEnabled: await getConfig(WAS_BK_AUTO_ENABLED_CONFIG_KEY),
+    userDisabledBK: await getConfig(
+      USER_DISABLED_BK_AFTER_AUTO_ENABLED_CONFIG_KEY,
+    ),
   };
 }
 
