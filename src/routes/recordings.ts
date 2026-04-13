@@ -116,23 +116,24 @@ router.get(
     }
 
     const files = await glob('*.{h264,mp4}', { cwd: VIDEO_PATH });
-    const matchingFiles: string[] = [];
+    const matchingFiles: { filepath: string; timestamp_ms: number }[] = [];
 
     for (const file of files) {
       const timestamp = parseInt(file.split('.')[0]);
       if (timestamp >= start && timestamp <= end) {
         const filePath = path.join(VIDEO_PATH, file);
-        matchingFiles.push(filePath);
+        matchingFiles.push({ filepath: filePath, timestamp_ms: timestamp });
       }
     }
 
-    matchingFiles.sort((a, b) => {
-      const tsA = parseInt(path.basename(a).split('.')[0]);
-      const tsB = parseInt(path.basename(b).split('.')[0]);
-      return tsA - tsB;
-    });
+    matchingFiles.sort((a, b) => a.timestamp_ms - b.timestamp_ms);
 
-    res.send({ files: matchingFiles });
+    res.send({
+      // string filepaths for backwards compatibility
+      files: matchingFiles.map(f => f.filepath),
+      // structured objects with timestamp_ms
+      videos: matchingFiles,
+    });
   },
 );
 
