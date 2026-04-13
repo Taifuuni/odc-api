@@ -158,6 +158,7 @@ router.post('/setPausePluginUpdates', async (req: Request, res: Response) => {
 });
 
 const VALID_PLUGIN_NAME = /^[a-zA-Z0-9_-]+$/;
+const VALID_KEY_NAME = /^[a-zA-Z0-9_-]+$/;
 
 router.get('/secrets/:pluginName', async (req: Request, res: Response) => {
   const { pluginName } = req.params;
@@ -251,6 +252,44 @@ router.post(
       res
         .status(502)
         .json({ error: 'Failed to forward video event to upstream' });
+    }
+  },
+);
+
+router.get(
+  '/dataStore/:pluginName/:dataKey',
+  async (req: Request, res: Response) => {
+    const { pluginName, dataKey } = req.params;
+
+    if (!VALID_PLUGIN_NAME.test(pluginName)) {
+      res.status(400).json({ error: 'Invalid pluginName' });
+      return;
+    }
+
+    if (!VALID_KEY_NAME.test(dataKey)) {
+      res.status(400).json({ error: 'Invalid dataKey' });
+      return;
+    }
+
+    try {
+      const response = await callHmApiWithGateway(
+        `/plugins/${pluginName}/dataStore/${dataKey}`,
+        { method: 'GET' },
+        true,
+      );
+
+      let data: unknown;
+      try {
+        data = await response.json();
+      } catch {
+        data = { status: response.statusText || 'unknown' };
+      }
+      return res.status(response.status).json(data);
+    } catch (e) {
+      console.log(`Error fetching data for plugin ${pluginName}:`, e);
+      return res
+        .status(502)
+        .json({ error: 'Failed to fetch plugin data from upstream' });
     }
   },
 );
