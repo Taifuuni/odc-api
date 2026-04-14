@@ -130,7 +130,7 @@ const updatePlugin = async (plugin: PluginConfig) => {
   console.log('isDev:', isDev);
 
   const pluginUpdateInfoResponse = await fetch(
-    `${pluginCheckUrl}${isDev ? '' : '-prod'}`,
+    `${pluginCheckUrl}?isDev=${isDev}`,
     {
       agent: getAgent(),
     },
