@@ -11,6 +11,7 @@ const PRIORITY_ORDER = [
   'model-zoo',
   'redis-handler',
   'lte-status',
+  'video-capture-plugin',
 ];
 
 router.get('/files', async (req, res) => {
