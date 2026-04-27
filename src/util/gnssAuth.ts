@@ -8,6 +8,7 @@ import {
 import { Response } from 'node-fetch';
 import { getConfig } from 'sqlite/config';
 import { WAS_BK_AUTO_ENABLED_CONFIG_KEY } from './bkutils';
+import { isWifiDevice } from './wifiModel';
 
 export enum CookieSource {
   APP_USER = 'app_user',
@@ -57,7 +58,14 @@ export const getCookieSource = async (): Promise<CookieSource> => {
     return CookieSource.APP_USER;
   }
 
-  // BK running but was never auto-enabled = fleet device (gnss_user)
+  // For WiFi-only dashcams manual BK enable in the app is
+  // the user's consent action, so auth mode stays app_user
+  if (currentbkState === true && (await isWifiDevice())) {
+    console.log('BK running on WiFi device, cookie source is APP_USER');
+    return CookieSource.APP_USER;
+  }
+
+  // BK running on an LTE device without cloud auto-enable = fleet device
   if (currentbkState === true) {
     console.log('BK is running, not auto-enabled, cookie source is GNSS_USER');
     return CookieSource.GNSS_USER;
