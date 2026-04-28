@@ -103,6 +103,7 @@ const VALID_DASHCAM_EVENTS = new Set([
   'DashcamObjDetectionConfidenceStats',
   'DashcamBkAutoEnabled',
   'DashcamAutoBkDisabledByUser',
+  'DashcamVideoDebugInfo',
 ]);
 
 export class InstrumentationClass {
