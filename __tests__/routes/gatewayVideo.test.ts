@@ -100,16 +100,6 @@ describe('gatewayVideo router', () => {
       expect(second.body.id).toBe(first.body.id);
     });
 
-    it('returns 400 when name is missing', async () => {
-      const res = await request(app).post('/add').send({
-        uploadUrl: 'https://upload.example.com/video',
-        filePath: '/tmp/video.mp4',
-      });
-
-      expect(res.status).toBe(400);
-      expect(res.body.error).toBe('name, uploadUrl, and filePath are required');
-    });
-
     it('returns 400 when uploadUrl is missing', async () => {
       const res = await request(app).post('/add').send({
         name: 'test-video',

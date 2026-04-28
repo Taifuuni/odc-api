@@ -16,6 +16,8 @@ const VALID_STATUSES: GatewayVideoStatus[] = [
   GatewayVideoStatus.FAILED,
 ];
 
+export type GatewayVideoHeaders = Record<string, string>;
+
 export const isValidStatus = (status: string): status is GatewayVideoStatus => {
   return VALID_STATUSES.includes(status as GatewayVideoStatus);
 };
@@ -25,6 +27,7 @@ export const addGatewayVideo = async (
   uploadUrl: string,
   filePath: string,
   fileHash: string,
+  headers: GatewayVideoHeaders = {},
 ): Promise<GatewayVideo> => {
   const repo = getAppDataSource().getRepository(GatewayVideo);
 
@@ -36,6 +39,7 @@ export const addGatewayVideo = async (
   const entry = repo.create({
     name,
     uploadUrl,
+    headers: JSON.stringify(headers),
     filePath,
     fileHash,
     status: GatewayVideoStatus.PENDING,

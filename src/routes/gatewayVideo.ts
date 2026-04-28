@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { existsSync } from 'fs';
+import path from 'path';
 import {
   addGatewayVideo,
   getAllGatewayVideos,
@@ -14,10 +15,10 @@ import { getHash } from 'util/index';
 const router = Router();
 
 router.post('/add', async (req, res) => {
-  const { name, uploadUrl, filePath } = req.body;
+  const { name, uploadUrl, filePath, headers } = req.body;
 
   try {
-    if (!name || !uploadUrl || !filePath) {
+    if (!uploadUrl || !filePath) {
       return res
         .status(400)
         .send({ error: 'name, uploadUrl, and filePath are required' });
@@ -28,8 +29,16 @@ router.post('/add', async (req, res) => {
       return res.status(400).send({ error: 'File does not exist' });
     }
 
+    const fileName = path.basename(filePath, path.extname(filePath));
+
     const hashedFile = await getHash(filePath);
-    const entry = await addGatewayVideo(name, uploadUrl, filePath, hashedFile);
+    const entry = await addGatewayVideo(
+      name ?? fileName,
+      uploadUrl,
+      filePath,
+      hashedFile,
+      headers,
+    );
     res.send(entry);
   } catch (error) {
     res.status(500).send({ error });
@@ -44,6 +53,7 @@ router.get('/getPending', async (req, res) => {
     const rows = await getPendingGatewayVideos(since);
     res.send(rows);
   } catch (error) {
+    console.log('getPendingGatewayVideos error', error);
     res.status(500).send({ error });
   }
 });

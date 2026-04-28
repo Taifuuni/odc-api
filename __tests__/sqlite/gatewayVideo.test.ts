@@ -88,6 +88,7 @@ describe('gatewayVideo SQLite functions', () => {
       expect(entry.status).toBe('pending');
       expect(entry.createdAt).toBeGreaterThan(0);
       expect(entry.updatedAt).toBeGreaterThan(0);
+      expect(entry.headers).toBe('{}');
     });
 
     it('returns existing entry when name+uploadUrl+filePath match', async () => {
@@ -334,6 +335,7 @@ describe('gatewayVideo SQLite functions', () => {
           status: GatewayVideoStatus.FAILED,
           createdAt: fourDaysAgo,
           updatedAt: fourDaysAgo,
+          headers: '{}',
         }),
       );
 
@@ -355,6 +357,7 @@ describe('gatewayVideo SQLite functions', () => {
           status: GatewayVideoStatus.PENDING,
           createdAt: fourDaysAgo,
           updatedAt: fourDaysAgo,
+          headers: '{}',
         }),
         repo.create({
           name: 'old-uploading',
@@ -364,6 +367,7 @@ describe('gatewayVideo SQLite functions', () => {
           status: GatewayVideoStatus.UPLOADING,
           createdAt: fourDaysAgo,
           updatedAt: fourDaysAgo,
+          headers: '{}',
         }),
       ]);
 

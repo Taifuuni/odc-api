@@ -11,6 +11,9 @@ export class GatewayVideo {
   @Column('text', { name: 'upload_url' })
   uploadUrl: string;
 
+  @Column('text', { name: 'headers', default: () => "'{}'" })
+  headers: string;
+
   @Column('text', { name: 'file_path' })
   filePath: string;
 

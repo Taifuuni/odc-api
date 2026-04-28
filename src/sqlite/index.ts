@@ -44,7 +44,7 @@ import { AddPluginStats1767832627209 } from 'migrations/1767832627209-AddPluginS
 import { CreateLandmarkProxyState1767220000000 } from 'migrations/1767220000000-CreateLandmarkProxyState';
 import { AddGatewayRequestsResponses1769040391438 } from 'migrations/1769040391438-AddGatewayRequestsResponses';
 import { AddGatewayVideos1769126400000 } from 'migrations/1769126400000-AddGatewayVideos';
-
+import { AddGatewayVideoHeaders1769200000000 } from 'migrations/1769200000000-AddGatewayVideoHeaders';
 import { CLEAN_STATS_TABLE, initializeStatsTable } from './stats';
 import { clearAppProxyTables } from './gateway';
 
@@ -82,6 +82,7 @@ export const initializeDataSource = async (
       CreateLandmarkProxyState1767220000000,
       AddGatewayRequestsResponses1769040391438,
       AddGatewayVideos1769126400000,
+      AddGatewayVideoHeaders1769200000000,
     ],
     entities: [
       Config,
