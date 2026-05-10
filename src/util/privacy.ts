@@ -54,10 +54,12 @@ export const isPrivateLocation = async (
   );
   const { x, y } = latLonToWebMercator(lat, lon);
   const radius = maxRadius || DEFAULT_RADIUS;
+  const scale = 1 / Math.cos((lat * Math.PI) / 180);
+  const searchRadius = radius * scale;
   if (!privateZones) {
     return false;
   }
-  const neighborIds = privateZones.within(x, y, radius);
+  const neighborIds = privateZones.within(x, y, searchRadius);
   for (const id of neighborIds) {
     const { lat: zoneLat, lon: zoneLon, radius } = privacyZonesWithRadius[id];
     if (isWithinPrivacyZone(zoneLat, zoneLon, radius, lat, lon)) {
